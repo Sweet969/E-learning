@@ -9,6 +9,7 @@ class JawabanKuis extends Model
     protected $table = 'jawaban_kuis';
 
     protected $fillable = [
+        'hasil_kuis_id',
         'kuis_id',
         'siswa_id',
         'soal_id',
@@ -19,11 +20,34 @@ class JawabanKuis extends Model
     ];
 
     protected $casts = [
-        'is_benar' => 'boolean',
+        'is_benar'       => 'boolean',
+        'poin_diperoleh' => 'decimal:2',
     ];
 
-    public function kuis()    { return $this->belongsTo(Kuis::class); }
-    public function siswa()   { return $this->belongsTo(User::class, 'siswa_id'); }
-    public function soal()    { return $this->belongsTo(SoalKuis::class, 'soal_id'); }
-    public function pilihan() { return $this->belongsTo(PilihanJawaban::class, 'pilihan_id'); }
+    // ===================== RELASI =====================
+
+    public function hasilKuis()
+    {
+        return $this->belongsTo(HasilKuis::class, 'hasil_kuis_id');
+    }
+
+    public function kuis()
+    {
+        return $this->belongsTo(Kuis::class);
+    }
+
+    public function siswa()
+    {
+        return $this->belongsTo(User::class, 'siswa_id');
+    }
+
+    public function soal()
+    {
+        return $this->belongsTo(SoalKuis::class, 'soal_id');
+    }
+
+    public function pilihan()
+    {
+        return $this->belongsTo(PilihanJawaban::class, 'pilihan_id');
+    }
 }

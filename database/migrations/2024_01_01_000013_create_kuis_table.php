@@ -14,6 +14,7 @@ return new class extends Migration
             $table->string('judul', 200);
             $table->text('deskripsi')->nullable();
             $table->unsignedInteger('durasi_menit')->nullable();
+            $table->unsignedInteger('max_percobaan')->default(1)->comment('Batas percobaan kuis yang ditentukan guru');
             $table->dateTime('waktu_mulai')->nullable();
             $table->dateTime('waktu_selesai')->nullable();
             $table->timestamps();

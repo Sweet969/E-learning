@@ -16,11 +16,14 @@ class Kuis extends Model
         'judul',
         'deskripsi',
         'durasi_menit',
+        'max_percobaan',
         'waktu_mulai',
         'waktu_selesai',
     ];
 
     protected $casts = [
+        'durasi_menit'  => 'integer',
+        'max_percobaan' => 'integer',
         'waktu_mulai'   => 'datetime',
         'waktu_selesai' => 'datetime',
     ];
@@ -30,6 +33,21 @@ class Kuis extends Model
         $now = now();
         return $this->waktu_mulai <= $now && $now <= $this->waktu_selesai;
     }
+
+    public function getJumlahPercobaanSiswa(int $siswaId): int
+    {
+        return $this->hasilKuis()->where('siswa_id', $siswaId)->count();
+    }
+
+    public function canAttempt(int $siswaId): bool
+    {
+        if (!$this->isAktif()) {
+            return false;
+        }
+        return $this->getJumlahPercobaanSiswa($siswaId) < $this->max_percobaan;
+    }
+
+    // ===================== RELASI =====================
 
     public function pengajaran()
     {
