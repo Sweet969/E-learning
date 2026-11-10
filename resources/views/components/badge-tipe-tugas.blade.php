@@ -5,9 +5,10 @@
 @php
     $normalized = strtolower($tipe);
     $configs = [
-        'file'    => ['label' => 'Upload File',  'class' => 'bg-primary', 'icon' => 'bi-file-earmark-arrow-up'],
-        'teks'    => ['label' => 'Teks Online',  'class' => 'bg-info text-dark', 'icon' => 'bi-textarea-t'],
-        'youtube' => ['label' => 'Video YouTube','class' => 'bg-danger', 'icon' => 'bi-youtube'],
+        'file'         => ['label' => 'Upload File',   'class' => 'bg-primary', 'icon' => 'bi-file-earmark-arrow-up'],
+        'teks'         => ['label' => 'Teks / Esai',   'class' => 'bg-secondary', 'icon' => 'bi-textarea-t'],
+        'youtube'      => ['label' => 'Video YouTube', 'class' => 'bg-danger', 'icon' => 'bi-youtube'],
+        'link_youtube' => ['label' => 'Video YouTube', 'class' => 'bg-danger', 'icon' => 'bi-youtube'],
     ];
 
     $cfg = $configs[$normalized] ?? ['label' => ucfirst($tipe), 'class' => 'bg-secondary', 'icon' => 'bi-paperclip'];

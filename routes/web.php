@@ -11,11 +11,15 @@ use App\Http\Controllers\Admin\TahunAjaranController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Guru\AbsensiController as GuruAbsensiController;
 use App\Http\Controllers\Guru\DashboardController as GuruDashboardController;
+use App\Http\Controllers\Guru\KuisController as GuruKuisController;
 use App\Http\Controllers\Guru\MateriController as GuruMateriController;
+use App\Http\Controllers\Guru\TugasController as GuruTugasController;
 use App\Http\Controllers\Guru\VideoController as GuruVideoController;
 use App\Http\Controllers\Siswa\AbsensiController as SiswaAbsensiController;
 use App\Http\Controllers\Siswa\DashboardController as SiswaDashboardController;
+use App\Http\Controllers\Siswa\KuisController as SiswaKuisController;
 use App\Http\Controllers\Siswa\MateriController as SiswaMateriController;
+use App\Http\Controllers\Siswa\TugasController as SiswaTugasController;
 use App\Http\Controllers\Siswa\VideoController as SiswaVideoController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -116,6 +120,22 @@ Route::middleware(['auth', 'role:guru'])
 
         // Video Pembelajaran Guru
         Route::resource('video', GuruVideoController::class)->except(['show']);
+
+        // Tugas Guru
+        Route::get('tugas/{tugas}/penilaian', [GuruTugasController::class, 'penilaian'])->name('tugas.penilaian');
+        Route::post('tugas/{tugas}/penilaian/{pengumpulan}', [GuruTugasController::class, 'simpanNilai'])->name('tugas.nilai');
+        Route::post('tugas/{tugas}/publish', [GuruTugasController::class, 'publish'])->name('tugas.publish');
+        Route::post('tugas/{tugas}/unpublish', [GuruTugasController::class, 'unpublish'])->name('tugas.unpublish');
+        Route::resource('tugas', GuruTugasController::class)->parameters(['tugas' => 'tugas'])->except(['show']);
+
+        // Kuis Guru
+        Route::get('kuis/{kuis}/soal', [GuruKuisController::class, 'soal'])->name('kuis.soal');
+        Route::post('kuis/{kuis}/soal', [GuruKuisController::class, 'storeSoal'])->name('kuis.soal.store');
+        Route::delete('kuis/{kuis}/soal/{soal}', [GuruKuisController::class, 'destroySoal'])->name('kuis.soal.destroy');
+        Route::get('kuis/{kuis}/hasil', [GuruKuisController::class, 'hasil'])->name('kuis.hasil');
+        Route::get('kuis/{kuis}/hasil/{hasilKuis}', [GuruKuisController::class, 'detailHasil'])->name('kuis.hasil.detail');
+        Route::post('kuis/{kuis}/hasil/nilai/{jawaban}', [GuruKuisController::class, 'nilaiIsian'])->name('kuis.nilai.isian');
+        Route::resource('kuis', GuruKuisController::class)->parameters(['kuis' => 'kuis'])->except(['show']);
     });
 
 // ==========================================
@@ -136,4 +156,17 @@ Route::middleware(['auth', 'role:siswa'])
 
         // Video Pembelajaran Siswa
         Route::get('video', [SiswaVideoController::class, 'index'])->name('video.index');
+
+        // Tugas Siswa
+        Route::get('tugas', [SiswaTugasController::class, 'index'])->name('tugas.index');
+        Route::get('tugas/{tugas}', [SiswaTugasController::class, 'show'])->name('tugas.show');
+        Route::post('tugas/{tugas}', [SiswaTugasController::class, 'submit'])->name('tugas.submit');
+        Route::get('tugas/{tugas}/download-soal', [SiswaTugasController::class, 'downloadSoal'])->name('tugas.download-soal');
+
+        // Kuis Siswa
+        Route::get('kuis', [SiswaKuisController::class, 'index'])->name('kuis.index');
+        Route::post('kuis/{kuis}/mulai', [SiswaKuisController::class, 'mulai'])->name('kuis.mulai');
+        Route::get('kuis/{kuis}/kerjakan/{hasilKuis}', [SiswaKuisController::class, 'kerjakan'])->name('kuis.kerjakan');
+        Route::post('kuis/{kuis}/kerjakan/{hasilKuis}', [SiswaKuisController::class, 'submit'])->name('kuis.submit');
+        Route::get('kuis/{kuis}/selesai/{hasilKuis}', [SiswaKuisController::class, 'selesai'])->name('kuis.selesai');
     });

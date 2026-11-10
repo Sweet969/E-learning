@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Http\Controllers\Guru;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Guru\KuisRequest;
+use App\Http\Requests\Guru\SoalKuisRequest;
+use App\Models\HasilKuis;
+use App\Models\JawabanKuis;
+use App\Models\Kuis;
+use App\Models\Pengajaran;
+use App\Models\PilihanJawaban;
+use App\Models\SoalKuis;
+use App\Services\KuisService;
+use Illuminate\Http\Request;
+
+class KuisController extends Controller
+{
+    public function index(Request $request)
+    {
+        $guruId = auth()->id();
+        $pengajaranList = Pengajaran::with(['kelas', 'mataPelajaran', 'tahunAjaran'])
+            ->where('guru_id', $guruId)
+            ->whereHas('tahunAjaran', fn($q) => $q->where('is_aktif', true))
+            ->get();
+
+        $selectedPengajaranId = $request->query('pengajaran_id');
+
+        $kuisList = Kuis::whereHas('pengajaran', function ($q) use ($guruId, $selectedPengajaranId) {
+            $q->where('guru_id', $guruId);
+            if ($selectedPengajaranId) {
+                $q->where('id', $selectedPengajaranId);
+            }
+        })
+        ->with(['pengajaran.kelas', 'pengajaran.mataPelajaran'])
+        ->withCount(['soal', 'hasilKuis'])
+        ->orderBy('waktu_mulai', 'desc')
+        ->paginate(10)
+        ->withQueryString();
+
+        return view('guru.kuis.index', compact('kuisList', 'pengajaranList', 'selectedPengajaranId'));
+    }
+
+    public function create(Request $request)
+    {
+        $guruId = auth()->id();
+        $pengajaranList = Pengajaran::with(['kelas', 'mataPelajaran'])
+            ->where('guru_id', $guruId)
+            ->whereHas('tahunAjaran', fn($q) => $q->where('is_aktif', true))
+            ->get();
+
+        $selectedPengajaranId = $request->query('pengajaran_id');
+
+        return view('guru.kuis.create', compact('pengajaranList', 'selectedPengajaranId'));
+    }
+
+    public function store(KuisRequest $request)
+    {
+        $kuis = Kuis::create([
+            'pengajaran_id' => $request->pengajaran_id,
+            'judul' => $request->judul,
+            'deskripsi' => $request->deskripsi,
+            'durasi_menit' => $request->durasi_menit,
+            'max_percobaan' => $request->max_percobaan,
+            'waktu_mulai' => $request->waktu_mulai,
+            'waktu_selesai' => $request->waktu_selesai,
+        ]);
+
+        return redirect()->route('guru.kuis.soal', $kuis)
+            ->with('success', 'Kuis berhasil dibuat. Silakan tambahkan butir soal kuis.');
+    }
+
+    public function edit(Kuis $kuis)
+    {
+        if ($kuis->pengajaran->guru_id !== auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
+        }
+
+        $guruId = auth()->id();
+        $pengajaranList = Pengajaran::with(['kelas', 'mataPelajaran'])
+            ->where('guru_id', $guruId)
+            ->whereHas('tahunAjaran', fn($q) => $q->where('is_aktif', true))
+            ->get();
+
+        return view('guru.kuis.edit', compact('kuis', 'pengajaranList'));
+    }
+
+    public function update(KuisRequest $request, Kuis $kuis)
+    {
+        if ($kuis->pengajaran->guru_id !== auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
+        }
+
+        $kuis->update([
+            'pengajaran_id' => $request->pengajaran_id,
+            'judul' => $request->judul,
+            'deskripsi' => $request->deskripsi,
+            'durasi_menit' => $request->durasi_menit,
+            'max_percobaan' => $request->max_percobaan,
+            'waktu_mulai' => $request->waktu_mulai,
+            'waktu_selesai' => $request->waktu_selesai,
+        ]);
+
+        return redirect()->route('guru.kuis.index', ['pengajaran_id' => $kuis->pengajaran_id])
+            ->with('success', 'Data kuis berhasil diperbarui.');
+    }
+
+    public function destroy(Kuis $kuis)
+    {
+        if ($kuis->pengajaran->guru_id !== auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
+        }
+
+        $pengajaranId = $kuis->pengajaran_id;
+        $kuis->delete();
+
+        return redirect()->route('guru.kuis.index', ['pengajaran_id' => $pengajaranId])
+            ->with('success', 'Kuis berhasil dihapus.');
+    }
+
+    public function soal(Kuis $kuis)
+    {
+        if ($kuis->pengajaran->guru_id !== auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
+        }
+
+        $soalList = $kuis->soal()->with('pilihanJawaban')->get();
+
+        return view('guru.kuis.soal', compact('kuis', 'soalList'));
+    }
+
+    public function storeSoal(SoalKuisRequest $request, Kuis $kuis)
+    {
+        if ($kuis->pengajaran->guru_id !== auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses.');
+        }
+
+        $nextUrutan = ($kuis->soal()->max('urutan') ?? 0) + 1;
+
+        $soal = SoalKuis::create([
+            'kuis_id' => $kuis->id,
+            'pertanyaan' => $request->pertanyaan,
+            'tipe' => $request->tipe,
+            'urutan' => $request->filled('urutan') ? $request->urutan : $nextUrutan,
+            'poin' => $request->poin,
+        ]);
+
+        if ($request->tipe === 'pilihan_ganda' && is_array($request->pilihan)) {
+            $jawabanBenarIndex = (int) $request->jawaban_benar;
+            foreach ($request->pilihan as $idx => $teksOpsi) {
+                if (!empty(trim($teksOpsi))) {
+                    PilihanJawaban::create([
+                        'soal_id' => $soal->id,
+                        'teks' => trim($teksOpsi),
+                        'is_benar' => ($idx === $jawabanBenarIndex),
+                    ]);
+                }
+            }
+        }
+
+        return redirect()->route('guru.kuis.soal', $kuis)
+            ->with('success', 'Butir soal kuis berhasil ditambahkan.');
+    }
+
+    public function destroySoal(Kuis $kuis, SoalKuis $soal)
+    {
+        if ($kuis->pengajaran->guru_id !== auth()->id() || $soal->kuis_id !== $kuis->id) {
+            abort(403, 'Anda tidak memiliki hak akses.');
+        }
+
+        $soal->delete();
+
+        return redirect()->route('guru.kuis.soal', $kuis)
+            ->with('success', 'Butir soal kuis berhasil dihapus.');
+    }
+
+    public function hasil(Kuis $kuis)
+    {
+        if ($kuis->pengajaran->guru_id !== auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
+        }
+
+        $hasilList = $kuis->hasilKuis()
+            ->with(['siswa', 'jawaban'])
+            ->orderBy('mulai_at', 'desc')
+            ->paginate(15);
+
+        // Hitung statistik
+        $totalPeserta = $kuis->hasilKuis()->distinct('siswa_id')->count('siswa_id');
+        $nilaiRataRata = $kuis->hasilKuis()->whereNotNull('nilai')->avg('nilai');
+        $nilaiTertinggi = $kuis->hasilKuis()->whereNotNull('nilai')->max('nilai');
+        $nilaiTerendah = $kuis->hasilKuis()->whereNotNull('nilai')->min('nilai');
+
+        return view('guru.kuis.hasil', compact(
+            'kuis',
+            'hasilList',
+            'totalPeserta',
+            'nilaiRataRata',
+            'nilaiTertinggi',
+            'nilaiTerendah'
+        ));
+    }
+
+    public function detailHasil(Kuis $kuis, HasilKuis $hasilKuis)
+    {
+        if ($kuis->pengajaran->guru_id !== auth()->id() || $hasilKuis->kuis_id !== $kuis->id) {
+            abort(403, 'Anda tidak memiliki hak akses.');
+        }
+
+        $hasilKuis->load(['siswa', 'jawaban.soal.pilihanJawaban', 'jawaban.pilihan']);
+
+        return view('guru.kuis.hasil-detail', compact('kuis', 'hasilKuis'));
+    }
+
+    public function nilaiIsian(Request $request, Kuis $kuis, JawabanKuis $jawaban, KuisService $kuisService)
+    {
+        if ($kuis->pengajaran->guru_id !== auth()->id() || $jawaban->kuis_id !== $kuis->id) {
+            abort(403, 'Anda tidak memiliki hak akses.');
+        }
+
+        $maxPoin = (int) $jawaban->soal->poin;
+        $request->validate([
+            'poin' => ['required', 'numeric', 'min:0', "max:{$maxPoin}"],
+        ], [
+            'poin.required' => 'Poin nilai harus diisi.',
+            'poin.numeric' => 'Poin harus berupa angka.',
+            'poin.min' => 'Poin minimal adalah 0.',
+            'poin.max' => "Poin maksimal untuk soal ini adalah {$maxPoin}.",
+        ]);
+
+        $kuisService->nilaiJawabanIsian($jawaban, (float) $request->poin);
+
+        return back()->with('success', 'Nilai jawaban isian berhasil disimpan.');
+    }
+}
