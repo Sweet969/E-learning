@@ -505,11 +505,13 @@ class JadwalPelajaranTest extends TestCase
 
     public function test_pertemuan_absensi_can_only_be_created_by_admin(): void
     {
+        $validTanggal = Carbon::parse($this->ta->tanggal_mulai)->addDays(15)->toDateString();
+
         // Admin membuat jadwal pertemuan absensi -> Berhasil (302 redirect)
         $resAdmin = $this->actingAs($this->admin)->post(route('admin.jadwal.store'), [
             'pengajaran_id' => $this->pengajaran1->id,
             'pertemuan_ke'  => 81,
-            'tanggal'       => today()->addDays(2)->toDateString(),
+            'tanggal'       => $validTanggal,
             'jam_mulai'     => '08:00',
             'jam_selesai'   => '09:30',
             'topik'         => 'Topik Admin Sah',
@@ -530,7 +532,7 @@ class JadwalPelajaranTest extends TestCase
         $resGuru = $this->actingAs($this->guru1)->post(route('admin.jadwal.store'), [
             'pengajaran_id' => $this->pengajaran1->id,
             'pertemuan_ke'  => 82,
-            'tanggal'       => today()->addDays(2)->toDateString(),
+            'tanggal'       => $validTanggal,
             'jam_mulai'     => '08:00',
             'jam_selesai'   => '09:30',
         ]);
@@ -540,7 +542,7 @@ class JadwalPelajaranTest extends TestCase
         $resSiswa = $this->actingAs($this->siswa1)->post(route('admin.jadwal.store'), [
             'pengajaran_id' => $this->pengajaran1->id,
             'pertemuan_ke'  => 83,
-            'tanggal'       => today()->addDays(2)->toDateString(),
+            'tanggal'       => $validTanggal,
             'jam_mulai'     => '08:00',
             'jam_selesai'   => '09:30',
         ]);

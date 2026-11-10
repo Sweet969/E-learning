@@ -27,6 +27,11 @@ class PolaJadwal extends Model
         return $this->belongsTo(Pengajaran::class);
     }
 
+    public function jadwalPertemuan()
+    {
+        return $this->hasMany(JadwalPertemuan::class);
+    }
+
     public function getHariLabelAttribute(): string
     {
         return ucfirst($this->hari);

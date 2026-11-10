@@ -17,6 +17,18 @@
     @endif
 </div>
 
+@if (!$tahunAjaranAktif)
+    <!-- Empty State: Tidak ada tahun ajaran aktif -->
+    <x-card class="text-center py-5 border-dashed mb-4">
+        <div class="py-4">
+            <i class="bi bi-calendar-x text-warning display-3 mb-3 d-block"></i>
+            <h5 class="fw-bold text-dark mb-2">Tidak Ada Tahun Ajaran Aktif</h5>
+            <p class="text-muted col-md-7 mx-auto mb-0">
+                Saat ini belum ada tahun ajaran yang diaktifkan oleh Administrator di sistem E-Learning. Pengelolaan absensi pertemuan hanya dapat ditampilkan pada periode tahun ajaran aktif.
+            </p>
+        </div>
+    </x-card>
+@else
 <x-card>
     <form method="GET" action="{{ route('guru.absensi.index') }}" class="row g-2 mb-3">
         <div class="col-md-4">
@@ -126,4 +138,5 @@
 
     <x-pagination :paginator="$jadwalList" />
 </x-card>
+@endif
 @endsection

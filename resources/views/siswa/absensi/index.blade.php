@@ -22,6 +22,18 @@
     @endif
 </div>
 
+@if (!$tahunAjaranAktif)
+    <!-- Empty State: Tidak ada tahun ajaran aktif -->
+    <x-card class="text-center py-5 border-dashed mb-4">
+        <div class="py-4">
+            <i class="bi bi-calendar-x text-warning display-3 mb-3 d-block"></i>
+            <h5 class="fw-bold text-dark mb-2">Tidak Ada Tahun Ajaran Aktif</h5>
+            <p class="text-muted col-md-7 mx-auto mb-0">
+                Saat ini belum ada tahun ajaran yang diaktifkan oleh Administrator di sistem E-Learning. Riwayat dan statistik kehadiran hanya dapat ditampilkan pada periode tahun ajaran aktif.
+            </p>
+        </div>
+    </x-card>
+@else
 <!-- Stats Row -->
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-2">
@@ -134,4 +146,5 @@
 
     <x-pagination :paginator="$absensiList" />
 </x-card>
+@endif
 @endsection

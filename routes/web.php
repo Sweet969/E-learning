@@ -97,6 +97,9 @@ Route::middleware(['auth', 'role:admin'])
         Route::post('jadwal/pola', [JadwalPertemuanController::class, 'polaStore'])->name('jadwal.pola.store');
         Route::post('jadwal/pola/{pola}/generate', [JadwalPertemuanController::class, 'polaGenerate'])->name('jadwal.pola.generate');
         Route::delete('jadwal/pola/{pola}', [JadwalPertemuanController::class, 'polaDestroy'])->name('jadwal.pola.destroy');
+        Route::post('jadwal/bulk-konfirmasi', [JadwalPertemuanController::class, 'bulkKonfirmasi'])->name('jadwal.bulk-konfirmasi');
+        Route::post('jadwal/{jadwal}/konfirmasi', [JadwalPertemuanController::class, 'konfirmasi'])->name('jadwal.konfirmasi');
+        Route::post('jadwal/{jadwal}/batalkan', [JadwalPertemuanController::class, 'batalkan'])->name('jadwal.batalkan');
         Route::resource('jadwal', JadwalPertemuanController::class)->parameters(['jadwal' => 'jadwal'])->except(['show']);
 
         // 7. Laporan Absensi

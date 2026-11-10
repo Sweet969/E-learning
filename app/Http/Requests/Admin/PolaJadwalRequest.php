@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Pengajaran;
+use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 
 class PolaJadwalRequest extends FormRequest
@@ -36,5 +38,27 @@ class PolaJadwalRequest extends FormRequest
             'tanggal_selesai.required'       => 'Tanggal selesai rentang periode wajib diisi.',
             'tanggal_selesai.after_or_equal' => 'Tanggal selesai harus sama atau setelah tanggal mulai.',
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            $pengajaranId = $this->input('pengajaran_id');
+            $tglMulai = $this->input('tanggal_mulai');
+            $tglSelesai = $this->input('tanggal_selesai');
+
+            if ($pengajaranId && $tglMulai && $tglSelesai && !$validator->errors()->has('tanggal_mulai') && !$validator->errors()->has('tanggal_selesai')) {
+                $pengajaran = Pengajaran::with('tahunAjaran')->find($pengajaranId);
+                if ($pengajaran && $pengajaran->tahunAjaran) {
+                    $ta = $pengajaran->tahunAjaran;
+                    if ($ta->tanggal_mulai && Carbon::parse($tglMulai)->lt(Carbon::parse($ta->tanggal_mulai))) {
+                        $validator->errors()->add('tanggal_mulai', "Tanggal mulai pola tidak boleh mendahului awal tahun ajaran ({$ta->tanggal_mulai}).");
+                    }
+                    if ($ta->tanggal_selesai && Carbon::parse($tglSelesai)->gt(Carbon::parse($ta->tanggal_selesai))) {
+                        $validator->errors()->add('tanggal_selesai', "Tanggal selesai pola tidak boleh melampaui akhir tahun ajaran ({$ta->tanggal_selesai}).");
+                    }
+                }
+            }
+        });
     }
 }

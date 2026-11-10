@@ -43,6 +43,7 @@ class DashboardController extends Controller
         if ($kelas) {
             $jadwalHariIni = JadwalPertemuan::with(['pengajaran.mataPelajaran', 'pengajaran.guru'])
                 ->whereHas('pengajaran', fn($q) => $q->where('kelas_id', $kelas->id))
+                ->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
                 ->whereDate('tanggal', today())
                 ->orderBy('jam_mulai')
                 ->get();
@@ -67,13 +68,33 @@ class DashboardController extends Controller
                 ->get();
         }
 
-        // Ringkasan absensi semester ini
-        $absensiStats = [
-            'hadir' => Absensi::where('siswa_id', $siswa->id)->where('status', 'hadir')->count(),
-            'izin'  => Absensi::where('siswa_id', $siswa->id)->where('status', 'izin')->count(),
-            'sakit' => Absensi::where('siswa_id', $siswa->id)->where('status', 'sakit')->count(),
-            'alpa'  => Absensi::where('siswa_id', $siswa->id)->where('status', 'alpa')->count(),
-        ];
+        // Ringkasan absensi semester ini (tahun ajaran aktif)
+        if ($tahunAjaranAktif) {
+            $absensiStats = [
+                'hadir' => Absensi::where('siswa_id', $siswa->id)
+                    ->where('status', 'hadir')
+                    ->whereHas('jadwalPertemuan', fn($q) => $q->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI))
+                    ->whereHas('jadwalPertemuan.pengajaran', fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranAktif->id))
+                    ->count(),
+                'izin'  => Absensi::where('siswa_id', $siswa->id)
+                    ->where('status', 'izin')
+                    ->whereHas('jadwalPertemuan', fn($q) => $q->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI))
+                    ->whereHas('jadwalPertemuan.pengajaran', fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranAktif->id))
+                    ->count(),
+                'sakit' => Absensi::where('siswa_id', $siswa->id)
+                    ->where('status', 'sakit')
+                    ->whereHas('jadwalPertemuan', fn($q) => $q->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI))
+                    ->whereHas('jadwalPertemuan.pengajaran', fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranAktif->id))
+                    ->count(),
+                'alpa'  => Absensi::where('siswa_id', $siswa->id)
+                    ->where('status', 'alpa')
+                    ->whereHas('jadwalPertemuan', fn($q) => $q->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI))
+                    ->whereHas('jadwalPertemuan.pengajaran', fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranAktif->id))
+                    ->count(),
+            ];
+        } else {
+            $absensiStats = ['hadir' => 0, 'izin' => 0, 'sakit' => 0, 'alpa' => 0];
+        }
 
         return view('siswa.dashboard.index', compact(
             'siswa',

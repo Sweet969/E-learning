@@ -74,9 +74,10 @@ class JadwalController extends Controller
         // Kelompokkan jadwal mingguan berdasarkan hari
         $jadwalPerHari = $jadwalMingguan->groupBy('hari');
 
-        // 2. Ambil Agenda Jadwal Pertemuan Mengajar Mendatang (Jadwal Pertemuan per tanggal)
+        // 2. Ambil Agenda Jadwal Pertemuan Mengajar Mendatang (Hanya yang dikonfirmasi)
         $pertemuanMendatang = JadwalPertemuan::with(['pengajaran.mataPelajaran', 'pengajaran.kelas'])
             ->whereIn('pengajaran_id', $filteredPengajaranIds)
+            ->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
             ->whereDate('tanggal', '>=', today())
             ->orderBy('tanggal')
             ->orderBy('jam_mulai')

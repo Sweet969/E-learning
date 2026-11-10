@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Siswa;
 
 use App\Http\Controllers\Controller;
 use App\Models\Absensi;
+use App\Models\JadwalPertemuan;
 use App\Models\SiswaKelas;
 use App\Models\TahunAjaran;
 use Illuminate\Http\Request;
@@ -17,33 +18,54 @@ class AbsensiController extends Controller
         $siswa = Auth::user();
         $tahunAjaranAktif = TahunAjaran::where('is_aktif', true)->first();
 
-        // Rombel kelas aktif siswa
-        $siswaKelas = null;
-        if ($tahunAjaranAktif) {
-            $siswaKelas = SiswaKelas::with(['kelas.waliKelas'])
-                ->where('siswa_id', $siswa->id)
-                ->where('tahun_ajaran_id', $tahunAjaranAktif->id)
-                ->first();
+        // Jika tidak ada tahun ajaran aktif, tampilkan kondisi kosong
+        if (!$tahunAjaranAktif) {
+            $absensiList = Absensi::whereRaw('1 = 0')->paginate(15);
+            $stats = [
+                'hadir'           => 0,
+                'izin'            => 0,
+                'sakit'           => 0,
+                'alpa'            => 0,
+                'total'           => 0,
+                'persenKehadiran' => 0,
+            ];
+
+            return view('siswa.absensi.index', [
+                'siswa'            => $siswa,
+                'tahunAjaranAktif' => null,
+                'kelas'            => null,
+                'absensiList'      => $absensiList,
+                'stats'            => $stats,
+            ]);
         }
+
+        // Rombel kelas aktif siswa
+        $siswaKelas = SiswaKelas::with(['kelas.waliKelas'])
+            ->where('siswa_id', $siswa->id)
+            ->where('tahun_ajaran_id', $tahunAjaranAktif->id)
+            ->first();
 
         $kelas = $siswaKelas?->kelas;
 
-        // Riwayat absensi siswa
+        // Riwayat absensi siswa pada tahun ajaran aktif (Hanya jadwal terkonfirmasi)
         $absensiList = Absensi::with(['jadwalPertemuan.pengajaran.mataPelajaran', 'jadwalPertemuan.pengajaran.guru'])
             ->where('siswa_id', $siswa->id)
-            ->whereHas('jadwalPertemuan.pengajaran', function ($q) use ($tahunAjaranAktif) {
-                if ($tahunAjaranAktif) {
-                    $q->where('tahun_ajaran_id', $tahunAjaranAktif->id);
-                }
-            })
+            ->whereHas('jadwalPertemuan', fn($q) => $q->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI))
+            ->whereHas('jadwalPertemuan.pengajaran', fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranAktif->id))
             ->orderByDesc('jadwal_pertemuan_id')
             ->paginate(15);
 
-        // Statistik Kehadiran
-        $hadir = Absensi::where('siswa_id', $siswa->id)->where('status', 'hadir')->count();
-        $izin  = Absensi::where('siswa_id', $siswa->id)->where('status', 'izin')->count();
-        $sakit = Absensi::where('siswa_id', $siswa->id)->where('status', 'sakit')->count();
-        $alpa  = Absensi::where('siswa_id', $siswa->id)->where('status', 'alpa')->count();
+        // Statistik Kehadiran pada tahun ajaran aktif (Hanya jadwal terkonfirmasi)
+        $statsQuery = fn(string $status) => Absensi::where('siswa_id', $siswa->id)
+            ->where('status', $status)
+            ->whereHas('jadwalPertemuan', fn($q) => $q->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI))
+            ->whereHas('jadwalPertemuan.pengajaran', fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranAktif->id))
+            ->count();
+
+        $hadir = $statsQuery(Absensi::STATUS_HADIR);
+        $izin  = $statsQuery(Absensi::STATUS_IZIN);
+        $sakit = $statsQuery(Absensi::STATUS_SAKIT);
+        $alpa  = $statsQuery(Absensi::STATUS_ALPA);
         $total = $hadir + $izin + $sakit + $alpa;
         $persenKehadiran = $total > 0 ? round(($hadir / $total) * 100, 1) : 0;
 
