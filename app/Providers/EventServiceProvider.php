@@ -25,7 +25,9 @@ class EventServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        \App\Models\Tugas::observe(\App\Observers\TugasObserver::class);
+        \App\Models\Kuis::observe(\App\Observers\KuisObserver::class);
+        \App\Models\ForumDiskusi::observe(\App\Observers\ForumDiskusiObserver::class);
     }
 
     /**

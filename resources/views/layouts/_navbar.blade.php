@@ -24,6 +24,9 @@
         @endif
 
         <div class="ms-auto d-flex align-items-center gap-3">
+            <!-- Notification Dropdown -->
+            <x-notifikasi-dropdown />
+
             <!-- User Dropdown -->
             <div class="dropdown">
                 <button class="btn btn-outline-light dropdown-toggle d-flex align-items-center gap-2 py-1 px-2 border-0" type="button" id="userMenuDropdown" data-bs-toggle="dropdown" aria-expanded="false">

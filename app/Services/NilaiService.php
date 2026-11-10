@@ -34,9 +34,15 @@ class NilaiService
             return false;
         }
 
-        return $tugas->update([
+        $updated = $tugas->update([
             'is_nilai_published' => true,
         ]);
+
+        if ($updated) {
+            app(NotifikasiService::class)->notifyNilaiTugasDipublikasikan($tugas);
+        }
+
+        return $updated;
     }
 
     /**

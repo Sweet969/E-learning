@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\PengajaranController;
 use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\TahunAjaranController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\Guru\AbsensiController as GuruAbsensiController;
 use App\Http\Controllers\Guru\DashboardController as GuruDashboardController;
 use App\Http\Controllers\Guru\ForumController as GuruForumController;
@@ -203,3 +204,12 @@ Route::middleware(['auth', 'role:siswa'])
         Route::post('forum/{forum}/reply', [SiswaForumController::class, 'reply'])->name('forum.reply');
         Route::delete('forum/{forum}', [SiswaForumController::class, 'destroy'])->name('forum.destroy');
     });
+
+// ==========================================
+// SHARED AUTHENTICATED ROUTES
+// ==========================================
+Route::middleware('auth')->group(function () {
+    Route::get('notifikasi', [NotifikasiController::class, 'index'])->name('notifikasi.index');
+    Route::get('notifikasi/{notifikasi}/baca', [NotifikasiController::class, 'baca'])->name('notifikasi.baca');
+    Route::post('notifikasi/tandai-semua', [NotifikasiController::class, 'tandaiSemuaDibaca'])->name('notifikasi.tandai-semua');
+});
