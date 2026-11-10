@@ -1,6 +1,11 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\KelasController;
+use App\Http\Controllers\Admin\MataPelajaranController;
+use App\Http\Controllers\Admin\PengajaranController;
+use App\Http\Controllers\Admin\PenggunaController;
+use App\Http\Controllers\Admin\TahunAjaranController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Guru\DashboardController as GuruDashboardController;
 use App\Http\Controllers\Siswa\DashboardController as SiswaDashboardController;
@@ -45,6 +50,27 @@ Route::middleware(['auth', 'role:admin'])
     ->name('admin.')
     ->group(function () {
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+
+        // 1. Tahun Ajaran
+        Route::post('tahun-ajaran/{tahun_ajaran}/toggle-aktif', [TahunAjaranController::class, 'toggleAktif'])->name('tahun-ajaran.toggle-aktif');
+        Route::resource('tahun-ajaran', TahunAjaranController::class)->except(['show']);
+
+        // 2. Mata Pelajaran
+        Route::resource('mapel', MataPelajaranController::class)->except(['show']);
+
+        // 3. Rombel Kelas & Penempatan Siswa
+        Route::get('kelas/{kelas}/siswa', [KelasController::class, 'siswa'])->name('kelas.siswa');
+        Route::post('kelas/{kelas}/siswa', [KelasController::class, 'addSiswa'])->name('kelas.siswa.add');
+        Route::delete('kelas/{kelas}/siswa/{siswa}', [KelasController::class, 'removeSiswa'])->name('kelas.siswa.remove');
+        Route::resource('kelas', KelasController::class)->parameters(['kelas' => 'kelas'])->except(['show']);
+
+        // 4. Pengguna (Admin, Guru, Siswa) & Reset Password
+        Route::post('users/{pengguna}/reset-password', [PenggunaController::class, 'resetPassword'])->name('users.reset-password');
+        Route::post('users/{pengguna}/toggle-active', [PenggunaController::class, 'toggleActive'])->name('users.toggle-active');
+        Route::resource('users', PenggunaController::class)->parameters(['users' => 'pengguna'])->except(['show']);
+
+        // 5. Penugasan Guru (Pengajaran)
+        Route::resource('pengajaran', PengajaranController::class)->except(['show']);
     });
 
 // ==========================================
