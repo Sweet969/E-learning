@@ -11,14 +11,18 @@ use App\Http\Controllers\Admin\TahunAjaranController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Guru\AbsensiController as GuruAbsensiController;
 use App\Http\Controllers\Guru\DashboardController as GuruDashboardController;
+use App\Http\Controllers\Guru\ForumController as GuruForumController;
 use App\Http\Controllers\Guru\KuisController as GuruKuisController;
 use App\Http\Controllers\Guru\MateriController as GuruMateriController;
+use App\Http\Controllers\Guru\NilaiController as GuruNilaiController;
 use App\Http\Controllers\Guru\TugasController as GuruTugasController;
 use App\Http\Controllers\Guru\VideoController as GuruVideoController;
 use App\Http\Controllers\Siswa\AbsensiController as SiswaAbsensiController;
 use App\Http\Controllers\Siswa\DashboardController as SiswaDashboardController;
+use App\Http\Controllers\Siswa\ForumController as SiswaForumController;
 use App\Http\Controllers\Siswa\KuisController as SiswaKuisController;
 use App\Http\Controllers\Siswa\MateriController as SiswaMateriController;
+use App\Http\Controllers\Siswa\NilaiController as SiswaNilaiController;
 use App\Http\Controllers\Siswa\TugasController as SiswaTugasController;
 use App\Http\Controllers\Siswa\VideoController as SiswaVideoController;
 use Illuminate\Support\Facades\Auth;
@@ -96,6 +100,11 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('laporan/absensi', [AdminLaporanController::class, 'absensi'])->name('laporan.absensi');
         Route::get('laporan/absensi/pdf', [AdminLaporanController::class, 'exportAbsensiPdf'])->name('laporan.absensi.pdf');
         Route::get('laporan/absensi/excel', [AdminLaporanController::class, 'exportAbsensiExcel'])->name('laporan.absensi.excel');
+
+        // 8. Laporan Nilai
+        Route::get('laporan/nilai', [AdminLaporanController::class, 'nilai'])->name('laporan.nilai');
+        Route::get('laporan/nilai/pdf', [AdminLaporanController::class, 'exportNilaiPdf'])->name('laporan.nilai.pdf');
+        Route::get('laporan/nilai/excel', [AdminLaporanController::class, 'exportNilaiExcel'])->name('laporan.nilai.excel');
     });
 
 // ==========================================
@@ -136,6 +145,19 @@ Route::middleware(['auth', 'role:guru'])
         Route::get('kuis/{kuis}/hasil/{hasilKuis}', [GuruKuisController::class, 'detailHasil'])->name('kuis.hasil.detail');
         Route::post('kuis/{kuis}/hasil/nilai/{jawaban}', [GuruKuisController::class, 'nilaiIsian'])->name('kuis.nilai.isian');
         Route::resource('kuis', GuruKuisController::class)->parameters(['kuis' => 'kuis'])->except(['show']);
+
+        // Nilai Guru
+        Route::get('nilai', [GuruNilaiController::class, 'index'])->name('nilai.index');
+        Route::get('nilai/{pengajaran}/input', [GuruNilaiController::class, 'input'])->name('nilai.input');
+        Route::post('nilai/{pengajaran}/simpan', [GuruNilaiController::class, 'simpan'])->name('nilai.simpan');
+
+        // Forum Diskusi Guru
+        Route::get('forum', [GuruForumController::class, 'index'])->name('forum.index');
+        Route::get('forum/create', [GuruForumController::class, 'create'])->name('forum.create');
+        Route::post('forum', [GuruForumController::class, 'store'])->name('forum.store');
+        Route::get('forum/{forum}', [GuruForumController::class, 'show'])->name('forum.show');
+        Route::post('forum/{forum}/reply', [GuruForumController::class, 'reply'])->name('forum.reply');
+        Route::delete('forum/{forum}', [GuruForumController::class, 'destroy'])->name('forum.destroy');
     });
 
 // ==========================================
@@ -169,4 +191,15 @@ Route::middleware(['auth', 'role:siswa'])
         Route::get('kuis/{kuis}/kerjakan/{hasilKuis}', [SiswaKuisController::class, 'kerjakan'])->name('kuis.kerjakan');
         Route::post('kuis/{kuis}/kerjakan/{hasilKuis}', [SiswaKuisController::class, 'submit'])->name('kuis.submit');
         Route::get('kuis/{kuis}/selesai/{hasilKuis}', [SiswaKuisController::class, 'selesai'])->name('kuis.selesai');
+
+        // Nilai Siswa
+        Route::get('nilai', [SiswaNilaiController::class, 'index'])->name('nilai.index');
+
+        // Forum Diskusi Siswa
+        Route::get('forum', [SiswaForumController::class, 'index'])->name('forum.index');
+        Route::get('forum/create', [SiswaForumController::class, 'create'])->name('forum.create');
+        Route::post('forum', [SiswaForumController::class, 'store'])->name('forum.store');
+        Route::get('forum/{forum}', [SiswaForumController::class, 'show'])->name('forum.show');
+        Route::post('forum/{forum}/reply', [SiswaForumController::class, 'reply'])->name('forum.reply');
+        Route::delete('forum/{forum}', [SiswaForumController::class, 'destroy'])->name('forum.destroy');
     });

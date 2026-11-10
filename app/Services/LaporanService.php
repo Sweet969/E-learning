@@ -3,9 +3,14 @@
 namespace App\Services;
 
 use App\Models\Absensi;
+use App\Models\HasilKuis;
 use App\Models\JadwalPertemuan;
 use App\Models\Kelas;
+use App\Models\Kuis;
 use App\Models\MataPelajaran;
+use App\Models\Nilai;
+use App\Models\Pengajaran;
+use App\Models\PengumpulanTugas;
 use App\Models\SiswaKelas;
 use App\Models\TahunAjaran;
 use App\Models\User;
@@ -99,6 +104,99 @@ class LaporanService
         return [
             'total_pertemuan' => $totalPertemuan,
             'rekap'           => $rekap,
+        ];
+    }
+
+    /**
+     * Ambil data rekapitulasi nilai per siswa dalam satu kelas (tugas, kuis, harian, uts, uas, akhir).
+     */
+    public function getRekapNilaiKelas(int $tahunAjaranId, int $kelasId, ?int $pengajaranId = null): array
+    {
+        $kelas = Kelas::with(['tahunAjaran', 'waliKelas'])->find($kelasId);
+        if (!$kelas) {
+            return [];
+        }
+
+        $pengajaranQuery = Pengajaran::with(['mataPelajaran', 'guru'])
+            ->where('tahun_ajaran_id', $tahunAjaranId)
+            ->where('kelas_id', $kelasId);
+
+        if ($pengajaranId) {
+            $pengajaranQuery->where('id', $pengajaranId);
+        }
+
+        $pengajaranList = $pengajaranQuery->get();
+
+        $siswaList = User::siswa()->whereHas('siswaKelas', function ($q) use ($tahunAjaranId, $kelasId) {
+            $q->where('tahun_ajaran_id', $tahunAjaranId)
+              ->where('kelas_id', $kelasId);
+        })->orderBy('name')->get();
+
+        $rekap = [];
+        foreach ($siswaList as $siswa) {
+            $mapelScores = [];
+
+            foreach ($pengajaranList as $pengajaran) {
+                // Rata-rata Tugas (yang sudah dipublish)
+                $avgTugas = PengumpulanTugas::where('siswa_id', $siswa->id)
+                    ->whereHas('tugas', fn($q) => $q->where('pengajaran_id', $pengajaran->id)->where('is_nilai_published', true))
+                    ->whereNotNull('nilai')
+                    ->avg('nilai');
+
+                // Rata-rata Kuis (nilai attempt terbaik per kuis)
+                $kuisIds = Kuis::where('pengajaran_id', $pengajaran->id)->pluck('id');
+                $kuisScores = [];
+                foreach ($kuisIds as $kId) {
+                    $maxAttempt = HasilKuis::where('kuis_id', $kId)
+                        ->where('siswa_id', $siswa->id)
+                        ->whereNotNull('nilai')
+                        ->max('nilai');
+                    if ($maxAttempt !== null) {
+                        $kuisScores[] = $maxAttempt;
+                    }
+                }
+                $avgKuis = count($kuisScores) > 0 ? (array_sum($kuisScores) / count($kuisScores)) : null;
+
+                // Nilai manual guru (harian, uts, uas, akhir)
+                $nilaiRecords = Nilai::where('pengajaran_id', $pengajaran->id)
+                    ->where('siswa_id', $siswa->id)
+                    ->get()
+                    ->keyBy('jenis');
+
+                $nilaiHarian = $nilaiRecords->get('harian')?->nilai;
+                $nilaiUts    = $nilaiRecords->get('uts')?->nilai;
+                $nilaiUas    = $nilaiRecords->get('uas')?->nilai;
+                $nilaiAkhir  = $nilaiRecords->get('akhir')?->nilai;
+
+                if ($nilaiAkhir === null) {
+                    $komponen = array_filter([$avgTugas, $avgKuis, $nilaiHarian, $nilaiUts, $nilaiUas], fn($v) => $v !== null);
+                    if (count($komponen) > 0) {
+                        $nilaiAkhir = round(array_sum($komponen) / count($komponen), 2);
+                    }
+                }
+
+                $mapelScores[$pengajaran->id] = [
+                    'pengajaran'  => $pengajaran,
+                    'mapel_nama'  => $pengajaran->mataPelajaran->nama,
+                    'avg_tugas'   => $avgTugas !== null ? round((float) $avgTugas, 2) : null,
+                    'avg_kuis'    => $avgKuis !== null ? round((float) $avgKuis, 2) : null,
+                    'harian'      => $nilaiHarian !== null ? (float) $nilaiHarian : null,
+                    'uts'         => $nilaiUts !== null ? (float) $nilaiUts : null,
+                    'uas'         => $nilaiUas !== null ? (float) $nilaiUas : null,
+                    'akhir'       => $nilaiAkhir !== null ? (float) $nilaiAkhir : null,
+                ];
+            }
+
+            $rekap[] = [
+                'siswa'        => $siswa,
+                'mapel_scores' => $mapelScores,
+            ];
+        }
+
+        return [
+            'kelas'          => $kelas,
+            'pengajaranList' => $pengajaranList,
+            'rekap'          => $rekap,
         ];
     }
 }

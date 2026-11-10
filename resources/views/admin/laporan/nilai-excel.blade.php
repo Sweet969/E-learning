@@ -1,0 +1,58 @@
+<table>
+    <thead>
+        <tr>
+            <th colspan="3" style="font-weight: bold; font-size: 14px;">LAPORAN REKAPITULASI NILAI SISWA</th>
+        </tr>
+        <tr>
+            <th>Tahun Ajaran</th>
+            <th colspan="2">{{ $tahunAjaran->nama }} (Semester {{ ucfirst($tahunAjaran->semester) }})</th>
+        </tr>
+        <tr>
+            <th>Rombel Kelas</th>
+            <th colspan="2">{{ $kelas->nama_lengkap }}</th>
+        </tr>
+        <tr>
+            <th>Wali Kelas</th>
+            <th colspan="2">{{ $kelas->waliKelas ? $kelas->waliKelas->name : '-' }}</th>
+        </tr>
+        <tr></tr>
+        <tr>
+            <th rowspan="2" style="font-weight: bold; text-align: center;">No</th>
+            <th rowspan="2" style="font-weight: bold; text-align: center;">NIS</th>
+            <th rowspan="2" style="font-weight: bold;">Nama Siswa</th>
+            @foreach ($rekapData['pengajaranList'] as $p)
+                <th colspan="6" style="font-weight: bold; text-align: center;">{{ $p->mataPelajaran->nama }}</th>
+            @endforeach
+        </tr>
+        <tr>
+            @foreach ($rekapData['pengajaranList'] as $p)
+                <th style="font-weight: bold; text-align: center;">Tugas</th>
+                <th style="font-weight: bold; text-align: center;">Kuis</th>
+                <th style="font-weight: bold; text-align: center;">Harian</th>
+                <th style="font-weight: bold; text-align: center;">UTS</th>
+                <th style="font-weight: bold; text-align: center;">UAS</th>
+                <th style="font-weight: bold; text-align: center;">Akhir</th>
+            @endforeach
+        </tr>
+    </thead>
+    <tbody>
+        @foreach ($rekapData['rekap'] as $r)
+            <tr>
+                <td style="text-align: center;">{{ $loop->iteration }}</td>
+                <td style="text-align: center;">'{{ $r['siswa']->nip_nis }}</td>
+                <td>{{ $r['siswa']->name }}</td>
+                @foreach ($rekapData['pengajaranList'] as $p)
+                    @php
+                        $score = $r['mapel_scores'][$p->id] ?? null;
+                    @endphp
+                    <td style="text-align: center;">{{ $score['avg_tugas'] ?? '-' }}</td>
+                    <td style="text-align: center;">{{ $score['avg_kuis'] ?? '-' }}</td>
+                    <td style="text-align: center;">{{ $score['harian'] ?? '-' }}</td>
+                    <td style="text-align: center;">{{ $score['uts'] ?? '-' }}</td>
+                    <td style="text-align: center;">{{ $score['uas'] ?? '-' }}</td>
+                    <td style="text-align: center; font-weight: bold;">{{ $score['akhir'] ?? '-' }}</td>
+                @endforeach
+            </tr>
+        @endforeach
+    </tbody>
+</table>

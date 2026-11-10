@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Laporan Rekapitulasi Nilai — Kelas {{ $kelas->nama_lengkap }}</title>
+    <style>
+        body {
+            font-family: DejaVu Sans, Arial, sans-serif;
+            font-size: 10px;
+            color: #1e293b;
+            margin: 0;
+            padding: 10px;
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #15803d;
+            padding-bottom: 8px;
+            margin-bottom: 15px;
+        }
+        .header h2 {
+            margin: 0;
+            color: #15803d;
+            font-size: 16px;
+            text-transform: uppercase;
+        }
+        .header h3 {
+            margin: 3px 0;
+            font-size: 13px;
+            color: #334155;
+        }
+        .meta-table {
+            width: 100%;
+            margin-bottom: 12px;
+            font-size: 10px;
+        }
+        .meta-table td {
+            padding: 2px 4px;
+        }
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9px;
+        }
+        .data-table th, .data-table td {
+            border: 1px solid #cbd5e1;
+            padding: 4px 3px;
+            text-align: center;
+        }
+        .data-table th {
+            background-color: #f1f5f9;
+            font-weight: bold;
+        }
+        .text-left {
+            text-align: left !important;
+            padding-left: 5px !important;
+        }
+        .footer {
+            margin-top: 25px;
+            width: 100%;
+        }
+        .footer td {
+            text-align: center;
+            font-size: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h2>E-LEARNING M. HYASIN</h2>
+        <h3>LAPORAN REKAPITULASI NILAI SISWA</h3>
+        <div style="font-size: 9px; color: #64748b;">Dicetak pada: {{ $tanggalCetak }}</div>
+    </div>
+
+    <table class="meta-table">
+        <tr>
+            <td style="width: 15%;"><strong>Tahun Ajaran</strong></td>
+            <td style="width: 35%;">: {{ $tahunAjaran->nama }} (Semester {{ ucfirst($tahunAjaran->semester) }})</td>
+            <td style="width: 15%;"><strong>Rombel Kelas</strong></td>
+            <td style="width: 35%;">: {{ $kelas->nama_lengkap }}</td>
+        </tr>
+        <tr>
+            <td><strong>Wali Kelas</strong></td>
+            <td>: {{ $kelas->waliKelas ? $kelas->waliKelas->name : '-' }}</td>
+            <td><strong>Jumlah Siswa</strong></td>
+            <td>: {{ count($rekapData['rekap'] ?? []) }} Orang</td>
+        </tr>
+    </table>
+
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th rowspan="2" style="width: 25px;">No</th>
+                <th rowspan="2" style="width: 75px;">NIS</th>
+                <th rowspan="2" style="width: 130px;">Nama Siswa</th>
+                @foreach ($rekapData['pengajaranList'] as $p)
+                    <th colspan="6">{{ $p->mataPelajaran->nama }}</th>
+                @endforeach
+            </tr>
+            <tr>
+                @foreach ($rekapData['pengajaranList'] as $p)
+                    <th style="width: 30px;">Tugas</th>
+                    <th style="width: 30px;">Kuis</th>
+                    <th style="width: 30px;">Harian</th>
+                    <th style="width: 30px;">UTS</th>
+                    <th style="width: 30px;">UAS</th>
+                    <th style="width: 32px; background-color: #dcfce7; color: #15803d;">Akhir</th>
+                @endforeach
+            </tr>
+        </thead>
+        <tbody>
+            @foreach ($rekapData['rekap'] as $r)
+                <tr>
+                    <td>{{ $loop->iteration }}</td>
+                    <td>{{ $r['siswa']->nip_nis }}</td>
+                    <td class="text-left">{{ $r['siswa']->name }}</td>
+                    @foreach ($rekapData['pengajaranList'] as $p)
+                        @php
+                            $score = $r['mapel_scores'][$p->id] ?? null;
+                        @endphp
+                        <td>{{ $score['avg_tugas'] ?? '-' }}</td>
+                        <td>{{ $score['avg_kuis'] ?? '-' }}</td>
+                        <td>{{ $score['harian'] ?? '-' }}</td>
+                        <td>{{ $score['uts'] ?? '-' }}</td>
+                        <td>{{ $score['uas'] ?? '-' }}</td>
+                        <td style="font-weight: bold; background-color: #f0fdf4;">{{ $score['akhir'] ?? '-' }}</td>
+                    @endforeach
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+
+    <table class="footer">
+        <tr>
+            <td style="width: 50%;">
+                Mengetahui,<br>
+                Kepala Sekolah
+                <br><br><br><br>
+                <strong>( _________________________ )</strong>
+            </td>
+            <td style="width: 50%;">
+                Wali Kelas {{ $kelas->nama_lengkap }}
+                <br><br><br><br>
+                <strong>( {{ $kelas->waliKelas ? $kelas->waliKelas->name : '_________________________' }} )</strong>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
