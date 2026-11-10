@@ -22,17 +22,42 @@ class VideoPembelajaran extends Model
     }
 
     /**
+     * Dapatkan ID video YouTube jika URL berasal dari YouTube.
+     */
+    public function getYoutubeIdAttribute(): ?string
+    {
+        $url = $this->url_video;
+
+        if (preg_match('/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/ ]{11})/i', $url, $match)) {
+            return $match[1];
+        }
+
+        return null;
+    }
+
+    /**
      * Konversi URL YouTube biasa ke format embed.
      */
     public function getEmbedUrlAttribute(): string
     {
-        $url = $this->url_video;
-        if (preg_match('/youtube\.com\/watch\?v=([^&]+)/', $url, $m)) {
-            return 'https://www.youtube.com/embed/' . $m[1];
+        $id = $this->youtube_id;
+        if ($id) {
+            return 'https://www.youtube.com/embed/' . $id;
         }
-        if (preg_match('/youtu\.be\/([^?]+)/', $url, $m)) {
-            return 'https://www.youtube.com/embed/' . $m[1];
+
+        return $this->url_video;
+    }
+
+    /**
+     * Dapatkan URL thumbnail YouTube jika tersedia.
+     */
+    public function getThumbnailUrlAttribute(): ?string
+    {
+        $id = $this->youtube_id;
+        if ($id) {
+            return 'https://img.youtube.com/vi/' . $id . '/hqdefault.jpg';
         }
-        return $url;
+
+        return null;
     }
 }

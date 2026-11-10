@@ -11,8 +11,12 @@ use App\Http\Controllers\Admin\TahunAjaranController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Guru\AbsensiController as GuruAbsensiController;
 use App\Http\Controllers\Guru\DashboardController as GuruDashboardController;
+use App\Http\Controllers\Guru\MateriController as GuruMateriController;
+use App\Http\Controllers\Guru\VideoController as GuruVideoController;
 use App\Http\Controllers\Siswa\AbsensiController as SiswaAbsensiController;
 use App\Http\Controllers\Siswa\DashboardController as SiswaDashboardController;
+use App\Http\Controllers\Siswa\MateriController as SiswaMateriController;
+use App\Http\Controllers\Siswa\VideoController as SiswaVideoController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -105,6 +109,13 @@ Route::middleware(['auth', 'role:guru'])
         Route::post('absensi/{jadwal}', [GuruAbsensiController::class, 'simpan'])
             ->middleware('absensi.lock')
             ->name('absensi.simpan');
+
+        // Materi Guru
+        Route::get('materi/{materi}/download', [GuruMateriController::class, 'download'])->name('materi.download');
+        Route::resource('materi', GuruMateriController::class)->except(['show']);
+
+        // Video Pembelajaran Guru
+        Route::resource('video', GuruVideoController::class)->except(['show']);
     });
 
 // ==========================================
@@ -118,4 +129,11 @@ Route::middleware(['auth', 'role:siswa'])
 
         // Riwayat Absensi Siswa
         Route::get('absensi', [SiswaAbsensiController::class, 'index'])->name('absensi.index');
+
+        // Materi Pembelajaran Siswa
+        Route::get('materi', [SiswaMateriController::class, 'index'])->name('materi.index');
+        Route::get('materi/{materi}/download', [SiswaMateriController::class, 'download'])->name('materi.download');
+
+        // Video Pembelajaran Siswa
+        Route::get('video', [SiswaVideoController::class, 'index'])->name('video.index');
     });
