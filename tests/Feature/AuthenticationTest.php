@@ -15,7 +15,7 @@ class AuthenticationTest extends TestCase
         $response = $this->get('/login');
 
         $response->assertStatus(200);
-        $response->assertSee('E-Learning M. HYASIN');
+        $response->assertSee('E-Learning MH YASIN');
         $response->assertSee('NIP / NIS');
     }
 

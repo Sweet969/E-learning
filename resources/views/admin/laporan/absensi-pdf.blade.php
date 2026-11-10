@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan Rekapitulasi Absensi — E-Learning M. HYASIN</title>
+    <title>Laporan Rekapitulasi Absensi — E-Learning MH YASIN</title>
     <style>
         body {
             font-family: Arial, Helvetica, sans-serif;
@@ -66,7 +66,7 @@
 </head>
 <body>
     <div class="header">
-        <h2>E-Learning M. HYASIN</h2>
+        <h2>E-Learning MH YASIN</h2>
         <h3>Laporan Rekapitulasi Presensi Siswa</h3>
     </div>
 

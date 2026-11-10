@@ -33,7 +33,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Web Routes — E-Learning M. HYASIN
+| Web Routes — E-Learning MH YASIN
 |--------------------------------------------------------------------------
 */
 

@@ -14,7 +14,7 @@ class UserSeeder extends Seeder
         User::updateOrCreate(
             ['nip_nis' => 'ADMIN001'],
             [
-                'name'      => 'Administrator M. HYASIN',
+                'name'      => 'Administrator MH YASIN',
                 'password'  => Hash::make('admin123'),
                 'role'      => 'admin',
                 'is_active' => true,

@@ -1,6 +1,6 @@
-# PANDUAN PENGGUNAAN SISTEM E-LEARNING M. HYASIN
+# PANDUAN PENGGUNAAN SISTEM E-LEARNING MH YASIN
 
-Dokumen ini merupakan panduan operasional lengkap untuk sistem **E-Learning M. HYASIN**, dibangun dengan standar arsitektur **Laravel 10, MySQL 8.0, Bootstrap 5, Vite, dan DomPDF/Laravel Excel**.
+Dokumen ini merupakan panduan operasional lengkap untuk sistem **E-Learning MH YASIN**, dibangun dengan standar arsitektur **Laravel 10, MySQL 8.0, Bootstrap 5, Vite, dan DomPDF/Laravel Excel**.
 
 ---
 
@@ -10,7 +10,7 @@ Sistem menggunakan autentikasi berbasis identitas **NIP (Guru/Admin) atau NIS (S
 
 | Peran | NIP / NIS | Password | Nama Pengguna | Catatan |
 |---|---|---|---|---|
-| **Admin** | `ADMIN001` | `admin123` | Administrator M. HYASIN | Akses penuh master data & laporan |
+| **Admin** | `ADMIN001` | `admin123` | Administrator MH YASIN | Akses penuh master data & laporan |
 | **Guru** | `197501012000031001` | `guru123` | Drs. H. Ahmad Dahlan, M.Pd. | Guru Matematika & Wali Kelas VII A |
 | **Guru** | `198205122005012003` | `guru123` | Siti Rahmawati, S.Pd. | Guru Bahasa Indonesia |
 | **Siswa** | `20240001` | `siswa123` | Muhammad Rizky Pratama | Siswa Kelas VII A |

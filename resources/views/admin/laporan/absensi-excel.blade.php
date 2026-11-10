@@ -1,7 +1,7 @@
 <table>
     <thead>
         <tr>
-            <th colspan="10" style="font-size: 14px; font-weight: bold; text-align: center;">E-LEARNING M. HYASIN</th>
+            <th colspan="10" style="font-size: 14px; font-weight: bold; text-align: center;">E-LEARNING MH YASIN</th>
         </tr>
         <tr>
             <th colspan="10" style="font-size: 12px; font-weight: bold; text-align: center;">LAPORAN REKAPITULASI PRESENSI SISWA</th>

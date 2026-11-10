@@ -13,7 +13,7 @@
         <!-- Brand -->
         <a class="navbar-brand d-flex align-items-center gap-2 mb-0" href="{{ url('/') }}">
             <i class="bi bi-mortarboard-fill fs-4 text-warning"></i>
-            <span class="fw-bold tracking-tight">M. HYASIN</span>
+            <span class="fw-bold tracking-tight">MH YASIN</span>
         </a>
 
         <!-- Academic Year Badge (Desktop) -->

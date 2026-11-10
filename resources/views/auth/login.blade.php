@@ -9,7 +9,7 @@
             <div class="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-circle shadow-sm mb-3" style="width: 64px; height: 64px;">
                 <i class="bi bi-mortarboard-fill fs-2"></i>
             </div>
-            <h4 class="fw-bold text-dark mb-1">E-Learning M. HYASIN</h4>
+            <h4 class="fw-bold text-dark mb-1">E-Learning MH YASIN</h4>
             <p class="text-muted small">Sistem Pembelajaran Digital Terpadu</p>
         </div>
 
@@ -104,7 +104,7 @@
         </div>
 
         <div class="text-center mt-4">
-            <span class="text-muted small">&copy; {{ date('Y') }} E-Learning M. HYASIN</span>
+            <span class="text-muted small">&copy; {{ date('Y') }} E-Learning MH YASIN</span>
         </div>
     </div>
 </div>

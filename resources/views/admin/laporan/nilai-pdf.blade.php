@@ -66,7 +66,7 @@
 </head>
 <body>
     <div class="header">
-        <h2>E-LEARNING M. HYASIN</h2>
+        <h2>E-LEARNING MH YASIN</h2>
         <h3>LAPORAN REKAPITULASI NILAI SISWA</h3>
         <div style="font-size: 9px; color: #64748b;">Dicetak pada: {{ $tanggalCetak }}</div>
     </div>

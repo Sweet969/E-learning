@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Dashboard') — E-Learning M. HYASIN</title>
+    <title>@yield('title', 'Dashboard') — E-Learning MH YASIN</title>
 
     @vite(['resources/scss/app.scss', 'resources/js/app.js'])
     @stack('styles')
@@ -18,7 +18,7 @@
         <div class="offcanvas-header bg-primary text-white">
             <h5 class="offcanvas-title d-flex align-items-center gap-2" id="sidebarOffcanvasLabel">
                 <i class="bi bi-mortarboard-fill text-warning"></i>
-                <span class="fw-bold">M. HYASIN</span>
+                <span class="fw-bold">MH YASIN</span>
             </h5>
             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
         </div>
