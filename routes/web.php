@@ -13,6 +13,7 @@ use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\Guru\AbsensiController as GuruAbsensiController;
 use App\Http\Controllers\Guru\DashboardController as GuruDashboardController;
 use App\Http\Controllers\Guru\ForumController as GuruForumController;
+use App\Http\Controllers\Guru\JadwalController as GuruJadwalController;
 use App\Http\Controllers\Guru\KuisController as GuruKuisController;
 use App\Http\Controllers\Guru\MateriController as GuruMateriController;
 use App\Http\Controllers\Guru\NilaiController as GuruNilaiController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\Guru\VideoController as GuruVideoController;
 use App\Http\Controllers\Siswa\AbsensiController as SiswaAbsensiController;
 use App\Http\Controllers\Siswa\DashboardController as SiswaDashboardController;
 use App\Http\Controllers\Siswa\ForumController as SiswaForumController;
+use App\Http\Controllers\Siswa\JadwalController as SiswaJadwalController;
 use App\Http\Controllers\Siswa\KuisController as SiswaKuisController;
 use App\Http\Controllers\Siswa\MateriController as SiswaMateriController;
 use App\Http\Controllers\Siswa\NilaiController as SiswaNilaiController;
@@ -117,6 +119,9 @@ Route::middleware(['auth', 'role:guru'])
     ->group(function () {
         Route::get('/dashboard', [GuruDashboardController::class, 'index'])->name('dashboard');
 
+        // Jadwal Mengajar Guru
+        Route::get('jadwal', [GuruJadwalController::class, 'index'])->name('jadwal.index');
+
         // Absensi Guru
         Route::get('absensi', [GuruAbsensiController::class, 'index'])->name('absensi.index');
         Route::get('absensi/{jadwal}', [GuruAbsensiController::class, 'isi'])->name('absensi.isi');
@@ -169,6 +174,9 @@ Route::middleware(['auth', 'role:siswa'])
     ->name('siswa.')
     ->group(function () {
         Route::get('/dashboard', [SiswaDashboardController::class, 'index'])->name('dashboard');
+
+        // Jadwal Pelajaran Siswa
+        Route::get('jadwal', [SiswaJadwalController::class, 'index'])->name('jadwal.index');
 
         // Riwayat Absensi Siswa
         Route::get('absensi', [SiswaAbsensiController::class, 'index'])->name('absensi.index');

@@ -69,11 +69,17 @@ class TugasController extends Controller
 
     public function submit(SubmitTugasRequest $request, Tugas $tugas)
     {
+        $user = auth()->user();
+        $kelas = $user->kelasAktif;
+
+        if (!$kelas || $tugas->pengajaran->kelas_id !== $kelas->id) {
+            abort(403, 'Anda tidak terdaftar di kelas tugas ini.');
+        }
+
         if ($tugas->isTerlambat()) {
             return back()->with('error', 'Batas waktu pengumpulan tugas telah berakhir.');
         }
 
-        $user = auth()->user();
         $pengumpulan = PengumpulanTugas::where('tugas_id', $tugas->id)
             ->where('siswa_id', $user->id)
             ->first();

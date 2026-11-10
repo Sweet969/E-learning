@@ -26,4 +26,14 @@ class PolaJadwal extends Model
     {
         return $this->belongsTo(Pengajaran::class);
     }
+
+    public function getHariLabelAttribute(): string
+    {
+        return ucfirst($this->hari);
+    }
+
+    public function getJamFormatAttribute(): string
+    {
+        return substr($this->jam_mulai, 0, 5) . ' - ' . substr($this->jam_selesai, 0, 5);
+    }
 }

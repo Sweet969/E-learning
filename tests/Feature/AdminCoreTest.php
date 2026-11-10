@@ -43,28 +43,41 @@ class AdminCoreTest extends TestCase
 
     public function test_admin_can_create_tahun_ajaran_and_only_one_is_active(): void
     {
-        $response = $this->actingAs($this->admin)->post(route('admin.tahun-ajaran.store'), [
-            'nama'            => '2025/2026',
-            'semester'        => 'ganjil',
-            'tanggal_mulai'   => '2025-07-15',
-            'tanggal_selesai' => '2025-12-20',
-            'is_aktif'        => '1',
-        ]);
+        $initialActiveStatus = $this->ta->is_aktif;
+        $maxIdBefore = TahunAjaran::withTrashed()->max('id') ?? 0;
+        $newTa = null;
 
-        $response->assertRedirect(route('admin.tahun-ajaran.index'));
+        try {
+            $response = $this->actingAs($this->admin)->post(route('admin.tahun-ajaran.store'), [
+                'nama'            => '2025/2026',
+                'semester'        => 'ganjil',
+                'tanggal_mulai'   => '2025-07-15',
+                'tanggal_selesai' => '2025-12-20',
+                'is_aktif'        => '1',
+            ]);
 
-        // Cek bahwa tahun ajaran baru berstatus aktif
-        $newTa = TahunAjaran::where('nama', '2025/2026')->first();
-        $this->assertNotNull($newTa);
-        $this->assertTrue($newTa->is_aktif);
+            $response->assertRedirect(route('admin.tahun-ajaran.index'));
 
-        // Tahun ajaran sebelumnya harus menjadi nonaktif
-        $this->ta->refresh();
-        $this->assertFalse($this->ta->is_aktif);
+            // Cek bahwa tahun ajaran baru berstatus aktif
+            $newTa = TahunAjaran::where('id', '>', $maxIdBefore)->where('nama', '2025/2026')->first();
+            $this->assertNotNull($newTa);
+            $this->assertTrue($newTa->is_aktif);
 
-        // Kembalikan ke keadaan semula agar data seeder tetap konsisten
-        $this->ta->update(['is_aktif' => true]);
-        $newTa->delete();
+            // Tahun ajaran sebelumnya harus menjadi nonaktif
+            $this->ta->refresh();
+            $this->assertFalse($this->ta->is_aktif);
+        } finally {
+            // Kembalikan ke keadaan semula agar data seeder tetap konsisten
+            if (isset($this->ta)) {
+                $this->ta->update(['is_aktif' => $initialActiveStatus]);
+            }
+
+            // Bersihkan tahun ajaran yang dibuat oleh pengujian ini secara permanen (forceDelete)
+            $targetDelete = $newTa ?? TahunAjaran::withTrashed()->where('id', '>', $maxIdBefore)->where('nama', '2025/2026')->first();
+            if ($targetDelete) {
+                $targetDelete->forceDelete();
+            }
+        }
     }
 
     public function test_admin_cannot_delete_tahun_ajaran_with_existing_classes(): void

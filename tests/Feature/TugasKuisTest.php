@@ -10,6 +10,7 @@ use App\Models\MataPelajaran;
 use App\Models\Pengajaran;
 use App\Models\PengumpulanTugas;
 use App\Models\PilihanJawaban;
+use App\Models\SiswaKelas;
 use App\Models\SoalKuis;
 use App\Models\TahunAjaran;
 use App\Models\Tugas;
@@ -54,6 +55,8 @@ class TugasKuisTest extends TestCase
 
         PengumpulanTugas::query()->delete();
         Tugas::query()->delete();
+        User::withTrashed()->whereIn('nip_nis', ['20249999', '20248888'])->forceDelete();
+        Kelas::withTrashed()->where('nama', 'B_TEST')->forceDelete();
     }
 
     protected function tearDown(): void
@@ -66,6 +69,8 @@ class TugasKuisTest extends TestCase
 
         PengumpulanTugas::query()->delete();
         Tugas::query()->delete();
+        User::withTrashed()->whereIn('nip_nis', ['20249999', '20248888'])->forceDelete();
+        Kelas::withTrashed()->where('nama', 'B_TEST')->forceDelete();
 
         parent::tearDown();
     }
@@ -433,5 +438,147 @@ class TugasKuisTest extends TestCase
 
         // Total didapat = 50 (PG) + 40 (Isian) = 90 dari total 100 poin -> nilai akhir 90.00!
         $this->assertEquals(90.00, (float) $hasil->fresh()->nilai);
+    }
+
+    /**
+     * TAHAP 1 — VERIFIKASI IDOR: Siswa dari kelas lain tidak boleh mengumpulkan tugas.
+     */
+    public function test_siswa_cannot_submit_tugas_of_another_class_idor(): void
+    {
+        // 1. Tugas milik Kelas Pertama (Kelas VII A)
+        $tugasKelas1 = Tugas::create([
+            'pengajaran_id'     => $this->pengajaran->id,
+            'judul'             => 'Tugas Khusus Kelas VII A',
+            'deskripsi'         => 'Hanya untuk siswa kelas VII A',
+            'tipe_pengumpulan'  => 'teks',
+            'batas_pengumpulan' => now()->addDays(2),
+        ]);
+
+        // 2. Buat Kelas Kedua (Kelas VII B) pada Tahun Ajaran yang sama
+        $kelas2 = Kelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'wali_kelas_id'   => null,
+            'jenjang'         => 'SMP',
+            'tingkat'         => 'VII',
+            'nama'            => 'B_TEST',
+        ]);
+
+        // 3. Buat Pengajaran untuk Kelas Kedua
+        $pengajaran2 = Pengajaran::create([
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $kelas2->id,
+            'guru_id'           => $this->guruLain->id,
+            'mata_pelajaran_id' => $this->mapel->id,
+        ]);
+
+        // 4. Daftarkan siswa uji ke Kelas Kedua via relasi SiswaKelas
+        $siswaKelas2 = User::create([
+            'nip_nis'   => '20248888',
+            'name'      => 'Siswa Kelas VII B',
+            'password'  => bcrypt('password'),
+            'role'      => 'siswa',
+            'is_active' => true,
+        ]);
+
+        SiswaKelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'kelas_id'        => $kelas2->id,
+            'siswa_id'        => $siswaKelas2->id,
+        ]);
+
+        // Verifikasi relasi kelas aktif siswa kedua adalah Kelas 2 dan bukan Kelas 1
+        $this->assertEquals($kelas2->id, $siswaKelas2->kelasAktif->id);
+        $this->assertNotEquals($this->kelas->id, $siswaKelas2->kelasAktif->id);
+
+        // 5. Login sebagai Siswa Kelas Kedua dan coba submit tugas milik Kelas Pertama (IDOR attack)
+        $responseSiswaKelas2 = $this->actingAs($siswaKelas2)->post(route('siswa.tugas.submit', $tugasKelas1), [
+            'teks_jawaban' => 'Percobaan submit tugas kelas lain secara tidak sah',
+        ]);
+        $responseSiswaKelas2->assertStatus(403);
+
+        // Pastikan tidak ada data yang tersimpan di pengumpulan_tugas untuk siswa kelas 2
+        $this->assertDatabaseMissing('pengumpulan_tugas', [
+            'tugas_id' => $tugasKelas1->id,
+            'siswa_id' => $siswaKelas2->id,
+        ]);
+
+        // 6. Buat juga siswa tanpa kelas aktif (belum terdaftar di rombel manapun)
+        $siswaTanpaKelas = User::create([
+            'nip_nis'   => '20249999',
+            'name'      => 'Siswa Tanpa Kelas',
+            'password'  => bcrypt('password'),
+            'role'      => 'siswa',
+            'is_active' => true,
+        ]);
+
+        $responseTanpaKelas = $this->actingAs($siswaTanpaKelas)->post(route('siswa.tugas.submit', $tugasKelas1), [
+            'teks_jawaban' => 'Jawaban tanpa kelas',
+        ]);
+        $responseTanpaKelas->assertStatus(403);
+        $this->assertDatabaseMissing('pengumpulan_tugas', [
+            'tugas_id' => $tugasKelas1->id,
+            'siswa_id' => $siswaTanpaKelas->id,
+        ]);
+
+        // 7. Pastikan siswa dari kelas yang benar (Kelas Pertama) tetap sukses mengumpulkan tugas
+        $responseSiswaSah = $this->actingAs($this->siswa1)->post(route('siswa.tugas.submit', $tugasKelas1), [
+            'teks_jawaban' => 'Jawaban siswa sah di kelas VII A',
+        ]);
+        $responseSiswaSah->assertRedirect(route('siswa.tugas.show', $tugasKelas1));
+        $this->assertDatabaseHas('pengumpulan_tugas', [
+            'tugas_id' => $tugasKelas1->id,
+            'siswa_id' => $this->siswa1->id,
+        ]);
+
+        // Cleanup
+        SiswaKelas::where('siswa_id', $siswaKelas2->id)->delete();
+        $pengajaran2->delete();
+        $kelas2->forceDelete();
+        $siswaKelas2->forceDelete();
+        $siswaTanpaKelas->forceDelete();
+    }
+
+    /**
+     * TAHAP 1 — VERIFIKASI SESI AKTIF KUIS: Siswa dapat melanjutkan sesi aktif meskipun percobaan terakhir.
+     */
+    public function test_siswa_can_continue_existing_active_session_even_on_last_attempt(): void
+    {
+        // Kuis dengan batas 1 kali percobaan saja
+        $kuis = Kuis::create([
+            'pengajaran_id' => $this->pengajaran->id,
+            'judul'         => 'Kuis Uji Sesi Tunggal',
+            'durasi_menit'  => 30,
+            'max_percobaan' => 1,
+            'waktu_mulai'   => now()->subMinutes(10),
+            'waktu_selesai' => now()->addHours(2),
+        ]);
+
+        // 1. Siswa memulai percobaan pertama
+        $mulaiResponse = $this->actingAs($this->siswa1)->post(route('siswa.kuis.mulai', $kuis));
+        $this->assertEquals(1, $kuis->getJumlahPercobaanSiswa($this->siswa1->id));
+
+        $sessionAktif = HasilKuis::where('kuis_id', $kuis->id)
+            ->where('siswa_id', $this->siswa1->id)
+            ->whereNull('selesai_at')
+            ->first();
+        $this->assertNotNull($sessionAktif);
+        $mulaiResponse->assertRedirect(route('siswa.kuis.kerjakan', [$kuis, $sessionAktif]));
+
+        // 2. Sekarang attempt count sudah 1 (batas maksimal tercapai).
+        // Siswa kembali ke index dan mengklik Mulai lagi:
+        // Sistem HARUS mendeteksi sesi aktif dan me-redirect kembali ke halaman pengerjaan sesi tersebut
+        $lanjutResponse = $this->actingAs($this->siswa1)->post(route('siswa.kuis.mulai', $kuis));
+        $lanjutResponse->assertRedirect(route('siswa.kuis.kerjakan', [$kuis, $sessionAktif]));
+
+        // Tetap hanya 1 record hasil kuis (tidak menduplikasi atau menimpa)
+        $this->assertEquals(1, HasilKuis::where('kuis_id', $kuis->id)->where('siswa_id', $this->siswa1->id)->count());
+
+        // 3. Siswa menyelesaikan kuis
+        $sessionAktif->update(['selesai_at' => now(), 'nilai' => 85.00]);
+
+        // 4. Setelah sesi selesai dan kuota habis, siswa tidak dapat membuat sesi baru lagi
+        $tolakResponse = $this->actingAs($this->siswa1)->post(route('siswa.kuis.mulai', $kuis));
+        $tolakResponse->assertSessionHas('error');
+        $this->assertEquals(1, HasilKuis::where('kuis_id', $kuis->id)->where('siswa_id', $this->siswa1->id)->count());
     }
 }

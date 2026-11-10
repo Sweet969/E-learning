@@ -11,7 +11,7 @@
     <div class="text-uppercase text-muted fw-bold mb-2 ps-2" style="font-size: 11px; letter-spacing: 0.05em;">Pembelajaran</div>
     <ul class="nav flex-column mb-3">
         <li class="nav-item">
-            <a class="nav-link {{ request()->routeIs('siswa.jadwal.*') ? 'active' : '' }}" href="{{ Route::has('siswa.jadwal.index') ? route('siswa.jadwal.index') : '#' }}">
+            <a class="nav-link {{ request()->routeIs('siswa.jadwal.*') ? 'active' : '' }}" href="{{ route('siswa.jadwal.index') }}">
                 <i class="bi bi-calendar-event"></i> Jadwal Pelajaran
             </a>
         </li>

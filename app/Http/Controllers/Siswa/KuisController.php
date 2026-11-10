@@ -61,11 +61,7 @@ class KuisController extends Controller
             abort(403, 'Anda tidak terdaftar di kelas untuk kuis ini.');
         }
 
-        if (!$kuis->canAttempt($user->id)) {
-            return back()->with('error', 'Anda tidak dapat memulai kuis ini (periode kuis belum/sudah berakhir atau batas percobaan telah habis).');
-        }
-
-        // Cek jika ada sesi kuis yang sedang berjalan dan belum selesai
+        // 1. Prioritaskan pengecekan sesi kuis yang sedang berjalan dan belum selesai
         $existingSession = HasilKuis::where('kuis_id', $kuis->id)
             ->where('siswa_id', $user->id)
             ->whereNull('selesai_at')
@@ -78,8 +74,14 @@ class KuisController extends Controller
                 $existingSession->update(['selesai_at' => now()]);
                 app(KuisService::class)->hitungNilaiAkhir($existingSession);
             } else {
+                // Lanjutkan sesi aktif yang masih berjalan
                 return redirect()->route('siswa.kuis.kerjakan', [$kuis, $existingSession]);
             }
+        }
+
+        // 2. Jika tidak ada sesi aktif, baru validasi kelayakan membuat percobaan baru
+        if (!$kuis->canAttempt($user->id)) {
+            return back()->with('error', 'Anda tidak dapat memulai kuis ini (periode kuis belum/sudah berakhir atau batas percobaan telah habis).');
         }
 
         $attemptNumber = $kuis->getJumlahPercobaanSiswa($user->id) + 1;
