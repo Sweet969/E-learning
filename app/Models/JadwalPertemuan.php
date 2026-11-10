@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 class JadwalPertemuan extends Model
@@ -23,7 +24,7 @@ class JadwalPertemuan extends Model
         'is_generated' => 'boolean',
     ];
 
-    // ===================== HELPERS =====================
+    // ===================== ACCESSORS & HELPERS =====================
 
     /**
      * Cek apakah absensi masih bisa diisi/diedit (belum lewat jam_selesai).
@@ -31,8 +32,26 @@ class JadwalPertemuan extends Model
     public function isAbsensiTerbuka(): bool
     {
         $sekarang = now();
-        $selesai  = \Carbon\Carbon::parse($this->tanggal->format('Y-m-d') . ' ' . $this->jam_selesai);
+        $selesai  = Carbon::parse($this->tanggal->format('Y-m-d') . ' ' . $this->jam_selesai);
         return $sekarang->lessThanOrEqualTo($selesai);
+    }
+
+    /**
+     * Status jadwal pertemuan berdasarkan waktu: 'terjadwal', 'berlangsung', 'selesai'.
+     */
+    public function getStatusAttribute(): string
+    {
+        $now   = now();
+        $start = Carbon::parse($this->tanggal->format('Y-m-d') . ' ' . $this->jam_mulai);
+        $end   = Carbon::parse($this->tanggal->format('Y-m-d') . ' ' . $this->jam_selesai);
+
+        if ($now->lt($start)) {
+            return 'terjadwal';
+        } elseif ($now->between($start, $end)) {
+            return 'berlangsung';
+        } else {
+            return 'selesai';
+        }
     }
 
     // ===================== RELASI =====================

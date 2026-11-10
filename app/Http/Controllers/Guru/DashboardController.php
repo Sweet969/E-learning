@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Http\Controllers\Guru;
+
+use App\Http\Controllers\Controller;
+use App\Models\JadwalPertemuan;
+use App\Models\Kuis;
+use App\Models\Materi;
+use App\Models\Pengajaran;
+use App\Models\TahunAjaran;
+use App\Models\Tugas;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+
+class DashboardController extends Controller
+{
+    /**
+     * Display the Guru dashboard.
+     */
+    public function index(Request $request): View
+    {
+        $guru = Auth::user();
+        $tahunAjaranAktif = TahunAjaran::where('is_aktif', true)->first();
+
+        // Pengajaran guru di tahun ajaran aktif
+        $pengajaran = Pengajaran::with(['kelas', 'mataPelajaran'])
+            ->where('guru_id', $guru->id)
+            ->when($tahunAjaranAktif, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranAktif->id))
+            ->get();
+
+        $pengajaranIds = $pengajaran->pluck('id');
+
+        $stats = [
+            'total_kelas_diajar' => $pengajaran->pluck('kelas_id')->unique()->count(),
+            'total_mapel_diajar' => $pengajaran->pluck('mata_pelajaran_id')->unique()->count(),
+            'total_materi'       => Materi::whereIn('pengajaran_id', $pengajaranIds)->count(),
+            'total_tugas'        => Tugas::whereIn('pengajaran_id', $pengajaranIds)->count(),
+            'total_kuis'         => Kuis::whereIn('pengajaran_id', $pengajaranIds)->count(),
+        ];
+
+        // Jadwal mengajar hari ini
+        $jadwalHariIni = JadwalPertemuan::with(['pengajaran.kelas', 'pengajaran.mataPelajaran'])
+            ->whereHas('pengajaran', fn($q) => $q->where('guru_id', $guru->id))
+            ->whereDate('tanggal', today())
+            ->orderBy('jam_mulai')
+            ->get();
+
+        return view('guru.dashboard.index', compact('guru', 'tahunAjaranAktif', 'pengajaran', 'stats', 'jadwalHariIni'));
+    }
+}
