@@ -69,10 +69,10 @@ class DashboardController extends Controller
 
         // Ringkasan absensi semester ini
         $absensiStats = [
-            'hadir' => Absensi::where('siswa_id', $siswa->id)->where('status', 'h')->count(),
-            'izin'  => Absensi::where('siswa_id', $siswa->id)->where('status', 'i')->count(),
-            'sakit' => Absensi::where('siswa_id', $siswa->id)->where('status', 's')->count(),
-            'alpa'  => Absensi::where('siswa_id', $siswa->id)->where('status', 'a')->count(),
+            'hadir' => Absensi::where('siswa_id', $siswa->id)->where('status', 'hadir')->count(),
+            'izin'  => Absensi::where('siswa_id', $siswa->id)->where('status', 'izin')->count(),
+            'sakit' => Absensi::where('siswa_id', $siswa->id)->where('status', 'sakit')->count(),
+            'alpa'  => Absensi::where('siswa_id', $siswa->id)->where('status', 'alpa')->count(),
         ];
 
         return view('siswa.dashboard.index', compact(

@@ -1,13 +1,17 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\JadwalPertemuanController;
 use App\Http\Controllers\Admin\KelasController;
+use App\Http\Controllers\Admin\LaporanController as AdminLaporanController;
 use App\Http\Controllers\Admin\MataPelajaranController;
 use App\Http\Controllers\Admin\PengajaranController;
 use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\TahunAjaranController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Guru\AbsensiController as GuruAbsensiController;
 use App\Http\Controllers\Guru\DashboardController as GuruDashboardController;
+use App\Http\Controllers\Siswa\AbsensiController as SiswaAbsensiController;
 use App\Http\Controllers\Siswa\DashboardController as SiswaDashboardController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -71,6 +75,19 @@ Route::middleware(['auth', 'role:admin'])
 
         // 5. Penugasan Guru (Pengajaran)
         Route::resource('pengajaran', PengajaranController::class)->except(['show']);
+
+        // 6. Pola Jadwal & Jadwal Pertemuan
+        Route::get('jadwal/pola', [JadwalPertemuanController::class, 'polaIndex'])->name('jadwal.pola.index');
+        Route::get('jadwal/pola/create', [JadwalPertemuanController::class, 'polaCreate'])->name('jadwal.pola.create');
+        Route::post('jadwal/pola', [JadwalPertemuanController::class, 'polaStore'])->name('jadwal.pola.store');
+        Route::post('jadwal/pola/{pola}/generate', [JadwalPertemuanController::class, 'polaGenerate'])->name('jadwal.pola.generate');
+        Route::delete('jadwal/pola/{pola}', [JadwalPertemuanController::class, 'polaDestroy'])->name('jadwal.pola.destroy');
+        Route::resource('jadwal', JadwalPertemuanController::class)->parameters(['jadwal' => 'jadwal'])->except(['show']);
+
+        // 7. Laporan Absensi
+        Route::get('laporan/absensi', [AdminLaporanController::class, 'absensi'])->name('laporan.absensi');
+        Route::get('laporan/absensi/pdf', [AdminLaporanController::class, 'exportAbsensiPdf'])->name('laporan.absensi.pdf');
+        Route::get('laporan/absensi/excel', [AdminLaporanController::class, 'exportAbsensiExcel'])->name('laporan.absensi.excel');
     });
 
 // ==========================================
@@ -81,6 +98,13 @@ Route::middleware(['auth', 'role:guru'])
     ->name('guru.')
     ->group(function () {
         Route::get('/dashboard', [GuruDashboardController::class, 'index'])->name('dashboard');
+
+        // Absensi Guru
+        Route::get('absensi', [GuruAbsensiController::class, 'index'])->name('absensi.index');
+        Route::get('absensi/{jadwal}', [GuruAbsensiController::class, 'isi'])->name('absensi.isi');
+        Route::post('absensi/{jadwal}', [GuruAbsensiController::class, 'simpan'])
+            ->middleware('absensi.lock')
+            ->name('absensi.simpan');
     });
 
 // ==========================================
@@ -91,4 +115,7 @@ Route::middleware(['auth', 'role:siswa'])
     ->name('siswa.')
     ->group(function () {
         Route::get('/dashboard', [SiswaDashboardController::class, 'index'])->name('dashboard');
+
+        // Riwayat Absensi Siswa
+        Route::get('absensi', [SiswaAbsensiController::class, 'index'])->name('absensi.index');
     });
