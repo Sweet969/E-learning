@@ -8,6 +8,7 @@ use App\Models\JadwalPertemuan;
 use App\Models\Pengajaran;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use App\Services\LaporanService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -68,6 +69,190 @@ class AbsensiController extends Controller
             'selectedTanggal',
             'tahunAjaranAktif'
         ));
+    }
+
+    /**
+     * Halaman rekapitulasi absensi siswa untuk guru (Read-Only).
+     */
+    public function rekap(Request $request, LaporanService $laporanService): View
+    {
+        $request->validate([
+            'tanggal_mulai'   => ['nullable', 'date_format:Y-m-d'],
+            'tanggal_selesai' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:tanggal_mulai'],
+        ], [
+            'tanggal_mulai.date_format'      => 'Format tanggal mulai harus YYYY-MM-DD.',
+            'tanggal_selesai.date_format'    => 'Format tanggal selesai harus YYYY-MM-DD.',
+            'tanggal_selesai.after_or_equal' => 'Tanggal selesai harus sama dengan atau setelah tanggal mulai.',
+        ]);
+
+        $guru = Auth::user();
+
+        // 1. Ambil seluruh tahun ajaran di mana guru ini memiliki penugasan mengajar
+        $tahunAjaranList = TahunAjaran::whereHas('pengajaran', fn($q) => $q->where('guru_id', $guru->id))
+            ->orderByDesc('id')
+            ->get();
+
+        // Jika guru belum pernah memiliki riwayat pengajaran sama sekali, tampilkan empty state
+        if ($tahunAjaranList->isEmpty()) {
+            return view('guru.absensi.rekap', [
+                'hasTeachingHistory' => false,
+                'tahunAjaranList'    => collect(),
+                'selectedTahunId'    => null,
+                'kelasList'          => collect(),
+                'selectedKelasId'    => null,
+                'mapelList'          => collect(),
+                'selectedMapelId'    => null,
+                'selectedPengajaran' => null,
+                'tanggalMulai'       => null,
+                'tanggalSelesai'     => null,
+                'dataLaporan'        => ['total_pertemuan' => 0, 'rekap' => []],
+                'summary'            => [
+                    'total_siswa'         => 0,
+                    'total_pertemuan'     => 0,
+                    'rata_rata_kehadiran' => 0,
+                ],
+            ]);
+        }
+
+        // 2. Tentukan Tahun Ajaran Default Cerdas:
+        // - Tahun ajaran aktif jika guru mengajar di tahun tersebut
+        // - Jika tidak, gunakan tahun ajaran terbaru tempat guru memiliki pengajaran
+        $taAktif = TahunAjaran::where('is_aktif', true)->first();
+        $guruHasTeachingInActive = $taAktif && Pengajaran::where('guru_id', $guru->id)
+            ->where('tahun_ajaran_id', $taAktif->id)
+            ->exists();
+
+        $defaultTahunId = $guruHasTeachingInActive
+            ? $taAktif->id
+            : $tahunAjaranList->first()->id;
+
+        $selectedTahunId = $defaultTahunId;
+        if ($request->filled('tahun_ajaran_id')) {
+            $inputTahunId = (int) $request->get('tahun_ajaran_id');
+            if (!$tahunAjaranList->contains('id', $inputTahunId)) {
+                abort(403, 'Anda tidak memiliki hak akses atau riwayat pengajaran pada tahun ajaran yang dipilih.');
+            }
+            $selectedTahunId = $inputTahunId;
+        }
+
+        // 3. Ambil pengajaran guru pada tahun ajaran terpilih
+        $pengajaranList = Pengajaran::with(['kelas', 'mataPelajaran'])
+            ->where('guru_id', $guru->id)
+            ->where('tahun_ajaran_id', $selectedTahunId)
+            ->get();
+
+        // Ambil daftar kelas yang diajar guru pada tahun ajaran ini
+        $kelasList = $pengajaranList->pluck('kelas')->unique('id')->sortBy(function ($k) {
+            return $k->jenjang . ' ' . $k->tingkat . ' - ' . $k->nama;
+        })->values();
+
+        // 4. Seleksi Kelas Cerdas:
+        // Jika hanya ada 1 kelas, otomatis dipilih. Jika ada beberapa, biarkan guru memilih.
+        $selectedKelasId = null;
+        if ($request->filled('kelas_id')) {
+            $inputKelasId = (int) $request->get('kelas_id');
+            if (!$kelasList->contains('id', $inputKelasId)) {
+                abort(403, 'Anda tidak memiliki hak akses pengajaran pada kelas yang dipilih.');
+            }
+            $selectedKelasId = $inputKelasId;
+        } elseif ($kelasList->count() === 1) {
+            $selectedKelasId = $kelasList->first()->id;
+        }
+
+        // 5. Seleksi Mapel Cerdas:
+        $mapelList = collect();
+        if ($selectedKelasId) {
+            $mapelList = $pengajaranList->where('kelas_id', $selectedKelasId)
+                ->pluck('mataPelajaran')
+                ->unique('id')
+                ->sortBy('nama')
+                ->values();
+        }
+
+        $selectedMapelId = null;
+        if ($request->filled('mata_pelajaran_id')) {
+            $inputMapelId = (int) $request->get('mata_pelajaran_id');
+            if (!$mapelList->contains('id', $inputMapelId)) {
+                abort(403, 'Anda tidak memiliki penugasan pengajaran pada mata pelajaran yang dipilih.');
+            }
+            $selectedMapelId = $inputMapelId;
+        } elseif ($selectedKelasId && $mapelList->count() === 1) {
+            $selectedMapelId = $mapelList->first()->id;
+        }
+
+        // 6. Validasi Kepemilikan Mutlak & Penentuan Pengajaran:
+        $selectedPengajaranId = $request->filled('pengajaran_id') ? (int) $request->get('pengajaran_id') : null;
+        $selectedPengajaran = null;
+
+        if ($selectedPengajaranId) {
+            $p = Pengajaran::find($selectedPengajaranId);
+            // Proteksi IDOR: Jika pengajaran bukan milik guru ini -> HTTP 403 Forbidden!
+            if (!$p || (int) $p->guru_id !== (int) $guru->id) {
+                abort(403, 'Anda tidak memiliki hak akses untuk melihat rekapitulasi pengajaran ini.');
+            }
+            if ((int) $p->tahun_ajaran_id !== (int) $selectedTahunId) {
+                abort(403, 'Pengajaran tidak sesuai dengan tahun ajaran yang dipilih.');
+            }
+            $selectedPengajaran = $p;
+            $selectedKelasId = (int) $p->kelas_id;
+            $selectedMapelId = (int) $p->mata_pelajaran_id;
+        } elseif ($selectedKelasId && $selectedMapelId) {
+            $selectedPengajaran = $pengajaranList->where('kelas_id', $selectedKelasId)
+                ->where('mata_pelajaran_id', $selectedMapelId)
+                ->first();
+
+            if (!$selectedPengajaran) {
+                abort(403, 'Anda tidak memiliki penugasan pengajaran pada kelas dan mata pelajaran yang dipilih.');
+            }
+        }
+
+        // 7. Ambil Data Rekapitulasi via LaporanService jika Pengajaran Sudah Terpilih
+        $tanggalMulai = $request->get('tanggal_mulai');
+        $tanggalSelesai = $request->get('tanggal_selesai');
+
+        $dataLaporan = ['total_pertemuan' => 0, 'rekap' => []];
+        $summary = [
+            'total_siswa'         => 0,
+            'total_pertemuan'     => 0,
+            'rata_rata_kehadiran' => 0,
+        ];
+
+        if ($selectedPengajaran) {
+            $dataLaporan = $laporanService->getRekapAbsensi(
+                $selectedTahunId,
+                $selectedPengajaran->kelas_id,
+                $selectedPengajaran->mata_pelajaran_id,
+                $tanggalMulai,
+                $tanggalSelesai,
+                $selectedPengajaran->id,
+                $guru->id
+            );
+
+            $totalSiswa = count($dataLaporan['rekap']);
+            $totalPersen = collect($dataLaporan['rekap'])->sum('persentase');
+            $rataRata = $totalSiswa > 0 ? round($totalPersen / $totalSiswa, 1) : 0;
+
+            $summary = [
+                'total_siswa'         => $totalSiswa,
+                'total_pertemuan'     => $dataLaporan['total_pertemuan'],
+                'rata_rata_kehadiran' => $rataRata,
+            ];
+        }
+
+        return view('guru.absensi.rekap', [
+            'hasTeachingHistory' => true,
+            'tahunAjaranList'    => $tahunAjaranList,
+            'selectedTahunId'    => $selectedTahunId,
+            'kelasList'          => $kelasList,
+            'selectedKelasId'    => $selectedKelasId,
+            'mapelList'          => $mapelList,
+            'selectedMapelId'    => $selectedMapelId,
+            'selectedPengajaran' => $selectedPengajaran,
+            'tanggalMulai'       => $tanggalMulai,
+            'tanggalSelesai'     => $tanggalSelesai,
+            'dataLaporan'        => $dataLaporan,
+            'summary'            => $summary,
+        ]);
     }
 
     /**

@@ -127,6 +127,7 @@ Route::middleware(['auth', 'role:guru'])
 
         // Absensi Guru
         Route::get('absensi', [GuruAbsensiController::class, 'index'])->name('absensi.index');
+        Route::get('absensi/rekap', [GuruAbsensiController::class, 'rekap'])->name('absensi.rekap');
         Route::get('absensi/{jadwal}', [GuruAbsensiController::class, 'isi'])->name('absensi.isi');
         Route::post('absensi/{jadwal}', [GuruAbsensiController::class, 'simpan'])
             ->middleware('absensi.lock')

@@ -9,7 +9,7 @@
     <div>
         <h4 class="fw-bold mb-1">Riwayat Kehadiran Siswa</h4>
         <p class="text-muted small mb-0">
-            Rekap catatan presensi Anda pada seluruh mata pelajaran semester aktif.
+            Rekap catatan presensi Anda pada {{ $selectedMapelId ? 'mata pelajaran terpilih' : 'seluruh mata pelajaran' }} semester aktif.
             @if ($kelas)
                 &bull; Kelas: <strong>{{ $kelas->jenjang }} {{ $kelas->tingkat }} - {{ $kelas->nama }}</strong>
             @endif
@@ -34,6 +34,35 @@
         </div>
     </x-card>
 @else
+<!-- Filter Mata Pelajaran -->
+<x-card class="mb-4">
+    <form method="GET" action="{{ route('siswa.absensi.index') }}" class="row g-2 align-items-end">
+        <div class="col-md-6 col-lg-4">
+            <label class="form-label small fw-semibold text-muted mb-1">
+                <i class="bi bi-book me-1"></i> Filter Mata Pelajaran
+            </label>
+            <select name="mata_pelajaran_id" class="form-select form-select-sm">
+                <option value="">Semua Mata Pelajaran</option>
+                @foreach ($mapelList as $mapel)
+                    <option value="{{ $mapel->id }}" {{ $selectedMapelId == $mapel->id ? 'selected' : '' }}>
+                        {{ $mapel->kode }} - {{ $mapel->nama }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-md-6 col-lg-4 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm px-3">
+                <i class="bi bi-funnel me-1"></i> Filter
+            </button>
+            @if ($selectedMapelId)
+                <a href="{{ route('siswa.absensi.index') }}" class="btn btn-outline-secondary btn-sm px-3">
+                    <i class="bi bi-x-circle me-1"></i> Reset
+                </a>
+            @endif
+        </div>
+    </form>
+</x-card>
+
 <!-- Stats Row -->
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-2">
@@ -136,7 +165,11 @@
                     <tr>
                         <td colspan="7" class="text-center py-4 text-muted">
                             <i class="bi bi-clock-history fs-2 d-block mb-1"></i>
-                            Belum ada riwayat absensi yang tercatat untuk Anda.
+                            @if ($selectedMapelId)
+                                Belum ada riwayat absensi yang tercatat untuk mata pelajaran yang dipilih.
+                            @else
+                                Belum ada riwayat absensi yang tercatat untuk Anda.
+                            @endif
                         </td>
                     </tr>
                 @endforelse

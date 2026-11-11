@@ -19,13 +19,24 @@ class LaporanService
 {
     /**
      * Ambil data rekapitulasi absensi per siswa berdasarkan filter.
+     *
+     * @param int $tahunAjaranId
+     * @param int|null $kelasId
+     * @param int|null $mapelId
+     * @param string|null $tanggalMulai
+     * @param string|null $tanggalSelesai
+     * @param int|null $pengajaranId
+     * @param int|null $guruId
+     * @return array
      */
     public function getRekapAbsensi(
         int $tahunAjaranId,
         ?int $kelasId = null,
         ?int $mapelId = null,
         ?string $tanggalMulai = null,
-        ?string $tanggalSelesai = null
+        ?string $tanggalSelesai = null,
+        ?int $pengajaranId = null,
+        ?int $guruId = null
     ): array {
         $tahunAjaran = TahunAjaran::find($tahunAjaranId);
         if (!$tahunAjaran) {
@@ -35,22 +46,76 @@ class LaporanService
             ];
         }
 
+        if ($pengajaranId !== null) {
+            $pengajaran = Pengajaran::find($pengajaranId);
+            if (!$pengajaran) {
+                return [
+                    'total_pertemuan' => 0,
+                    'rekap'           => [],
+                ];
+            }
+
+            // Validasi bahwa record pengajaran cocok dengan tahun ajaran
+            if ((int) $pengajaran->tahun_ajaran_id !== (int) $tahunAjaranId) {
+                return [
+                    'total_pertemuan' => 0,
+                    'rekap'           => [],
+                ];
+            }
+
+            // Validasi kecocokan guru_id jika diberikan
+            if ($guruId !== null && (int) $pengajaran->guru_id !== (int) $guruId) {
+                return [
+                    'total_pertemuan' => 0,
+                    'rekap'           => [],
+                ];
+            }
+
+            // Validasi kecocokan kelas_id jika diberikan
+            if ($kelasId !== null && (int) $pengajaran->kelas_id !== (int) $kelasId) {
+                return [
+                    'total_pertemuan' => 0,
+                    'rekap'           => [],
+                ];
+            }
+
+            // Validasi kecocokan mata_pelajaran_id jika diberikan
+            if ($mapelId !== null && (int) $pengajaran->mata_pelajaran_id !== (int) $mapelId) {
+                return [
+                    'total_pertemuan' => 0,
+                    'rekap'           => [],
+                ];
+            }
+
+            // Pastikan parameter kelas, mapel, dan guru selalu sinkron dengan pengajaran terpilih
+            $kelasId = (int) $pengajaran->kelas_id;
+            $mapelId = (int) $pengajaran->mata_pelajaran_id;
+            $guruId  = (int) $pengajaran->guru_id;
+        }
+
         $today = now()->toDateString();
 
         // 1. Ambil jadwal pertemuan yang memenuhi syarat:
         // - Berstatus 'dikonfirmasi' (pertemuan draft & dibatalkan tidak dihitung)
         // - Tanggal pelaksanaan tidak di masa depan (tanggal <= today)
         // - Sesuai dengan tahun ajaran, kelas, dan mata pelajaran
+        // - Sesuai dengan pengajaran dan guru pengampu (jika disaring)
         // - Berada dalam rentang periode tahun ajaran / semester
         $jadwalQuery = JadwalPertemuan::where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
             ->whereDate('tanggal', '<=', $today)
-            ->whereHas('pengajaran', function ($q) use ($tahunAjaranId, $kelasId, $mapelId) {
+            ->whereHas('pengajaran', function ($q) use ($tahunAjaranId, $kelasId, $mapelId, $pengajaranId, $guruId) {
                 $q->where('tahun_ajaran_id', $tahunAjaranId);
                 if ($kelasId) {
                     $q->where('kelas_id', $kelasId);
                 }
                 if ($mapelId) {
                     $q->where('mata_pelajaran_id', $mapelId);
+                }
+                if ($pengajaranId) {
+                    $q->where('id', $pengajaranId);
+                }
+                if ($guruId) {
+                    $q->where('guru_id', $guruId);
                 }
             });
 

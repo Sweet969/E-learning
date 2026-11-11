@@ -16,8 +16,13 @@
             </a>
         </li>
         <li class="nav-item">
-            <a class="nav-link {{ request()->routeIs('guru.absensi.*') ? 'active' : '' }}" href="{{ Route::has('guru.absensi.index') ? route('guru.absensi.index') : '#' }}">
+            <a class="nav-link {{ request()->routeIs('guru.absensi.index', 'guru.absensi.isi') ? 'active' : '' }}" href="{{ Route::has('guru.absensi.index') ? route('guru.absensi.index') : '#' }}">
                 <i class="bi bi-card-checklist"></i> Absensi Siswa
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ request()->routeIs('guru.absensi.rekap') ? 'active' : '' }}" href="{{ Route::has('guru.absensi.rekap') ? route('guru.absensi.rekap') : '#' }}">
+                <i class="bi bi-file-earmark-spreadsheet"></i> Rekap Absensi
             </a>
         </li>
         <li class="nav-item">

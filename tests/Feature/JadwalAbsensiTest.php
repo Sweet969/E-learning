@@ -2694,4 +2694,911 @@ class JadwalAbsensiTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_rekap_absensi_validates_parameter_consistency_and_pengajaran(): void
+    {
+        $laporanService = app(LaporanService::class);
+        $pengajaran = $this->pengajaran1;
+        $taId = (int) $this->ta->id;
+        $guruId = (int) $pengajaran->guru_id;
+        $kelasId = (int) $pengajaran->kelas_id;
+        $mapelId = (int) $pengajaran->mata_pelajaran_id;
+
+        $otherGuru = $this->guru2;
+        $otherKelas = Kelas::where('id', '!=', $kelasId)->firstOrFail();
+        $otherMapel = MataPelajaran::where('id', '!=', $mapelId)->firstOrFail();
+        $otherTa = $this->trackTahunAjaran(TahunAjaran::create([
+            'nama' => '2025/2026',
+            'semester' => 'ganjil',
+            'is_aktif' => false,
+            'tanggal_mulai' => '2025-07-01',
+            'tanggal_selesai' => '2025-12-31',
+        ]));
+
+        // 1. Pengajaran tidak ditemukan
+        $resNotFound = $laporanService->getRekapAbsensi($taId, null, null, null, null, 999999);
+        $this->assertEquals(0, $resNotFound['total_pertemuan']);
+        $this->assertEmpty($resNotFound['rekap']);
+
+        // 2. pengajaranId tidak cocok dengan guruId
+        $resGuruMismatch = $laporanService->getRekapAbsensi($taId, null, null, null, null, $pengajaran->id, $otherGuru->id);
+        $this->assertEquals(0, $resGuruMismatch['total_pertemuan']);
+        $this->assertEmpty($resGuruMismatch['rekap']);
+
+        // 3. pengajaranId tidak cocok dengan tahunAjaranId
+        $resTaMismatch = $laporanService->getRekapAbsensi($otherTa->id, null, null, null, null, $pengajaran->id);
+        $this->assertEquals(0, $resTaMismatch['total_pertemuan']);
+        $this->assertEmpty($resTaMismatch['rekap']);
+
+        // 4. pengajaranId tidak cocok dengan kelasId
+        $resKelasMismatch = $laporanService->getRekapAbsensi($taId, $otherKelas->id, null, null, null, $pengajaran->id);
+        $this->assertEquals(0, $resKelasMismatch['total_pertemuan']);
+        $this->assertEmpty($resKelasMismatch['rekap']);
+
+        // 5. pengajaranId tidak cocok dengan mapelId
+        $resMapelMismatch = $laporanService->getRekapAbsensi($taId, null, $otherMapel->id, null, null, $pengajaran->id);
+        $this->assertEquals(0, $resMapelMismatch['total_pertemuan']);
+        $this->assertEmpty($resMapelMismatch['rekap']);
+
+        // 6. Pemanggilan Admin tanpa parameter pengajaranId dan guruId tetap menghasilkan perilaku normal
+        $adminResult = $laporanService->getRekapAbsensi($taId, $kelasId, $mapelId);
+        $this->assertIsArray($adminResult);
+        $this->assertArrayHasKey('total_pertemuan', $adminResult);
+        $this->assertArrayHasKey('rekap', $adminResult);
+        $this->assertNotEmpty($adminResult['rekap']);
+
+        // 7. Pemanggilan valid dengan pengajaranId dan guruId menghasilkan daftar siswa dari kelas pengajaran tersebut
+        $validResult = $laporanService->getRekapAbsensi($taId, null, null, null, null, $pengajaran->id, $guruId);
+        $this->assertIsArray($validResult);
+        $this->assertArrayHasKey('total_pertemuan', $validResult);
+        $this->assertArrayHasKey('rekap', $validResult);
+        $this->assertNotEmpty($validResult['rekap']);
+
+        $expectedSiswaIds = User::siswa()->whereHas('siswaKelas', function ($q) use ($taId, $kelasId) {
+            $q->where('tahun_ajaran_id', $taId)->where('kelas_id', $kelasId);
+        })->pluck('id')->all();
+        $actualSiswaIds = collect($validResult['rekap'])->pluck('siswa.id')->all();
+        sort($expectedSiswaIds);
+        sort($actualSiswaIds);
+        $this->assertEquals($expectedSiswaIds, $actualSiswaIds);
+    }
+
+    public function test_siswa_absensi_filter_mata_pelajaran_and_stats(): void
+    {
+        // 1. Ambil kelas aktif siswa1
+        $sk = SiswaKelas::where('siswa_id', $this->siswa1->id)
+            ->where('tahun_ajaran_id', $this->ta->id)
+            ->firstOrFail();
+
+        // 2. Buat mapel tambahan untuk kelas ini
+        $mapelB = $this->trackMapel(MataPelajaran::create([
+            'kode' => 'MP_B_' . substr(uniqid(), -4),
+            'nama' => 'Biologi Siswa Test',
+        ]));
+
+        $pengajaranB = $this->trackPengajaran(Pengajaran::create([
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $sk->kelas_id,
+            'guru_id'           => $this->guru2->id,
+            'mata_pelajaran_id' => $mapelB->id,
+        ]));
+
+        // 3. Buat jadwal dan absensi untuk Mapel A
+        $pengajaranA = Pengajaran::where('tahun_ajaran_id', $this->ta->id)
+            ->where('kelas_id', $sk->kelas_id)
+            ->where('id', '!=', $pengajaranB->id)
+            ->first();
+
+        if (!$pengajaranA) {
+            $mapelA = $this->trackMapel(MataPelajaran::create([
+                'kode' => 'MP_A_' . substr(uniqid(), -4),
+                'nama' => 'Fisika Siswa Test',
+            ]));
+            $pengajaranA = $this->trackPengajaran(Pengajaran::create([
+                'tahun_ajaran_id'   => $this->ta->id,
+                'kelas_id'          => $sk->kelas_id,
+                'guru_id'           => $this->guru1->id,
+                'mata_pelajaran_id' => $mapelA->id,
+            ]));
+        } else {
+            $mapelA = $pengajaranA->mataPelajaran;
+        }
+
+        // Pertemuan Mapel A: J1 Hadir, J2 Izin
+        $jA1 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $pengajaranA->id,
+            'pertemuan_ke'      => 801,
+            'tanggal'           => '2024-09-01',
+            'jam_mulai'         => '08:00',
+            'jam_selesai'       => '09:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $jA1->id,
+            'siswa_id'            => $this->siswa1->id,
+            'status'              => Absensi::STATUS_HADIR,
+            'keterangan'          => 'Catatan Hadir Mapel A',
+        ]));
+
+        $jA2 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $pengajaranA->id,
+            'pertemuan_ke'      => 802,
+            'tanggal'           => '2024-09-02',
+            'jam_mulai'         => '08:00',
+            'jam_selesai'       => '09:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $jA2->id,
+            'siswa_id'            => $this->siswa1->id,
+            'status'              => Absensi::STATUS_IZIN,
+            'keterangan'          => 'Catatan Izin Mapel A',
+        ]));
+
+        // Pertemuan Mapel B: J3 Sakit
+        $jB1 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $pengajaranB->id,
+            'pertemuan_ke'      => 803,
+            'tanggal'           => '2024-09-03',
+            'jam_mulai'         => '10:00',
+            'jam_selesai'       => '11:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $jB1->id,
+            'siswa_id'            => $this->siswa1->id,
+            'status'              => Absensi::STATUS_SAKIT,
+            'keterangan'          => 'Catatan Sakit Mapel B',
+        ]));
+
+        // a. Tanpa filter: melihat semua catatan dan statistik gabungan
+        $resAll = $this->actingAs($this->siswa1)->get(route('siswa.absensi.index'));
+        $resAll->assertStatus(200);
+        $resAll->assertSee('Catatan Hadir Mapel A');
+        $resAll->assertSee('Catatan Izin Mapel A');
+        $resAll->assertSee('Catatan Sakit Mapel B');
+        $statsAll = $resAll->viewData('stats');
+        $this->assertEquals(1, $statsAll['hadir']);
+        $this->assertEquals(1, $statsAll['izin']);
+        $this->assertEquals(1, $statsAll['sakit']);
+        $this->assertEquals(0, $statsAll['alpa']);
+        $this->assertEquals(3, $statsAll['total']);
+        $this->assertEquals(33.3, $statsAll['persenKehadiran']);
+
+        // b. Filter Mapel A: hanya melihat catatan & statistik Mapel A
+        $resA = $this->actingAs($this->siswa1)->get(route('siswa.absensi.index', ['mata_pelajaran_id' => $mapelA->id]));
+        $resA->assertStatus(200);
+        $resA->assertSee('Catatan Hadir Mapel A');
+        $resA->assertSee('Catatan Izin Mapel A');
+        $resA->assertDontSee('Catatan Sakit Mapel B');
+        $statsA = $resA->viewData('stats');
+        $this->assertEquals(1, $statsA['hadir']);
+        $this->assertEquals(1, $statsA['izin']);
+        $this->assertEquals(0, $statsA['sakit']);
+        $this->assertEquals(0, $statsA['alpa']);
+        $this->assertEquals(2, $statsA['total']);
+        $this->assertEquals(50.0, $statsA['persenKehadiran']);
+        $this->assertEquals($mapelA->id, $resA->viewData('selectedMapelId'));
+
+        // c. Filter Mapel B: hanya melihat catatan & statistik Mapel B
+        $resB = $this->actingAs($this->siswa1)->get(route('siswa.absensi.index', ['mata_pelajaran_id' => $mapelB->id]));
+        $resB->assertStatus(200);
+        $resB->assertDontSee('Catatan Hadir Mapel A');
+        $resB->assertDontSee('Catatan Izin Mapel A');
+        $resB->assertSee('Catatan Sakit Mapel B');
+        $statsB = $resB->viewData('stats');
+        $this->assertEquals(0, $statsB['hadir']);
+        $this->assertEquals(0, $statsB['izin']);
+        $this->assertEquals(1, $statsB['sakit']);
+        $this->assertEquals(0, $statsB['alpa']);
+        $this->assertEquals(1, $statsB['total']);
+        $this->assertEquals(0.0, $statsB['persenKehadiran']);
+
+        // d. Filter ID Mapel tidak valid (misal mapel tidak terdaftar di kelas): diabaikan secara aman
+        $resInvalid = $this->actingAs($this->siswa1)->get(route('siswa.absensi.index', ['mata_pelajaran_id' => 999999]));
+        $resInvalid->assertStatus(200);
+        $this->assertNull($resInvalid->viewData('selectedMapelId'));
+        $statsInvalid = $resInvalid->viewData('stats');
+        $this->assertEquals(3, $statsInvalid['total']);
+    }
+
+    public function test_siswa_cannot_see_other_student_absensi(): void
+    {
+        $sk = SiswaKelas::where('siswa_id', $this->siswa1->id)
+            ->where('tahun_ajaran_id', $this->ta->id)
+            ->firstOrFail();
+
+        // Cari atau buat siswa lain di kelas dan tahun ajaran yang sama
+        $siswa2 = User::siswa()
+            ->where('id', '!=', $this->siswa1->id)
+            ->whereHas('siswaKelas', function ($q) use ($sk) {
+                $q->where('kelas_id', $sk->kelas_id)
+                  ->where('tahun_ajaran_id', $sk->tahun_ajaran_id);
+            })
+            ->first();
+
+        if (!$siswa2) {
+            $siswa2 = $this->trackUser(User::create([
+                'nip_nis'   => '20249999',
+                'name'      => 'Siswa Lain Uji Privasi',
+                'email'     => 'siswa_lain_' . uniqid() . '@example.com',
+                'password'  => bcrypt('password'),
+                'role'      => 'siswa',
+                'is_aktif'  => true,
+            ]));
+
+            $this->trackSiswaKelas(SiswaKelas::create([
+                'siswa_id'        => $siswa2->id,
+                'kelas_id'        => $sk->kelas_id,
+                'tahun_ajaran_id' => $sk->tahun_ajaran_id,
+            ]));
+        }
+
+        // Verifikasi kepastian pendaftaran siswa kedua pada kelas dan tahun ajaran yang sama
+        $this->assertTrue(
+            SiswaKelas::where('siswa_id', $siswa2->id)
+                ->where('kelas_id', $sk->kelas_id)
+                ->where('tahun_ajaran_id', $sk->tahun_ajaran_id)
+                ->exists(),
+            'Siswa kedua harus terdaftar pada kelas dan tahun ajaran yang sama dengan siswa pertama'
+        );
+
+        $j = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $this->pengajaran1->id,
+            'pertemuan_ke'      => 850,
+            'tanggal'           => '2024-09-05',
+            'jam_mulai'         => '08:00',
+            'jam_selesai'       => '09:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $j->id,
+            'siswa_id'            => $this->siswa1->id,
+            'status'              => Absensi::STATUS_HADIR,
+            'keterangan'          => 'Catatan Rahasia Siswa 1',
+        ]));
+
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $j->id,
+            'siswa_id'            => $siswa2->id,
+            'status'              => Absensi::STATUS_ALPA,
+            'keterangan'          => 'Catatan Sangat Rahasia Siswa 2',
+        ]));
+
+        // Siswa 1 login dan mencoba memanipulasi parameter URL ?siswa_id
+        $res = $this->actingAs($this->siswa1)->get(route('siswa.absensi.index', ['siswa_id' => $siswa2->id]));
+        $res->assertStatus(200);
+        $res->assertSee('Catatan Rahasia Siswa 1');
+        $res->assertDontSee('Catatan Sangat Rahasia Siswa 2');
+
+        // Seluruh item absensi yang ditampilkan harus milik siswa 1
+        $absensiItems = $res->viewData('absensiList');
+        foreach ($absensiItems as $item) {
+            $this->assertEquals($this->siswa1->id, $item->siswa_id);
+        }
+    }
+
+    public function test_siswa_absensi_chronological_ordering(): void
+    {
+        $j1 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $this->pengajaran1->id,
+            'pertemuan_ke'      => 861,
+            'tanggal'           => '2024-08-10',
+            'jam_mulai'         => '08:00',
+            'jam_selesai'       => '09:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+        $j2 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $this->pengajaran1->id,
+            'pertemuan_ke'      => 862,
+            'tanggal'           => '2024-08-15',
+            'jam_mulai'         => '08:00',
+            'jam_selesai'       => '09:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+        $j3 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $this->pengajaran1->id,
+            'pertemuan_ke'      => 863,
+            'tanggal'           => '2024-08-15',
+            'jam_mulai'         => '10:00',
+            'jam_selesai'       => '11:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+
+        // Simpan absensi secara acak
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $j1->id,
+            'siswa_id'            => $this->siswa1->id,
+            'status'              => Absensi::STATUS_HADIR,
+            'keterangan'          => 'Urutan Paling Lama',
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $j3->id,
+            'siswa_id'            => $this->siswa1->id,
+            'status'              => Absensi::STATUS_HADIR,
+            'keterangan'          => 'Urutan Paling Baru',
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $j2->id,
+            'siswa_id'            => $this->siswa1->id,
+            'status'              => Absensi::STATUS_HADIR,
+            'keterangan'          => 'Urutan Pertengahan',
+        ]));
+
+        $res = $this->actingAs($this->siswa1)->get(route('siswa.absensi.index'));
+        $res->assertStatus(200);
+
+        $absensiItems = $res->viewData('absensiList')->items();
+        $this->assertNotEmpty($absensiItems);
+
+        // Ambil catatan uji yang baru dibuat
+        $ujiItems = array_values(array_filter($absensiItems, fn($it) => in_array($it->jadwal_pertemuan_id, [$j1->id, $j2->id, $j3->id])));
+        $this->assertCount(3, $ujiItems);
+
+        // Kronologis descending: j3 (2024-08-15 10:00) > j2 (2024-08-15 08:00) > j1 (2024-08-10 08:00)
+        $this->assertEquals($j3->id, $ujiItems[0]->jadwal_pertemuan_id);
+        $this->assertEquals($j2->id, $ujiItems[1]->jadwal_pertemuan_id);
+        $this->assertEquals($j1->id, $ujiItems[2]->jadwal_pertemuan_id);
+    }
+
+    public function test_siswa_absensi_pagination_and_empty_states(): void
+    {
+        $sk = SiswaKelas::where('siswa_id', $this->siswa1->id)
+            ->where('tahun_ajaran_id', $this->ta->id)
+            ->firstOrFail();
+
+        // 1. Buat mapel kosong tanpa absensi untuk uji empty state per mapel
+        $mapelKosong = $this->trackMapel(MataPelajaran::create([
+            'kode' => 'MP_K_' . substr(uniqid(), -4),
+            'nama' => 'Astronomi Kosong',
+        ]));
+        $this->trackPengajaran(Pengajaran::create([
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $sk->kelas_id,
+            'guru_id'           => $this->guru1->id,
+            'mata_pelajaran_id' => $mapelKosong->id,
+        ]));
+
+        $resEmpty = $this->actingAs($this->siswa1)->get(route('siswa.absensi.index', ['mata_pelajaran_id' => $mapelKosong->id]));
+        $resEmpty->assertStatus(200);
+        $resEmpty->assertSee('Belum ada riwayat absensi yang tercatat untuk mata pelajaran yang dipilih.');
+        $statsEmpty = $resEmpty->viewData('stats');
+        $this->assertEquals(0, $statsEmpty['total']);
+        $this->assertEquals(0, $statsEmpty['persenKehadiran']);
+
+        // 2. Mapel kelas lain tidak boleh muncul di dropdown pilihan siswa
+        $kelasLain = $this->trackKelas(Kelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'jenjang'         => 'SMP',
+            'tingkat'         => 'VIII',
+            'nama'            => 'KELAS_OTHER_' . substr(uniqid(), -4),
+        ]));
+        $mapelKelasLain = $this->trackMapel(MataPelajaran::create([
+            'kode' => 'MP_O_' . substr(uniqid(), -4),
+            'nama' => 'Mapel Khusus Kelas Lain',
+        ]));
+        $this->trackPengajaran(Pengajaran::create([
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $kelasLain->id,
+            'guru_id'           => $this->guru2->id,
+            'mata_pelajaran_id' => $mapelKelasLain->id,
+        ]));
+
+        $resMapelList = $this->actingAs($this->siswa1)->get(route('siswa.absensi.index'));
+        $resMapelList->assertStatus(200);
+        $mapelOptions = $resMapelList->viewData('mapelList');
+        $this->assertFalse($mapelOptions->contains('id', $mapelKelasLain->id), 'Mapel kelas lain tidak boleh muncul di filter siswa');
+
+        // Pengujian HTTP GET menggunakan parameter mata_pelajaran_id dari kelas lain
+        $resMapelLain = $this->actingAs($this->siswa1)->get(route('siswa.absensi.index', [
+            'mata_pelajaran_id' => $mapelKelasLain->id,
+        ]));
+        $resMapelLain->assertStatus(200);
+        $this->assertNull($resMapelLain->viewData('selectedMapelId'), 'selectedMapelId harus bernilai null jika mapel bukan milik kelas siswa');
+        $statsOther = $resMapelLain->viewData('stats');
+        $this->assertIsArray($statsOther);
+        $this->assertEquals($resMapelList->viewData('stats')['total'], $statsOther['total'], 'Statistik tetap menggunakan data siswa sendiri tanpa menerapkan filter mapel kelas lain');
+
+        // 3. Uji pagination mempertahankan filter (withQueryString)
+        $pengajaranUji = Pengajaran::where('tahun_ajaran_id', $this->ta->id)
+            ->where('kelas_id', $sk->kelas_id)
+            ->firstOrFail();
+
+        for ($i = 1; $i <= 16; $i++) {
+            $j = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $pengajaranUji->id,
+                'pertemuan_ke'      => 900 + $i,
+                'tanggal'           => Carbon::parse('2024-07-20')->addDays($i)->toDateString(),
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+            ]));
+            $this->trackAbsensi(Absensi::create([
+                'jadwal_pertemuan_id' => $j->id,
+                'siswa_id'            => $this->siswa1->id,
+                'status'              => Absensi::STATUS_HADIR,
+            ]));
+        }
+
+        $resPage2 = $this->actingAs($this->siswa1)->get(route('siswa.absensi.index', [
+            'mata_pelajaran_id' => $pengajaranUji->mata_pelajaran_id,
+            'page'              => 2,
+        ]));
+        $resPage2->assertStatus(200);
+        $paginator = $resPage2->viewData('absensiList');
+        $this->assertEquals(2, $paginator->currentPage());
+        // Memastikan query string 'mata_pelajaran_id' tertanam di paginator
+        $this->assertStringContainsString('mata_pelajaran_id=' . $pengajaranUji->mata_pelajaran_id, $paginator->url(1));
+    }
+
+    // ==========================================
+    // 5. GURU REKAP ABSENSI TESTS (STEP 3.3.2 TAHAP 3)
+    // ==========================================
+
+    public function test_guru_can_view_own_rekap_absensi_page_and_siswa_forbidden(): void
+    {
+        // 1. Guru dapat mengakses halaman rekap absensi miliknya
+        $resGuru = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap'));
+        $resGuru->assertStatus(200);
+        $resGuru->assertSee('Rekap Absensi Siswa');
+        $resGuru->assertSee('Tahun Ajaran');
+
+        // 2. Siswa dilarang mengakses halaman rekap guru (HTTP 403)
+        $resSiswa = $this->actingAs($this->siswa1)->get(route('guru.absensi.rekap'));
+        $resSiswa->assertStatus(403);
+
+        // 3. Admin dilarang mengakses halaman rekap guru sesuai middleware role guru (HTTP 403)
+        $resAdmin = $this->actingAs($this->admin)->get(route('guru.absensi.rekap'));
+        $resAdmin->assertStatus(403);
+
+        // 4. Halaman rekap murni read-only: tidak memuat form/action untuk membuat atau mengubah absensi/jadwal
+        $resGuru->assertDontSee('guru/absensi/simpan');
+        $resGuru->assertDontSee('admin/jadwal');
+    }
+
+    public function test_guru_rekap_isolation_between_two_gurus_same_class_and_mapel(): void
+    {
+        // Setup: Guru A ($this->guru1) dan Guru B ($this->guru2) mengajar mapel yang sama di kelas yang sama
+        $mapelBersama = $this->trackMapel(MataPelajaran::create([
+            'kode' => 'MAPEL_TEAM_' . substr(uniqid(), -4),
+            'nama' => 'Matematika Terpadu Team',
+        ]));
+
+        $kelasBersama = $this->trackKelas(Kelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'jenjang'         => 'SMP',
+            'tingkat'         => 'IX',
+            'nama'            => 'IX-TEAM-' . substr(uniqid(), -4),
+        ]));
+
+        $siswaA = $this->trackUser(User::create([
+            'nip_nis'   => '20248801',
+            'name'      => 'Siswa Team Teaching A',
+            'email'     => 'siswa_team_a_' . uniqid() . '@example.com',
+            'password'  => bcrypt('password'),
+            'role'      => 'siswa',
+            'is_aktif'  => true,
+        ]));
+
+        $siswaB = $this->trackUser(User::create([
+            'nip_nis'   => '20248802',
+            'name'      => 'Siswa Team Teaching B',
+            'email'     => 'siswa_team_b_' . uniqid() . '@example.com',
+            'password'  => bcrypt('password'),
+            'role'      => 'siswa',
+            'is_aktif'  => true,
+        ]));
+
+        $this->trackSiswaKelas(SiswaKelas::create([
+            'siswa_id'        => $siswaA->id,
+            'kelas_id'        => $kelasBersama->id,
+            'tahun_ajaran_id' => $this->ta->id,
+        ]));
+
+        $this->trackSiswaKelas(SiswaKelas::create([
+            'siswa_id'        => $siswaB->id,
+            'kelas_id'        => $kelasBersama->id,
+            'tahun_ajaran_id' => $this->ta->id,
+        ]));
+
+        // Dua record Pengajaran berbeda untuk Guru A dan Guru B
+        $pengajaranGuruA = $this->trackPengajaran(Pengajaran::create([
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $kelasBersama->id,
+            'guru_id'           => $this->guru1->id,
+            'mata_pelajaran_id' => $mapelBersama->id,
+        ]));
+
+        $pengajaranGuruB = $this->trackPengajaran(Pengajaran::create([
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $kelasBersama->id,
+            'guru_id'           => $this->guru2->id,
+            'mata_pelajaran_id' => $mapelBersama->id,
+        ]));
+
+        // Pertemuan KBM Guru A:
+        // - J1: dikonfirmasi, tanggal lewat (2024-08-01) -> Dihitung
+        // - J2: draft, tanggal lewat (2024-08-02) -> Tidak boleh dihitung
+        // - J3: dikonfirmasi, tanggal masa depan (2099-01-01) -> Tidak boleh dihitung
+        $jA1 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $pengajaranGuruA->id,
+            'pertemuan_ke'      => 1,
+            'tanggal'           => '2024-08-01',
+            'jam_mulai'         => '08:00',
+            'jam_selesai'       => '09:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $jA1->id,
+            'siswa_id'            => $siswaA->id,
+            'status'              => Absensi::STATUS_HADIR,
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $jA1->id,
+            'siswa_id'            => $siswaB->id,
+            'status'              => Absensi::STATUS_IZIN,
+        ]));
+
+        $jA2 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $pengajaranGuruA->id,
+            'pertemuan_ke'      => 2,
+            'tanggal'           => '2024-08-02',
+            'jam_mulai'         => '08:00',
+            'jam_selesai'       => '09:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DRAFT,
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $jA2->id,
+            'siswa_id'            => $siswaA->id,
+            'status'              => Absensi::STATUS_ALPA,
+        ]));
+
+        $jA3 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $pengajaranGuruA->id,
+            'pertemuan_ke'      => 3,
+            'tanggal'           => '2099-01-01',
+            'jam_mulai'         => '08:00',
+            'jam_selesai'       => '09:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $jA3->id,
+            'siswa_id'            => $siswaA->id,
+            'status'              => Absensi::STATUS_SAKIT,
+        ]));
+
+        // Pertemuan KBM Guru B:
+        // - JB1: dikonfirmasi, tanggal lewat (2024-08-03)
+        $jB1 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $pengajaranGuruB->id,
+            'pertemuan_ke'      => 1,
+            'tanggal'           => '2024-08-03',
+            'jam_mulai'         => '10:00',
+            'jam_selesai'       => '11:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $jB1->id,
+            'siswa_id'            => $siswaA->id,
+            'status'              => Absensi::STATUS_SAKIT,
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $jB1->id,
+            'siswa_id'            => $siswaB->id,
+            'status'              => Absensi::STATUS_ALPA,
+        ]));
+
+        // VERIFIKASI 1: Guru A mengakses rekap pengajarannya
+        $resA = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $kelasBersama->id,
+            'mata_pelajaran_id' => $mapelBersama->id,
+        ]));
+        $resA->assertStatus(200);
+
+        $summaryA = $resA->viewData('summary');
+        // Total pertemuan yang dihitung hanya 1 (jA1), draft & masa depan dikecualikan
+        $this->assertEquals(1, $summaryA['total_pertemuan']);
+        $this->assertEquals(2, $summaryA['total_siswa']);
+
+        $rekapA = collect($resA->viewData('dataLaporan')['rekap']);
+        $rowSiswaA = $rekapA->firstWhere('siswa.id', $siswaA->id);
+        $rowSiswaB = $rekapA->firstWhere('siswa.id', $siswaB->id);
+
+        $this->assertNotNull($rowSiswaA);
+        $this->assertNotNull($rowSiswaB);
+
+        // Data absensi Guru A murni terisolasi: Siswa A Hadir=1, Izin=0, Sakit=0, Alpa=0 (Sakit dari Guru B tidak masuk)
+        $this->assertEquals(1, $rowSiswaA['hadir']);
+        $this->assertEquals(0, $rowSiswaA['izin']);
+        $this->assertEquals(0, $rowSiswaA['sakit']);
+        $this->assertEquals(0, $rowSiswaA['alpa']);
+        $this->assertEquals(1, $rowSiswaA['total']);
+        $this->assertEquals(100.0, $rowSiswaA['persentase']);
+
+        // Siswa B Hadir=0, Izin=1, Sakit=0, Alpa=0 (Alpa dari Guru B tidak masuk)
+        $this->assertEquals(0, $rowSiswaB['hadir']);
+        $this->assertEquals(1, $rowSiswaB['izin']);
+        $this->assertEquals(0, $rowSiswaB['sakit']);
+        $this->assertEquals(0, $rowSiswaB['alpa']);
+        $this->assertEquals(1, $rowSiswaB['total']);
+        $this->assertEquals(0.0, $rowSiswaB['persentase']);
+
+        // Rata-rata kelas: (100.0 + 0.0) / 2 = 50.0%
+        $this->assertEquals(50.0, $summaryA['rata_rata_kehadiran']);
+
+        // VERIFIKASI 2: Guru B mengakses rekap pengajarannya
+        $resB = $this->actingAs($this->guru2)->get(route('guru.absensi.rekap', [
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $kelasBersama->id,
+            'mata_pelajaran_id' => $mapelBersama->id,
+        ]));
+        $resB->assertStatus(200);
+
+        $summaryB = $resB->viewData('summary');
+        $this->assertEquals(1, $summaryB['total_pertemuan']);
+
+        $rekapB = collect($resB->viewData('dataLaporan')['rekap']);
+        $rowSiswaA_inB = $rekapB->firstWhere('siswa.id', $siswaA->id);
+        $rowSiswaB_inB = $rekapB->firstWhere('siswa.id', $siswaB->id);
+
+        // Data absensi Guru B murni terisolasi: Siswa A Hadir=0, Sakit=1; Siswa B Alpa=1
+        $this->assertEquals(0, $rowSiswaA_inB['hadir']);
+        $this->assertEquals(1, $rowSiswaA_inB['sakit']);
+        $this->assertEquals(1, $rowSiswaA_inB['total']);
+        $this->assertEquals(0.0, $rowSiswaA_inB['persentase']);
+
+        $this->assertEquals(0, $rowSiswaB_inB['hadir']);
+        $this->assertEquals(1, $rowSiswaB_inB['alpa']);
+        $this->assertEquals(1, $rowSiswaB_inB['total']);
+        $this->assertEquals(0.0, $rowSiswaB_inB['persentase']);
+
+        // VERIFIKASI 3: Proteksi IDOR — Guru A memanipulasi pengajaran_id milik Guru B
+        $idorResA = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+            'pengajaran_id' => $pengajaranGuruB->id,
+        ]));
+        $idorResA->assertStatus(403);
+
+        // Guru B memanipulasi pengajaran_id milik Guru A
+        $idorResB = $this->actingAs($this->guru2)->get(route('guru.absensi.rekap', [
+            'pengajaran_id' => $pengajaranGuruA->id,
+        ]));
+        $idorResB->assertStatus(403);
+    }
+
+    public function test_guru_rekap_smart_default_academic_year(): void
+    {
+        // 1. Buat guru baru yang tidak memiliki pengajaran di TA aktif, namun memiliki pengajaran di TA lampau
+        $guruLampau = $this->trackUser(User::create([
+            'nip_nis'   => '198501012010011005',
+            'name'      => 'Guru Riwayat Lampau',
+            'email'     => 'guru_lampau_' . uniqid() . '@example.com',
+            'password'  => bcrypt('password'),
+            'role'      => 'guru',
+            'is_active' => true,
+        ]));
+
+        $taLampau = $this->trackTahunAjaran(TahunAjaran::create([
+            'nama'            => '2021/2022',
+            'semester'        => 'genap',
+            'is_aktif'        => false,
+            'tanggal_mulai'   => '2022-01-02',
+            'tanggal_selesai' => '2022-06-20',
+        ]));
+
+        $kelasLampau = $this->trackKelas(Kelas::create([
+            'tahun_ajaran_id' => $taLampau->id,
+            'jenjang'         => 'SMP',
+            'tingkat'         => 'VII',
+            'nama'            => 'VII-LAMPAU-' . substr(uniqid(), -4),
+        ]));
+
+        $mapelLampau = $this->trackMapel(MataPelajaran::create([
+            'kode' => 'MP_L_' . substr(uniqid(), -4),
+            'nama' => 'Sejarah Lampau',
+        ]));
+
+        $this->trackPengajaran(Pengajaran::create([
+            'tahun_ajaran_id'   => $taLampau->id,
+            'kelas_id'          => $kelasLampau->id,
+            'guru_id'           => $guruLampau->id,
+            'mata_pelajaran_id' => $mapelLampau->id,
+        ]));
+
+        // Guru Lampau mengakses halaman rekap tanpa menyertakan tahun_ajaran_id
+        $res = $this->actingAs($guruLampau)->get(route('guru.absensi.rekap'));
+        $res->assertStatus(200);
+        // Otomatis memilih tahun ajaran lampau sebagai default
+        $this->assertEquals($taLampau->id, $res->viewData('selectedTahunId'));
+        $this->assertTrue($res->viewData('hasTeachingHistory'));
+
+        // 2. Guru yang sama sekali tidak memiliki riwayat mengajar mendapatkan empty state yang informatif
+        $guruBaru = $this->trackUser(User::create([
+            'nip_nis'   => '199501012024011009',
+            'name'      => 'Guru Baru Belum Mengajar',
+            'email'     => 'guru_baru_' . uniqid() . '@example.com',
+            'password'  => bcrypt('password'),
+            'role'      => 'guru',
+            'is_active' => true,
+        ]));
+
+        $resEmpty = $this->actingAs($guruBaru)->get(route('guru.absensi.rekap'));
+        $resEmpty->assertStatus(200);
+        $resEmpty->assertSee('Belum Ada Riwayat Mengajar');
+        $this->assertFalse($resEmpty->viewData('hasTeachingHistory'));
+    }
+
+    public function test_guru_rekap_filter_consistency_and_validation(): void
+    {
+        // Guru mencoba mengirim kelas dan mapel yang tidak diajarnya -> HTTP 403
+        $kelasAsing = $this->trackKelas(Kelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'jenjang'         => 'SMP',
+            'tingkat'         => 'VIII',
+            'nama'            => 'VIII-ASING-' . substr(uniqid(), -4),
+        ]));
+
+        $mapelAsing = $this->trackMapel(MataPelajaran::create([
+            'kode' => 'MP_ASING_' . substr(uniqid(), -4),
+            'nama' => 'Ekonomi Asing',
+        ]));
+
+        $res = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $kelasAsing->id,
+            'mata_pelajaran_id' => $mapelAsing->id,
+        ]));
+        $res->assertStatus(403);
+    }
+
+    public function test_guru_rekap_tampering_tahun_ajaran_returns_forbidden(): void
+    {
+        // Guru 1 memiliki pengajaran di TA A ($this->ta)
+        // Buat TA B di mana Guru 1 sama sekali tidak memiliki riwayat pengajaran
+        $taB = $this->trackTahunAjaran(TahunAjaran::create([
+            'nama'            => '2028/2029',
+            'semester'        => 'ganjil',
+            'is_aktif'        => false,
+            'tanggal_mulai'   => '2028-07-01',
+            'tanggal_selesai' => '2028-12-31',
+        ]));
+
+        // Guru 1 mencoba mengirim request dengan tahun_ajaran_id milik TA B
+        $res = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+            'tahun_ajaran_id' => $taB->id,
+        ]));
+
+        // Pastikan respons HTTP 403 Forbidden
+        $res->assertStatus(403);
+    }
+
+    public function test_guru_rekap_custom_date_range_filter_and_validation(): void
+    {
+        // 1. Buat rombel kelas dan mapel khusus
+        $kelas = $this->trackKelas(Kelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'jenjang'         => 'SMP',
+            'tingkat'         => 'VII',
+            'nama'            => 'VII-TGL-' . substr(uniqid(), -4),
+        ]));
+
+        $mapel = $this->trackMapel(MataPelajaran::create([
+            'kode' => 'MP_TGL_' . substr(uniqid(), -4),
+            'nama' => 'Matematika Tanggal',
+        ]));
+
+        $pengajaran = $this->trackPengajaran(Pengajaran::create([
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $kelas->id,
+            'guru_id'           => $this->guru1->id,
+            'mata_pelajaran_id' => $mapel->id,
+        ]));
+
+        $siswa = $this->trackUser(User::create([
+            'nip_nis'   => '20249901',
+            'name'      => 'Siswa Filter Tanggal',
+            'email'     => 'siswa_tgl_' . uniqid() . '@example.com',
+            'password'  => bcrypt('password'),
+            'role'      => 'siswa',
+            'is_active' => true,
+        ]));
+
+        $this->trackSiswaKelas(SiswaKelas::create([
+            'siswa_id'        => $siswa->id,
+            'kelas_id'        => $kelas->id,
+            'tahun_ajaran_id' => $this->ta->id,
+        ]));
+
+        // Buat 3 pertemuan terkonfirmasi:
+        // J1: 2024-08-01 (Di luar rentang - sebelum)
+        $j1 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $pengajaran->id,
+            'pertemuan_ke'      => 1,
+            'tanggal'           => '2024-08-01',
+            'jam_mulai'         => '08:00',
+            'jam_selesai'       => '09:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $j1->id,
+            'siswa_id'            => $siswa->id,
+            'status'              => Absensi::STATUS_ALPA,
+        ]));
+
+        // J2: 2024-08-10 (Di dalam rentang)
+        $j2 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $pengajaran->id,
+            'pertemuan_ke'      => 2,
+            'tanggal'           => '2024-08-10',
+            'jam_mulai'         => '08:00',
+            'jam_selesai'       => '09:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $j2->id,
+            'siswa_id'            => $siswa->id,
+            'status'              => Absensi::STATUS_HADIR,
+        ]));
+
+        // J3: 2024-08-20 (Di luar rentang - sesudah)
+        $j3 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $pengajaran->id,
+            'pertemuan_ke'      => 3,
+            'tanggal'           => '2024-08-20',
+            'jam_mulai'         => '08:00',
+            'jam_selesai'       => '09:30',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $j3->id,
+            'siswa_id'            => $siswa->id,
+            'status'              => Absensi::STATUS_IZIN,
+        ]));
+
+        // 2. Akses route guru.absensi.rekap menggunakan filter rentang tanggal 2024-08-05 s/d 2024-08-15
+        $res = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $kelas->id,
+            'mata_pelajaran_id' => $mapel->id,
+            'tanggal_mulai'     => '2024-08-05',
+            'tanggal_selesai'   => '2024-08-15',
+        ]));
+        $res->assertStatus(200);
+
+        // Hanya 1 pertemuan terlaksana dalam rentang ini (J2)
+        $summary = $res->viewData('summary');
+        $this->assertEquals(1, $summary['total_pertemuan']);
+
+        $rekap = collect($res->viewData('dataLaporan')['rekap']);
+        $rowSiswa = $rekap->firstWhere('siswa.id', $siswa->id);
+        $this->assertNotNull($rowSiswa);
+
+        // Hanya pertemuan J2 (Hadir=1) yang dihitung; J1 (Alpa) dan J3 (Izin) di luar rentang tidak ikut dihitung
+        $this->assertEquals(1, $rowSiswa['hadir']);
+        $this->assertEquals(0, $rowSiswa['izin']);
+        $this->assertEquals(0, $rowSiswa['sakit']);
+        $this->assertEquals(0, $rowSiswa['alpa']);
+        $this->assertEquals(1, $rowSiswa['total']);
+        $this->assertEquals(100.0, $rowSiswa['persentase']);
+
+        // 3. Validasi tanggal_mulai melebihi tanggal_selesai
+        $resInvalidRange = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $kelas->id,
+            'mata_pelajaran_id' => $mapel->id,
+            'tanggal_mulai'     => '2024-08-20',
+            'tanggal_selesai'   => '2024-08-10',
+        ]));
+        $resInvalidRange->assertSessionHasErrors(['tanggal_selesai']);
+
+        // 4. Validasi format tanggal tidak valid
+        $resBadFormat = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $kelas->id,
+            'mata_pelajaran_id' => $mapel->id,
+            'tanggal_mulai'     => '10-08-2024',
+        ]));
+        $resBadFormat->assertSessionHasErrors(['tanggal_mulai']);
+    }
 }

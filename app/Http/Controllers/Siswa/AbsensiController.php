@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Siswa;
 use App\Http\Controllers\Controller;
 use App\Models\Absensi;
 use App\Models\JadwalPertemuan;
+use App\Models\MataPelajaran;
 use App\Models\SiswaKelas;
 use App\Models\TahunAjaran;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ class AbsensiController extends Controller
 
         // Jika tidak ada tahun ajaran aktif, tampilkan kondisi kosong
         if (!$tahunAjaranAktif) {
-            $absensiList = Absensi::whereRaw('1 = 0')->paginate(15);
+            $absensiList = Absensi::whereRaw('1 = 0')->paginate(15)->withQueryString();
             $stats = [
                 'hadir'           => 0,
                 'izin'            => 0,
@@ -34,6 +35,8 @@ class AbsensiController extends Controller
                 'siswa'            => $siswa,
                 'tahunAjaranAktif' => null,
                 'kelas'            => null,
+                'mapelList'        => collect(),
+                'selectedMapelId'  => null,
                 'absensiList'      => $absensiList,
                 'stats'            => $stats,
             ]);
@@ -47,30 +50,70 @@ class AbsensiController extends Controller
 
         $kelas = $siswaKelas?->kelas;
 
-        // Riwayat absensi siswa pada tahun ajaran aktif (Hanya jadwal terkonfirmasi)
-        $absensiList = Absensi::with(['jadwalPertemuan.pengajaran.mataPelajaran', 'jadwalPertemuan.pengajaran.guru'])
-            ->where('siswa_id', $siswa->id)
-            ->whereHas('jadwalPertemuan', fn($q) => $q->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI))
-            ->whereHas('jadwalPertemuan.pengajaran', fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranAktif->id))
-            ->orderByDesc('jadwal_pertemuan_id')
-            ->paginate(15);
+        // Pilihan mata pelajaran hanya dari pengajaran kelas aktif siswa pada tahun ajaran aktif
+        $mapelList = $kelas
+            ? MataPelajaran::whereHas('pengajaran', function ($q) use ($tahunAjaranAktif, $kelas) {
+                $q->where('tahun_ajaran_id', $tahunAjaranAktif->id)
+                  ->where('kelas_id', $kelas->id);
+            })->orderBy('nama')->get()
+            : collect();
 
-        // Statistik Kehadiran pada tahun ajaran aktif (Hanya jadwal terkonfirmasi)
-        $statsQuery = fn(string $status) => Absensi::where('siswa_id', $siswa->id)
-            ->where('status', $status)
-            ->whereHas('jadwalPertemuan', fn($q) => $q->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI))
-            ->whereHas('jadwalPertemuan.pengajaran', fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranAktif->id))
-            ->count();
+        // Validasi parameter filter mata pelajaran secara aman (hanya jika ada di daftar mapel kelas aktif)
+        $rawMapelId = $request->query('mata_pelajaran_id');
+        $selectedMapelId = ($rawMapelId && $mapelList->contains('id', (int) $rawMapelId))
+            ? (int) $rawMapelId
+            : null;
 
-        $hadir = $statsQuery(Absensi::STATUS_HADIR);
-        $izin  = $statsQuery(Absensi::STATUS_IZIN);
-        $sakit = $statsQuery(Absensi::STATUS_SAKIT);
-        $alpa  = $statsQuery(Absensi::STATUS_ALPA);
+        // Riwayat absensi siswa pada tahun ajaran aktif (hanya jadwal terkonfirmasi, urut kronologis terbaru)
+        $absensiList = Absensi::with([
+                'jadwalPertemuan.pengajaran.mataPelajaran',
+                'jadwalPertemuan.pengajaran.guru',
+            ])
+            ->select('absensi.*')
+            ->join('jadwal_pertemuan', 'absensi.jadwal_pertemuan_id', '=', 'jadwal_pertemuan.id')
+            ->join('pengajaran', 'jadwal_pertemuan.pengajaran_id', '=', 'pengajaran.id')
+            ->where('absensi.siswa_id', $siswa->id)
+            ->where('jadwal_pertemuan.status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
+            ->where('pengajaran.tahun_ajaran_id', $tahunAjaranAktif->id)
+            ->when($selectedMapelId, fn($q) => $q->where('pengajaran.mata_pelajaran_id', $selectedMapelId))
+            ->orderByDesc('jadwal_pertemuan.tanggal')
+            ->orderByDesc('jadwal_pertemuan.jam_mulai')
+            ->orderByDesc('absensi.id')
+            ->paginate(15)
+            ->withQueryString();
+
+        // Statistik kehadiran dengan 1 query agregasi tunggal (mengikuti filter mata pelajaran)
+        $statsRaw = Absensi::join('jadwal_pertemuan', 'absensi.jadwal_pertemuan_id', '=', 'jadwal_pertemuan.id')
+            ->join('pengajaran', 'jadwal_pertemuan.pengajaran_id', '=', 'pengajaran.id')
+            ->where('absensi.siswa_id', $siswa->id)
+            ->where('jadwal_pertemuan.status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
+            ->where('pengajaran.tahun_ajaran_id', $tahunAjaranAktif->id)
+            ->when($selectedMapelId, fn($q) => $q->where('pengajaran.mata_pelajaran_id', $selectedMapelId))
+            ->selectRaw("
+                SUM(CASE WHEN absensi.status = 'hadir' THEN 1 ELSE 0 END) as hadir,
+                SUM(CASE WHEN absensi.status = 'izin'  THEN 1 ELSE 0 END) as izin,
+                SUM(CASE WHEN absensi.status = 'sakit' THEN 1 ELSE 0 END) as sakit,
+                SUM(CASE WHEN absensi.status = 'alpa'  THEN 1 ELSE 0 END) as alpa
+            ")
+            ->first();
+
+        $hadir = (int) ($statsRaw?->hadir ?? 0);
+        $izin  = (int) ($statsRaw?->izin ?? 0);
+        $sakit = (int) ($statsRaw?->sakit ?? 0);
+        $alpa  = (int) ($statsRaw?->alpa ?? 0);
         $total = $hadir + $izin + $sakit + $alpa;
         $persenKehadiran = $total > 0 ? round(($hadir / $total) * 100, 1) : 0;
 
         $stats = compact('hadir', 'izin', 'sakit', 'alpa', 'total', 'persenKehadiran');
 
-        return view('siswa.absensi.index', compact('siswa', 'tahunAjaranAktif', 'kelas', 'absensiList', 'stats'));
+        return view('siswa.absensi.index', compact(
+            'siswa',
+            'tahunAjaranAktif',
+            'kelas',
+            'mapelList',
+            'selectedMapelId',
+            'absensiList',
+            'stats'
+        ));
     }
 }
