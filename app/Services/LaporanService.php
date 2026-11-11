@@ -27,17 +27,42 @@ class LaporanService
         ?string $tanggalMulai = null,
         ?string $tanggalSelesai = null
     ): array {
-        // Ambil jadwal yang cocok dengan filter
-        $jadwalQuery = JadwalPertemuan::whereHas('pengajaran', function ($q) use ($tahunAjaranId, $kelasId, $mapelId) {
-            $q->where('tahun_ajaran_id', $tahunAjaranId);
-            if ($kelasId) {
-                $q->where('kelas_id', $kelasId);
-            }
-            if ($mapelId) {
-                $q->where('mata_pelajaran_id', $mapelId);
-            }
-        });
+        $tahunAjaran = TahunAjaran::find($tahunAjaranId);
+        if (!$tahunAjaran) {
+            return [
+                'total_pertemuan' => 0,
+                'rekap'           => [],
+            ];
+        }
 
+        $today = now()->toDateString();
+
+        // 1. Ambil jadwal pertemuan yang memenuhi syarat:
+        // - Berstatus 'dikonfirmasi' (pertemuan draft & dibatalkan tidak dihitung)
+        // - Tanggal pelaksanaan tidak di masa depan (tanggal <= today)
+        // - Sesuai dengan tahun ajaran, kelas, dan mata pelajaran
+        // - Berada dalam rentang periode tahun ajaran / semester
+        $jadwalQuery = JadwalPertemuan::where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
+            ->whereDate('tanggal', '<=', $today)
+            ->whereHas('pengajaran', function ($q) use ($tahunAjaranId, $kelasId, $mapelId) {
+                $q->where('tahun_ajaran_id', $tahunAjaranId);
+                if ($kelasId) {
+                    $q->where('kelas_id', $kelasId);
+                }
+                if ($mapelId) {
+                    $q->where('mata_pelajaran_id', $mapelId);
+                }
+            });
+
+        // Batas periode tahun ajaran (semester) yang dipilih
+        if ($tahunAjaran->tanggal_mulai) {
+            $jadwalQuery->whereDate('tanggal', '>=', $tahunAjaran->tanggal_mulai->format('Y-m-d'));
+        }
+        if ($tahunAjaran->tanggal_selesai) {
+            $jadwalQuery->whereDate('tanggal', '<=', $tahunAjaran->tanggal_selesai->format('Y-m-d'));
+        }
+
+        // Filter rentang tanggal dari request jika diisi
         if ($tanggalMulai) {
             $jadwalQuery->whereDate('tanggal', '>=', $tanggalMulai);
         }
@@ -48,40 +73,48 @@ class LaporanService
         $jadwalIds = $jadwalQuery->pluck('id');
         $totalPertemuan = $jadwalIds->count();
 
-        // Ambil daftar siswa
+        // 2. Ambil daftar siswa pada tahun ajaran dan kelas yang dipilih
         $siswaQuery = User::siswa()->whereHas('siswaKelas', function ($q) use ($tahunAjaranId, $kelasId) {
             $q->where('tahun_ajaran_id', $tahunAjaranId);
             if ($kelasId) {
                 $q->where('kelas_id', $kelasId);
             }
-        })->with(['siswaKelas' => function ($q) use ($tahunAjaranId) {
-            $q->where('tahun_ajaran_id', $tahunAjaranId)->with('kelas');
+        })->with(['siswaKelas' => function ($q) use ($tahunAjaranId, $kelasId) {
+            $q->where('tahun_ajaran_id', $tahunAjaranId);
+            if ($kelasId) {
+                $q->where('kelas_id', $kelasId);
+            }
+            $q->with('kelas');
         }]);
 
         $siswaList = $siswaQuery->orderBy('name')->get();
 
-        // Rekapitulasi per siswa
+        // 3. Agregasi SQL absensi untuk seluruh siswa (menghilangkan N+1 query)
+        $absensiStats = collect();
+        if ($jadwalIds->isNotEmpty() && $siswaList->isNotEmpty()) {
+            $absensiStats = Absensi::whereIn('jadwal_pertemuan_id', $jadwalIds)
+                ->whereIn('siswa_id', $siswaList->pluck('id'))
+                ->selectRaw("
+                    siswa_id,
+                    SUM(CASE WHEN status = 'hadir' THEN 1 ELSE 0 END) as hadir,
+                    SUM(CASE WHEN status = 'izin'  THEN 1 ELSE 0 END) as izin,
+                    SUM(CASE WHEN status = 'sakit' THEN 1 ELSE 0 END) as sakit,
+                    SUM(CASE WHEN status = 'alpa'  THEN 1 ELSE 0 END) as alpa
+                ")
+                ->groupBy('siswa_id')
+                ->get()
+                ->keyBy('siswa_id');
+        }
+
+        // 4. Rekapitulasi per siswa
         $rekap = [];
         foreach ($siswaList as $siswa) {
-            $hadir = Absensi::whereIn('jadwal_pertemuan_id', $jadwalIds)
-                ->where('siswa_id', $siswa->id)
-                ->where('status', 'hadir')
-                ->count();
+            $stat = $absensiStats->get($siswa->id);
 
-            $izin = Absensi::whereIn('jadwal_pertemuan_id', $jadwalIds)
-                ->where('siswa_id', $siswa->id)
-                ->where('status', 'izin')
-                ->count();
-
-            $sakit = Absensi::whereIn('jadwal_pertemuan_id', $jadwalIds)
-                ->where('siswa_id', $siswa->id)
-                ->where('status', 'sakit')
-                ->count();
-
-            $alpa = Absensi::whereIn('jadwal_pertemuan_id', $jadwalIds)
-                ->where('siswa_id', $siswa->id)
-                ->where('status', 'alpa')
-                ->count();
+            $hadir = (int) ($stat?->hadir ?? 0);
+            $izin  = (int) ($stat?->izin ?? 0);
+            $sakit = (int) ($stat?->sakit ?? 0);
+            $alpa  = (int) ($stat?->alpa ?? 0);
 
             $totalTerdata = $hadir + $izin + $sakit + $alpa;
             $persen = $totalTerdata > 0 ? round(($hadir / $totalTerdata) * 100, 1) : 0;

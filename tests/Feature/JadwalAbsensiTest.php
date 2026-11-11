@@ -11,6 +11,7 @@ use App\Models\PolaJadwal;
 use App\Models\SiswaKelas;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use App\Services\LaporanService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -2418,5 +2419,279 @@ class JadwalAbsensiTest extends TestCase
         $this->assertEquals(JadwalPertemuan::STATUS_DRAFT, $j1->fresh()->status_konfirmasi);
         $this->assertEquals(JadwalPertemuan::STATUS_DRAFT, $j2->fresh()->status_konfirmasi);
         $this->assertEquals(JadwalPertemuan::STATUS_DRAFT, $j3->fresh()->status_konfirmasi);
+    }
+
+    // ==========================================
+    // 8. STEP 3.3.1: OPTIMASI REKAP ABSENSI ADMIN
+    // ==========================================
+
+    public function test_rekap_absensi_calculates_only_confirmed_past_and_today_meetings_within_period(): void
+    {
+        Carbon::setTestNow('2024-09-15 10:00:00');
+
+        try {
+            $siswa = User::siswa()->whereHas('siswaKelas', function ($q) {
+                $q->where('kelas_id', $this->pengajaran1->kelas_id)
+                  ->where('tahun_ajaran_id', $this->ta->id);
+            })->first();
+
+            $this->assertNotNull($siswa, 'Siswa harus ada di kelas pengajaran 1');
+
+            // 1. Confirmed, masa lalu (2024-09-10), dalam TA -> DIHITUNG (Hadir)
+            $j1 = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $this->pengajaran1->id,
+                'pertemuan_ke'      => 301,
+                'tanggal'           => '2024-09-10',
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+            ]));
+            $this->trackAbsensi(Absensi::create([
+                'jadwal_pertemuan_id' => $j1->id,
+                'siswa_id'            => $siswa->id,
+                'status'              => Absensi::STATUS_HADIR,
+            ]));
+
+            // 2. Confirmed, hari ini (2024-09-15), dalam TA -> DIHITUNG (Izin)
+            $j2 = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $this->pengajaran1->id,
+                'pertemuan_ke'      => 302,
+                'tanggal'           => '2024-09-15',
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+            ]));
+            $this->trackAbsensi(Absensi::create([
+                'jadwal_pertemuan_id' => $j2->id,
+                'siswa_id'            => $siswa->id,
+                'status'              => Absensi::STATUS_IZIN,
+            ]));
+
+            // 3. Draft, masa lalu (2024-09-08), dalam TA -> TIDAK DIHITUNG
+            $j3 = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $this->pengajaran1->id,
+                'pertemuan_ke'      => 303,
+                'tanggal'           => '2024-09-08',
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DRAFT,
+            ]));
+            $this->trackAbsensi(Absensi::create([
+                'jadwal_pertemuan_id' => $j3->id,
+                'siswa_id'            => $siswa->id,
+                'status'              => Absensi::STATUS_ALPA,
+            ]));
+
+            // 4. Dibatalkan, masa lalu (2024-09-07), dalam TA -> TIDAK DIHITUNG
+            $j4 = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $this->pengajaran1->id,
+                'pertemuan_ke'      => 304,
+                'tanggal'           => '2024-09-07',
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIBATALKAN,
+            ]));
+
+            // 5. Confirmed, masa depan (2024-09-20), dalam TA -> TIDAK DIHITUNG
+            $j5 = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $this->pengajaran1->id,
+                'pertemuan_ke'      => 305,
+                'tanggal'           => '2024-09-20',
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+            ]));
+            $this->trackAbsensi(Absensi::create([
+                'jadwal_pertemuan_id' => $j5->id,
+                'siswa_id'            => $siswa->id,
+                'status'              => Absensi::STATUS_SAKIT,
+            ]));
+
+            // 6. Confirmed, sebelum tanggal_mulai TA (2024-06-01) -> TIDAK DIHITUNG
+            $j6 = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $this->pengajaran1->id,
+                'pertemuan_ke'      => 306,
+                'tanggal'           => '2024-06-01',
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+            ]));
+            $this->trackAbsensi(Absensi::create([
+                'jadwal_pertemuan_id' => $j6->id,
+                'siswa_id'            => $siswa->id,
+                'status'              => Absensi::STATUS_HADIR,
+            ]));
+
+            // 7. Confirmed, setelah tanggal_selesai TA (2025-01-10) -> TIDAK DIHITUNG
+            $j7 = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $this->pengajaran1->id,
+                'pertemuan_ke'      => 307,
+                'tanggal'           => '2025-01-10',
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+            ]));
+            $this->trackAbsensi(Absensi::create([
+                'jadwal_pertemuan_id' => $j7->id,
+                'siswa_id'            => $siswa->id,
+                'status'              => Absensi::STATUS_HADIR,
+            ]));
+
+            $laporanService = app(LaporanService::class);
+            $result = $laporanService->getRekapAbsensi(
+                $this->ta->id,
+                $this->pengajaran1->kelas_id,
+                $this->pengajaran1->mata_pelajaran_id
+            );
+
+            // Total pertemuan yang dihitung hanya 2 (j1 dan j2)
+            $this->assertEquals(2, $result['total_pertemuan']);
+
+            // Cari rekap milik siswa uji
+            $siswaRow = collect($result['rekap'])->firstWhere('siswa.id', $siswa->id);
+            $this->assertNotNull($siswaRow);
+
+            $this->assertEquals(1, $siswaRow['hadir'], 'Hadir hanya dari j1');
+            $this->assertEquals(1, $siswaRow['izin'], 'Izin hanya dari j2');
+            $this->assertEquals(0, $siswaRow['sakit'], 'Sakit pada jadwal masa depan tidak boleh dihitung');
+            $this->assertEquals(0, $siswaRow['alpa'], 'Alpa pada jadwal draft tidak boleh dihitung');
+            $this->assertEquals(2, $siswaRow['total'], 'Total kehadiran terdata harus 2');
+            $this->assertEquals(50.0, $siswaRow['persentase'], 'Persentase kehadiran: (1 hadir / 2 total) * 100 = 50.0%');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_rekap_absensi_custom_date_filter_respects_boundaries_and_today(): void
+    {
+        Carbon::setTestNow('2024-09-15 10:00:00');
+
+        try {
+            $siswa = User::siswa()->whereHas('siswaKelas', function ($q) {
+                $q->where('kelas_id', $this->pengajaran1->kelas_id)
+                  ->where('tahun_ajaran_id', $this->ta->id);
+            })->first();
+
+            // Pertemuan 1: 2024-09-10 (sebelum tanggal_mulai filter 2024-09-12) -> DILUAR FILTER
+            $j1 = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $this->pengajaran1->id,
+                'pertemuan_ke'      => 311,
+                'tanggal'           => '2024-09-10',
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+            ]));
+            $this->trackAbsensi(Absensi::create([
+                'jadwal_pertemuan_id' => $j1->id,
+                'siswa_id'            => $siswa->id,
+                'status'              => Absensi::STATUS_HADIR,
+            ]));
+
+            // Pertemuan 2: 2024-09-15 (hari ini, dalam rentang) -> MASUK FILTER
+            $j2 = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $this->pengajaran1->id,
+                'pertemuan_ke'      => 312,
+                'tanggal'           => '2024-09-15',
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+            ]));
+            $this->trackAbsensi(Absensi::create([
+                'jadwal_pertemuan_id' => $j2->id,
+                'siswa_id'            => $siswa->id,
+                'status'              => Absensi::STATUS_IZIN,
+            ]));
+
+            // Pertemuan 3: 2024-09-20 (masa depan, meskipun <= tanggal_selesai filter) -> TIDAK DIHITUNG
+            $j3 = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $this->pengajaran1->id,
+                'pertemuan_ke'      => 313,
+                'tanggal'           => '2024-09-20',
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+            ]));
+
+            $laporanService = app(LaporanService::class);
+            $result = $laporanService->getRekapAbsensi(
+                $this->ta->id,
+                $this->pengajaran1->kelas_id,
+                $this->pengajaran1->mata_pelajaran_id,
+                '2024-09-12',
+                '2024-09-25'
+            );
+
+            // Hanya j2 yang masuk rentang dan tidak di masa depan
+            $this->assertEquals(1, $result['total_pertemuan']);
+
+            $siswaRow = collect($result['rekap'])->firstWhere('siswa.id', $siswa->id);
+            $this->assertEquals(0, $siswaRow['hadir']);
+            $this->assertEquals(1, $siswaRow['izin']);
+            $this->assertEquals(1, $siswaRow['total']);
+            $this->assertEquals(0.0, $siswaRow['persentase']);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_rekap_absensi_eliminates_n_plus_1_query_with_sql_aggregation(): void
+    {
+        Carbon::setTestNow('2024-09-15 10:00:00');
+
+        try {
+            // Buat beberapa jadwal terkonfirmasi
+            $j1 = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $this->pengajaran1->id,
+                'pertemuan_ke'      => 321,
+                'tanggal'           => '2024-09-10',
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+            ]));
+            $j2 = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $this->pengajaran1->id,
+                'pertemuan_ke'      => 322,
+                'tanggal'           => '2024-09-15',
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+            ]));
+
+            // Pastikan ada beberapa siswa
+            $siswaList = User::siswa()->whereHas('siswaKelas', function ($q) {
+                $q->where('kelas_id', $this->pengajaran1->kelas_id)
+                  ->where('tahun_ajaran_id', $this->ta->id);
+            })->get();
+
+            $this->assertGreaterThanOrEqual(2, $siswaList->count(), 'Harus ada minimal 2 siswa untuk uji N+1');
+
+            foreach ($siswaList as $idx => $s) {
+                $this->trackAbsensi(Absensi::create([
+                    'jadwal_pertemuan_id' => $j1->id,
+                    'siswa_id'            => $s->id,
+                    'status'              => ($idx % 2 === 0) ? Absensi::STATUS_HADIR : Absensi::STATUS_IZIN,
+                ]));
+            }
+
+            DB::enableQueryLog();
+            $queryCountBefore = count(DB::getQueryLog());
+
+            $laporanService = app(LaporanService::class);
+            $result = $laporanService->getRekapAbsensi(
+                $this->ta->id,
+                $this->pengajaran1->kelas_id,
+                $this->pengajaran1->mata_pelajaran_id
+            );
+
+            $executedQueries = array_slice(DB::getQueryLog(), $queryCountBefore);
+            DB::disableQueryLog();
+
+            // Total queries dieksekusi harus O(1) independen dari jumlah siswa
+            // Maksimal 6 kueri (find tahun ajaran, pluck jadwal, fetch siswa, eager siswaKelas, eager kelas, aggregated absensi)
+            $this->assertLessThanOrEqual(6, count($executedQueries), 'Kueri rekap absensi harus maksimal 6 kueri (O(1)), tidak boleh N+1.');
+            $this->assertCount($siswaList->count(), $result['rekap']);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }
