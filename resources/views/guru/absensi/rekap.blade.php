@@ -36,8 +36,8 @@
 @else
     <!-- Filter Card -->
     <x-card class="mb-4">
-        <form method="GET" action="{{ route('guru.absensi.rekap') }}" class="row g-2 align-items-end">
-            <div class="col-md-3">
+        <form method="GET" action="{{ route('guru.absensi.rekap') }}" class="row g-3 align-items-end">
+            <div class="col-md-4">
                 <label class="form-label small fw-semibold text-muted mb-1">
                     <i class="bi bi-calendar3 me-1"></i> Tahun Ajaran
                 </label>
@@ -50,7 +50,7 @@
                 </select>
             </div>
 
-            <div class="col-md-3">
+            <div class="col-md-4">
                 <label class="form-label small fw-semibold text-muted mb-1">
                     <i class="bi bi-building me-1"></i> Rombel Kelas
                 </label>
@@ -66,7 +66,7 @@
                 </select>
             </div>
 
-            <div class="col-md-3">
+            <div class="col-md-4">
                 <label class="form-label small fw-semibold text-muted mb-1">
                     <i class="bi bi-book me-1"></i> Mata Pelajaran
                 </label>
@@ -82,32 +82,37 @@
                 </select>
             </div>
 
-            <div class="col-md-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">
+                    <i class="bi bi-calendar-event me-1"></i> Dari Tanggal (Opsional)
+                </label>
+                <input type="date" name="tanggal_mulai" class="form-control form-control-sm @error('tanggal_mulai') is-invalid @enderror" value="{{ old('tanggal_mulai', $tanggalMulai) }}">
+                @error('tanggal_mulai')
+                    <div class="invalid-feedback small">{{ $message }}</div>
+                @enderror
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">
+                    <i class="bi bi-calendar-event me-1"></i> Sampai Tanggal (Opsional)
+                </label>
+                <input type="date" name="tanggal_selesai" class="form-control form-control-sm @error('tanggal_selesai') is-invalid @enderror" value="{{ old('tanggal_selesai', $tanggalSelesai) }}">
+                @error('tanggal_selesai')
+                    <div class="invalid-feedback small">{{ $message }}</div>
+                @enderror
+            </div>
+
+            <div class="col-md-4">
                 <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-primary btn-sm px-3">
                         <i class="bi bi-funnel me-1"></i> Tampilkan
                     </button>
                     @if ($selectedKelasId || $selectedMapelId || $tanggalMulai || $tanggalSelesai)
                         <a href="{{ route('guru.absensi.rekap', ['tahun_ajaran_id' => $selectedTahunId]) }}" class="btn btn-outline-secondary btn-sm px-3">
-                            <i class="bi bi-x-circle me-1"></i> Reset
+                            <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
                         </a>
                     @endif
                 </div>
-            </div>
-
-            <div class="col-md-3 mt-2">
-                <label class="form-label small fw-semibold text-muted mb-1">Dari Tanggal (Opsional)</label>
-                <input type="date" name="tanggal_mulai" class="form-control form-control-sm @error('tanggal_mulai') is-invalid @enderror" value="{{ old('tanggal_mulai', $tanggalMulai) }}">
-                @error('tanggal_mulai')
-                    <div class="invalid-feedback small">{{ $message }}</div>
-                @enderror
-            </div>
-            <div class="col-md-3 mt-2">
-                <label class="form-label small fw-semibold text-muted mb-1">Sampai Tanggal (Opsional)</label>
-                <input type="date" name="tanggal_selesai" class="form-control form-control-sm @error('tanggal_selesai') is-invalid @enderror" value="{{ old('tanggal_selesai', $tanggalSelesai) }}">
-                @error('tanggal_selesai')
-                    <div class="invalid-feedback small">{{ $message }}</div>
-                @enderror
             </div>
         </form>
     </x-card>
@@ -200,16 +205,16 @@
                                     <span class="fw-semibold text-dark">{{ $item['siswa']->name }}</span>
                                 </td>
                                 <td class="text-center">
-                                    <span class="badge bg-success-subtle text-success fs-6 px-2">{{ $item['hadir'] }}</span>
+                                    <x-badge-status-absensi status="hadir" variant="subtle" :label="$item['hadir']" :icon="false" class="fs-6 px-2" />
                                 </td>
                                 <td class="text-center">
-                                    <span class="badge bg-info-subtle text-info fs-6 px-2">{{ $item['izin'] }}</span>
+                                    <x-badge-status-absensi status="izin" variant="subtle" :label="$item['izin']" :icon="false" class="fs-6 px-2" />
                                 </td>
                                 <td class="text-center">
-                                    <span class="badge bg-warning-subtle text-warning fs-6 px-2">{{ $item['sakit'] }}</span>
+                                    <x-badge-status-absensi status="sakit" variant="subtle" :label="$item['sakit']" :icon="false" class="fs-6 px-2" />
                                 </td>
                                 <td class="text-center">
-                                    <span class="badge bg-danger-subtle text-danger fs-6 px-2">{{ $item['alpa'] }}</span>
+                                    <x-badge-status-absensi status="alpa" variant="subtle" :label="$item['alpa']" :icon="false" class="fs-6 px-2" />
                                 </td>
                                 <td class="text-center">
                                     <strong class="text-dark">{{ $item['total'] }}</strong>

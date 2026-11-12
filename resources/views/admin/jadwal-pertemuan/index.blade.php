@@ -22,7 +22,7 @@
 
 <x-card>
     <form method="GET" action="{{ route('admin.jadwal.index') }}" class="row g-2 mb-3">
-        <div class="col-md-2">
+        <div class="col-md-4 col-lg-2">
             <select name="tahun_ajaran_id" class="form-select form-select-sm" onchange="this.form.submit()">
                 <option value="">Semua Tahun Ajaran</option>
                 @foreach ($tahunAjaranList as $ta)
@@ -33,7 +33,7 @@
             </select>
         </div>
 
-        <div class="col-md-3">
+        <div class="col-md-4 col-lg-2">
             <select name="kelas_id" class="form-select form-select-sm" onchange="this.form.submit()">
                 <option value="">Semua Rombel Kelas</option>
                 @foreach ($kelasList as $k)
@@ -44,7 +44,7 @@
             </select>
         </div>
 
-        <div class="col-md-3">
+        <div class="col-md-4 col-lg-2">
             <select name="guru_id" class="form-select form-select-sm" onchange="this.form.submit()">
                 <option value="">Semua Guru</option>
                 @foreach ($guruList as $g)
@@ -55,7 +55,7 @@
             </select>
         </div>
 
-        <div class="col-md-2">
+        <div class="col-md-4 col-lg-2">
             <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
                 <option value="">Semua Status</option>
                 <option value="draft" {{ $selectedStatus === 'draft' ? 'selected' : '' }}>Draft</option>
@@ -64,11 +64,20 @@
             </select>
         </div>
 
-        <div class="col-md-2 d-flex gap-2">
-            <input type="date" name="tanggal" class="form-control form-control-sm" value="{{ $selectedTanggal }}" onchange="this.form.submit()" placeholder="Tanggal">
+        <div class="col-md-4 col-lg-2">
+            <input type="date" name="tanggal" class="form-control form-control-sm @error('tanggal') is-invalid @enderror" value="{{ old('tanggal', $selectedTanggal) }}">
+            @error('tanggal')
+                <div class="invalid-feedback d-block small" style="font-size: 11px;">{{ $message }}</div>
+            @enderror
+        </div>
+
+        <div class="col-md-4 col-lg-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1" title="Terapkan Filter">
+                <i class="bi bi-funnel me-1"></i> Filter
+            </button>
             @if ($selectedTahunId || $selectedKelasId || $selectedGuruId || $selectedTanggal || $selectedStatus)
-                <a href="{{ route('admin.jadwal.index') }}" class="btn btn-outline-danger btn-sm text-nowrap" title="Reset Filter">
-                    <i class="bi bi-x-circle"></i>
+                <a href="{{ route('admin.jadwal.index') }}" class="btn btn-outline-secondary btn-sm" title="Reset Filter">
+                    <i class="bi bi-arrow-counterclockwise"></i>
                 </a>
             @endif
         </div>
@@ -91,81 +100,105 @@
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th style="width: 35px;" class="text-center">
-                            <input type="checkbox" class="form-check-input" id="checkAll">
+                        <th style="width: 44px;" class="text-center align-middle p-1">
+                            <label class="d-flex justify-content-center align-items-center m-0 p-1" style="cursor: pointer;" title="Pilih Semua Draft">
+                                <input type="checkbox" class="form-check-input m-0" id="checkAll" style="width: 1.15rem; height: 1.15rem; cursor: pointer;">
+                            </label>
                         </th>
-                        <th style="width: 45px;">No</th>
-                        <th>Pertemuan</th>
-                        <th>Status</th>
-                        <th>Hari, Tanggal</th>
-                        <th>Jam</th>
-                        <th>Rombel Kelas</th>
-                        <th>Mata Pelajaran</th>
-                        <th>Guru Pengampu</th>
-                        <th>Status Absensi</th>
-                        <th style="width: 140px;" class="text-center">Aksi</th>
+                        <th style="width: 45px;" class="align-middle">No</th>
+                        <th style="min-width: 90px;" class="align-middle">Pertemuan</th>
+                        <th style="min-width: 110px;" class="align-middle">Status</th>
+                        <th style="min-width: 160px;" class="align-middle">Hari, Tanggal</th>
+                        <th style="min-width: 115px;" class="align-middle">Jam</th>
+                        <th style="min-width: 130px;" class="align-middle">Rombel Kelas</th>
+                        <th style="min-width: 160px;" class="align-middle">Mata Pelajaran</th>
+                        <th style="min-width: 140px;" class="align-middle">Guru Pengampu</th>
+                        <th style="min-width: 120px;" class="align-middle">Status Absensi</th>
+                        <th style="width: 140px;" class="text-center align-middle">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($jadwalList as $index => $j)
                         <tr>
-                            <td class="text-center">
+                            <td class="text-center align-middle p-1">
                                 @if ($j->isDraft())
-                                    <input type="checkbox" name="jadwal_ids[]" value="{{ $j->id }}" class="form-check-input check-item">
+                                    <label class="d-flex justify-content-center align-items-center m-0 p-1" style="cursor: pointer;" title="Pilih pertemuan ke-{{ $j->pertemuan_ke }}">
+                                        <input type="checkbox" name="jadwal_ids[]" value="{{ $j->id }}" class="form-check-input check-item m-0" style="width: 1.15rem; height: 1.15rem; cursor: pointer;">
+                                    </label>
                                 @else
-                                    <input type="checkbox" class="form-check-input" disabled title="Hanya jadwal berstatus draft yang dapat dipilih">
+                                    <div class="d-flex justify-content-center align-items-center m-0 p-1" style="cursor: not-allowed;" title="Hanya jadwal berstatus draft yang dapat dipilih">
+                                        <input type="checkbox" class="form-check-input m-0" disabled style="width: 1.15rem; height: 1.15rem; cursor: not-allowed;">
+                                    </div>
                                 @endif
                             </td>
-                            <td>{{ $jadwalList->firstItem() + $index }}</td>
+                            <td class="text-muted small">{{ $jadwalList->firstItem() + $index }}</td>
                             <td>
-                                <span class="badge bg-primary px-2 py-1">Ke-{{ $j->pertemuan_ke }}</span>
-                                @if ($j->is_generated)
-                                    <span class="badge bg-light text-secondary border ms-1" title="Dibuat via auto-generate (Pola #{{ $j->pola_jadwal_id ?? '-' }})">
-                                        <i class="bi bi-magic"></i>
-                                    </span>
-                                @endif
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <span class="badge bg-primary px-2 py-1">Ke-{{ $j->pertemuan_ke }}</span>
+                                    @if ($j->is_generated)
+                                        <span class="badge bg-light text-secondary border" title="Dibuat via auto-generate (Pola #{{ $j->pola_jadwal_id ?? '-' }})">
+                                            <i class="bi bi-magic"></i>
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
                             <td>
                                 @if ($j->isDraft())
-                                    <span class="badge bg-warning text-dark d-inline-flex align-items-center gap-1">
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 px-2 py-1">
                                         <i class="bi bi-clock-history"></i> Draft
                                     </span>
                                 @elseif ($j->isDikonfirmasi())
-                                    <span class="badge bg-success-subtle text-success d-inline-flex align-items-center gap-1">
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1 px-2 py-1">
                                         <i class="bi bi-check-circle"></i> Dikonfirmasi
                                     </span>
                                 @elseif ($j->isDibatalkan())
-                                    <span class="badge bg-danger-subtle text-danger d-inline-flex align-items-center gap-1">
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle d-inline-flex align-items-center gap-1 px-2 py-1">
                                         <i class="bi bi-x-circle"></i> Dibatalkan
                                     </span>
                                 @endif
                             </td>
                             <td>
-                                <div class="fw-semibold text-dark">{{ \Carbon\Carbon::parse($j->tanggal)->translatedFormat('l, d M Y') }}</div>
+                                <div class="fw-semibold text-dark text-nowrap">
+                                    <i class="bi bi-calendar3 text-muted me-1"></i>{{ \Carbon\Carbon::parse($j->tanggal)->translatedFormat('l, d M Y') }}
+                                </div>
                                 @if ($j->topik)
-                                    <div class="small text-muted" style="font-size: 11px;">Topik: {{ $j->topik }}</div>
+                                    <div class="small text-muted text-truncate mt-1" style="max-width: 220px;" title="Topik: {{ $j->topik }}">
+                                        <i class="bi bi-journal-text me-1"></i>{{ $j->topik }}
+                                    </div>
                                 @endif
                             </td>
                             <td>
-                                <span class="badge bg-light text-dark border">
-                                    <i class="bi bi-clock me-1"></i>
-                                    {{ substr($j->jam_mulai, 0, 5) }} - {{ substr($j->jam_selesai, 0, 5) }}
+                                <span class="badge bg-light text-dark border font-monospace text-nowrap px-2 py-1">
+                                    <i class="bi bi-clock me-1 text-muted"></i>{{ substr($j->jam_mulai, 0, 5) }} - {{ substr($j->jam_selesai, 0, 5) }}
                                 </span>
                             </td>
-                            <td class="fw-semibold">{{ $j->pengajaran?->kelas?->jenjang }} {{ $j->pengajaran?->kelas?->tingkat }} - {{ $j->pengajaran?->kelas?->nama }}</td>
                             <td>
-                                <span class="badge bg-light text-primary border me-1">{{ $j->pengajaran?->mataPelajaran?->kode }}</span>
-                                {{ $j->pengajaran?->mataPelajaran?->nama }}
+                                <span class="fw-semibold text-dark text-nowrap">
+                                    {{ $j->pengajaran?->kelas?->jenjang }} {{ $j->pengajaran?->kelas?->tingkat }} - {{ $j->pengajaran?->kelas?->nama }}
+                                </span>
                             </td>
-                            <td>{{ $j->pengajaran?->guru?->name }}</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-1">
+                                    @if ($j->pengajaran?->mataPelajaran?->kode)
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">{{ $j->pengajaran?->mataPelajaran?->kode }}</span>
+                                    @endif
+                                    <span class="fw-medium text-dark">{{ $j->pengajaran?->mataPelajaran?->nama }}</span>
+                                </div>
+                            </td>
+                            <td class="text-nowrap">
+                                <div class="d-flex align-items-center gap-1">
+                                    <i class="bi bi-person text-muted"></i>
+                                    <span>{{ $j->pengajaran?->guru?->name }}</span>
+                                </div>
+                            </td>
                             <td>
                                 @if ($j->absensi_count > 0)
-                                    <span class="badge bg-success-subtle text-success">
-                                        <i class="bi bi-check2-circle me-1"></i> Terisi ({{ $j->absensi_count }})
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1 px-2 py-1">
+                                        <i class="bi bi-check2-circle"></i> Terisi ({{ $j->absensi_count }})
                                     </span>
                                 @else
-                                    <span class="badge bg-warning-subtle text-warning">
-                                        <i class="bi bi-hourglass me-1"></i> Belum Diisi
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 px-2 py-1">
+                                        <i class="bi bi-hourglass"></i> Belum Diisi
                                     </span>
                                 @endif
                             </td>

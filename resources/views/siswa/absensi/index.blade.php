@@ -37,7 +37,7 @@
 <!-- Filter Mata Pelajaran -->
 <x-card class="mb-4">
     <form method="GET" action="{{ route('siswa.absensi.index') }}" class="row g-2 align-items-end">
-        <div class="col-md-6 col-lg-4">
+        <div class="col-md-6 col-lg-5">
             <label class="form-label small fw-semibold text-muted mb-1">
                 <i class="bi bi-book me-1"></i> Filter Mata Pelajaran
             </label>
@@ -50,13 +50,13 @@
                 @endforeach
             </select>
         </div>
-        <div class="col-md-6 col-lg-4 d-flex gap-2">
+        <div class="col-auto d-flex gap-2">
             <button type="submit" class="btn btn-primary btn-sm px-3">
                 <i class="bi bi-funnel me-1"></i> Filter
             </button>
             @if ($selectedMapelId)
-                <a href="{{ route('siswa.absensi.index') }}" class="btn btn-outline-secondary btn-sm px-3">
-                    <i class="bi bi-x-circle me-1"></i> Reset
+                <a href="{{ route('siswa.absensi.index') }}" class="btn btn-outline-secondary btn-sm px-3" title="Reset Filter">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
                 </a>
             @endif
         </div>
@@ -65,7 +65,7 @@
 
 <!-- Stats Row -->
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-2">
+    <div class="col-6 col-md-3 col-xl-2">
         <div class="card shadow-sm border-0 border-start border-4 border-success h-100">
             <div class="card-body py-3">
                 <div class="small text-muted fw-semibold">HADIR</div>
@@ -75,7 +75,7 @@
         </div>
     </div>
 
-    <div class="col-sm-6 col-xl-2">
+    <div class="col-6 col-md-3 col-xl-2">
         <div class="card shadow-sm border-0 border-start border-4 border-info h-100">
             <div class="card-body py-3">
                 <div class="small text-muted fw-semibold">IZIN</div>
@@ -85,7 +85,7 @@
         </div>
     </div>
 
-    <div class="col-sm-6 col-xl-2">
+    <div class="col-6 col-md-3 col-xl-2">
         <div class="card shadow-sm border-0 border-start border-4 border-warning h-100">
             <div class="card-body py-3">
                 <div class="small text-muted fw-semibold">SAKIT</div>
@@ -95,7 +95,7 @@
         </div>
     </div>
 
-    <div class="col-sm-6 col-xl-2">
+    <div class="col-6 col-md-3 col-xl-2">
         <div class="card shadow-sm border-0 border-start border-4 border-danger h-100">
             <div class="card-body py-3">
                 <div class="small text-muted fw-semibold">ALPA</div>
@@ -105,7 +105,7 @@
         </div>
     </div>
 
-    <div class="col-sm-12 col-xl-4">
+    <div class="col-12 col-xl-4">
         <div class="card shadow-sm border-0 bg-primary text-white h-100">
             <div class="card-body py-3 d-flex align-items-center justify-content-between">
                 <div>
@@ -126,13 +126,14 @@
         <table class="table table-hover align-middle mb-0">
             <thead class="table-light">
                 <tr>
-                    <th style="width: 50px;">No</th>
-                    <th>Hari, Tanggal</th>
-                    <th>Pertemuan</th>
-                    <th>Mata Pelajaran</th>
-                    <th>Guru Pengampu</th>
-                    <th>Status Presensi</th>
-                    <th>Keterangan</th>
+                    <th style="width: 45px;" class="align-middle">No</th>
+                    <th style="min-width: 150px;" class="align-middle">Hari, Tanggal</th>
+                    <th style="min-width: 90px;" class="align-middle">Pertemuan</th>
+                    <th class="d-none d-md-table-cell align-middle" style="min-width: 160px;">Mata Pelajaran</th>
+                    <th class="d-none d-md-table-cell align-middle" style="min-width: 140px;">Guru Pengampu</th>
+                    <th class="d-md-none align-middle" style="min-width: 160px;">Mata Pelajaran & Guru</th>
+                    <th style="min-width: 110px;" class="align-middle">Status Presensi</th>
+                    <th style="min-width: 140px;" class="align-middle">Keterangan</th>
                 </tr>
             </thead>
             <tbody>
@@ -141,25 +142,57 @@
                         $jadwal = $item->jadwalPertemuan;
                     @endphp
                     <tr>
-                        <td>{{ $absensiList->firstItem() + $index }}</td>
+                        <td class="text-muted small">{{ $absensiList->firstItem() + $index }}</td>
                         <td>
-                            <div class="fw-semibold text-dark">{{ \Carbon\Carbon::parse($jadwal?->tanggal)->translatedFormat('l, d M Y') }}</div>
-                            <div class="small text-muted" style="font-size: 11px;">
-                                {{ substr($jadwal?->jam_mulai, 0, 5) }} - {{ substr($jadwal?->jam_selesai, 0, 5) }}
+                            <div class="fw-semibold text-dark text-nowrap">
+                                <i class="bi bi-calendar3 text-muted me-1"></i>{{ \Carbon\Carbon::parse($jadwal?->tanggal)->translatedFormat('l, d M Y') }}
+                            </div>
+                            <div class="small text-muted text-nowrap mt-1">
+                                <i class="bi bi-clock me-1"></i>{{ substr($jadwal?->jam_mulai, 0, 5) }} - {{ substr($jadwal?->jam_selesai, 0, 5) }}
                             </div>
                         </td>
                         <td>
-                            <span class="badge bg-light text-dark border">Ke-{{ $jadwal?->pertemuan_ke }}</span>
+                            <span class="badge bg-light text-dark border px-2 py-1 text-nowrap">Ke-{{ $jadwal?->pertemuan_ke }}</span>
                         </td>
-                        <td>
-                            <span class="badge bg-light text-primary border me-1">{{ $jadwal?->pengajaran?->mataPelajaran?->kode }}</span>
-                            <span class="fw-semibold">{{ $jadwal?->pengajaran?->mataPelajaran?->nama }}</span>
+                        {{-- Desktop: Kolom Mata Pelajaran --}}
+                        <td class="d-none d-md-table-cell">
+                            <div class="d-flex align-items-center gap-1">
+                                @if ($jadwal?->pengajaran?->mataPelajaran?->kode)
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">{{ $jadwal?->pengajaran?->mataPelajaran?->kode }}</span>
+                                @endif
+                                <span class="fw-semibold text-dark">{{ $jadwal?->pengajaran?->mataPelajaran?->nama }}</span>
+                            </div>
                         </td>
-                        <td>{{ $jadwal?->pengajaran?->guru?->name }}</td>
+                        {{-- Desktop: Kolom Guru Pengampu --}}
+                        <td class="d-none d-md-table-cell text-nowrap">
+                            <div class="d-flex align-items-center gap-1">
+                                <i class="bi bi-person text-muted"></i>
+                                <span>{{ $jadwal?->pengajaran?->guru?->name ?? '—' }}</span>
+                            </div>
+                        </td>
+                        {{-- Mobile: Kolom Gabungan Mata Pelajaran & Guru --}}
+                        <td class="d-md-none">
+                            <div class="d-flex align-items-center gap-1 mb-1">
+                                @if ($jadwal?->pengajaran?->mataPelajaran?->kode)
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">{{ $jadwal?->pengajaran?->mataPelajaran?->kode }}</span>
+                                @endif
+                                <span class="fw-semibold text-dark">{{ $jadwal?->pengajaran?->mataPelajaran?->nama }}</span>
+                            </div>
+                            <div class="small text-muted d-flex align-items-center gap-1">
+                                <i class="bi bi-person text-secondary"></i>
+                                <span>{{ $jadwal?->pengajaran?->guru?->name ?? '—' }}</span>
+                            </div>
+                        </td>
                         <td>
                             <x-badge-status-absensi :status="$item->status" />
                         </td>
-                        <td class="small text-muted">{{ $item->keterangan ?? '—' }}</td>
+                        <td>
+                            @if ($item->keterangan)
+                                <span class="small text-dark">{{ $item->keterangan }}</span>
+                            @else
+                                <span class="small text-muted">—</span>
+                            @endif
+                        </td>
                     </tr>
                 @empty
                     <tr>
