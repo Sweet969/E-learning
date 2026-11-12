@@ -294,4 +294,253 @@ class AdminCoreTest extends TestCase
 
         $pengajaran->delete();
     }
+
+    // ==========================================
+    // 6. PROTEKSI ADMIN (SEC-LOW-01)
+    // ==========================================
+
+    public function test_admin_cannot_demote_self_via_update(): void
+    {
+        $response = $this->actingAs($this->admin)->put(route('admin.users.update', $this->admin), [
+            'name'      => $this->admin->name,
+            'nip_nis'   => $this->admin->nip_nis,
+            'role'      => 'guru',
+            'is_active' => '1',
+        ]);
+
+        $response->assertSessionHas('error', 'Anda tidak dapat mengubah role akun Anda sendiri.');
+        $this->admin->refresh();
+        $this->assertEquals('admin', $this->admin->role);
+    }
+
+    public function test_admin_cannot_deactivate_self_via_update(): void
+    {
+        $response = $this->actingAs($this->admin)->put(route('admin.users.update', $this->admin), [
+            'name'      => $this->admin->name,
+            'nip_nis'   => $this->admin->nip_nis,
+            'role'      => 'admin',
+            'is_active' => '0',
+        ]);
+
+        $response->assertSessionHas('error', 'Anda tidak dapat menonaktifkan akun Anda sendiri.');
+        $this->admin->refresh();
+        $this->assertTrue($this->admin->is_active);
+    }
+
+    public function test_admin_can_update_own_profile_info(): void
+    {
+        $originalName = $this->admin->name;
+
+        try {
+            $response = $this->actingAs($this->admin)->put(route('admin.users.update', $this->admin), [
+                'name'      => 'Administrator MH YASIN Updated',
+                'nip_nis'   => $this->admin->nip_nis,
+                'role'      => 'admin',
+                'is_active' => '1',
+            ]);
+
+            $response->assertRedirect(route('admin.users.index', ['role' => 'admin']));
+            $response->assertSessionHas('success');
+
+            $this->admin->refresh();
+            $this->assertEquals('Administrator MH YASIN Updated', $this->admin->name);
+        } finally {
+            $this->admin->update(['name' => $originalName]);
+        }
+    }
+
+    public function test_admin_can_change_own_password(): void
+    {
+        try {
+            $response = $this->actingAs($this->admin)->put(route('admin.users.update', $this->admin), [
+                'name'      => $this->admin->name,
+                'nip_nis'   => $this->admin->nip_nis,
+                'role'      => 'admin',
+                'password'  => 'newadminsecret999',
+                'is_active' => '1',
+            ]);
+
+            $response->assertRedirect(route('admin.users.index', ['role' => 'admin']));
+            $response->assertSessionHas('success');
+
+            $this->admin->refresh();
+            $this->assertTrue(Hash::check('newadminsecret999', $this->admin->password));
+        } finally {
+            $this->admin->update(['password' => Hash::make('admin123')]);
+        }
+    }
+
+    public function test_admin_cannot_deactivate_or_demote_last_active_admin(): void
+    {
+        // Cleanup sisa data tes jika ada
+        User::whereIn('nip_nis', ['ADMINTEST003', 'ADMINCALLER99'])->forceDelete();
+
+        // 1. Buat admin kedua yang berstatus AKTIF
+        $admin2 = User::create([
+            'name'      => 'Admin Kedua Aktif',
+            'nip_nis'   => 'ADMINTEST003',
+            'role'      => 'admin',
+            'password'  => Hash::make('password123'),
+            'is_active' => true,
+        ]);
+
+        try {
+            // Nonaktifkan admin utama sehingga admin2 menjadi SATU-SATUNYA admin aktif
+            $this->admin->update(['is_active' => false]);
+            $this->assertEquals(1, User::admin()->aktif()->count());
+
+            // 2. Coba demote admin2 (admin aktif terakhir) via update
+            $resDemote = $this->actingAs($admin2)->put(route('admin.users.update', $admin2), [
+                'name'      => $admin2->name,
+                'nip_nis'   => $admin2->nip_nis,
+                'role'      => 'siswa',
+                'is_active' => '1',
+            ]);
+            $resDemote->assertSessionHas('error');
+            $admin2->refresh();
+            $this->assertEquals('admin', $admin2->role);
+
+            // 3. Coba nonaktifkan admin2 (admin aktif terakhir) via update
+            $resDeact = $this->actingAs($admin2)->put(route('admin.users.update', $admin2), [
+                'name'      => $admin2->name,
+                'nip_nis'   => $admin2->nip_nis,
+                'role'      => 'admin',
+                'is_active' => '0',
+            ]);
+            $resDeact->assertSessionHas('error');
+            $admin2->refresh();
+            $this->assertTrue($admin2->is_active);
+
+            // 4. Coba toggleActive admin2 dari user admin lain (setelah reaktifkan admin 1 lalu nonaktifkan kembali)
+            // Coba toggleActive pada admin2 saat admin2 adalah admin aktif terakhir
+            $resToggleLast = $this->actingAs($admin2)->post(route('admin.users.toggle-active', $admin2));
+            // Karena self-toggle, dicegah oleh error self
+            $resToggleLast->assertSessionHas('error', 'Anda tidak dapat menonaktifkan akun Anda sendiri.');
+
+            // Aktifkan admin 1 kembali, lalu ubah role admin 1 menjadi non-admin sementara agar admin2 jadi admin aktif tunggal
+            $this->admin->update(['is_active' => true, 'role' => 'guru']);
+            $this->assertEquals(1, User::admin()->aktif()->count());
+
+            // Buat admin caller yang disimulasikan (role admin, tetapi sudah dinonaktifkan di DB / sesi konkurensi)
+            $adminCaller = User::create([
+                'name'      => 'Admin Caller Sim',
+                'nip_nis'   => 'ADMINCALLER99',
+                'role'      => 'admin',
+                'password'  => Hash::make('password123'),
+                'is_active' => false,
+            ]);
+
+            // 5. Coba demote admin aktif terakhir oleh admin lain dalam situasi konkurensi
+            $resDemoteLast = $this->withoutMiddleware(\App\Http\Middleware\RoleMiddleware::class)
+                ->actingAs($adminCaller)
+                ->put(route('admin.users.update', $admin2), [
+                    'name'      => $admin2->name,
+                    'nip_nis'   => $admin2->nip_nis,
+                    'role'      => 'siswa',
+                    'is_active' => '1',
+                ]);
+            $resDemoteLast->assertSessionHas('error', 'Tidak dapat mengubah role administrator aktif terakhir.');
+            $admin2->refresh();
+            $this->assertEquals('admin', $admin2->role);
+
+            // 6. Coba deactive admin aktif terakhir oleh admin lain dalam situasi konkurensi
+            $resDeactLast = $this->withoutMiddleware(\App\Http\Middleware\RoleMiddleware::class)
+                ->actingAs($adminCaller)
+                ->put(route('admin.users.update', $admin2), [
+                    'name'      => $admin2->name,
+                    'nip_nis'   => $admin2->nip_nis,
+                    'role'      => 'admin',
+                    'is_active' => '0',
+                ]);
+            $resDeactLast->assertSessionHas('error', 'Tidak dapat menonaktifkan administrator aktif terakhir.');
+            $admin2->refresh();
+            $this->assertTrue($admin2->is_active);
+
+            // 7. Coba toggleActive admin aktif terakhir
+            $resToggle = $this->withoutMiddleware(\App\Http\Middleware\RoleMiddleware::class)
+                ->actingAs($adminCaller)
+                ->post(route('admin.users.toggle-active', $admin2));
+            $resToggle->assertSessionHas('error', 'Tidak dapat menonaktifkan administrator aktif terakhir.');
+            $admin2->refresh();
+            $this->assertTrue($admin2->is_active);
+
+            // 8. Coba destroy admin2 (admin aktif terakhir)
+            $resDestroy = $this->withoutMiddleware(\App\Http\Middleware\RoleMiddleware::class)
+                ->actingAs($adminCaller)
+                ->delete(route('admin.users.destroy', $admin2));
+            $resDestroy->assertSessionHas('error', 'Tidak dapat menghapus administrator aktif terakhir.');
+            $this->assertDatabaseHas('users', ['id' => $admin2->id]);
+
+            $adminCaller->forceDelete();
+        } finally {
+            $this->admin->update(['is_active' => true, 'role' => 'admin']);
+            User::whereIn('nip_nis', ['ADMINTEST003', 'ADMINCALLER99'])->forceDelete();
+        }
+    }
+
+    public function test_admin_can_manage_other_admin_when_multiple_active_admins_exist(): void
+    {
+        $admin2 = User::create([
+            'name'      => 'Admin Kedua Test',
+            'nip_nis'   => 'ADMINTEST004',
+            'role'      => 'admin',
+            'password'  => Hash::make('password123'),
+            'is_active' => true,
+        ]);
+
+        try {
+            // Karena $this->admin tetap aktif, $this->admin dapat menonaktifkan $admin2 via update
+            $response = $this->actingAs($this->admin)->put(route('admin.users.update', $admin2), [
+                'name'      => $admin2->name,
+                'nip_nis'   => $admin2->nip_nis,
+                'role'      => 'admin',
+                'is_active' => '0',
+            ]);
+            $response->assertSessionHas('success');
+            $admin2->refresh();
+            $this->assertFalse($admin2->is_active);
+
+            // Aktifkan kembali via toggleActive
+            $resToggle = $this->actingAs($this->admin)->post(route('admin.users.toggle-active', $admin2));
+            $resToggle->assertSessionHas('success');
+            $admin2->refresh();
+            $this->assertTrue($admin2->is_active);
+
+            // Ubah role $admin2 menjadi guru via update (diizinkan karena $this->admin tetap admin aktif)
+            $resDemote = $this->actingAs($this->admin)->put(route('admin.users.update', $admin2), [
+                'name'      => $admin2->name,
+                'nip_nis'   => $admin2->nip_nis,
+                'role'      => 'guru',
+                'is_active' => '1',
+            ]);
+            $resDemote->assertSessionHas('success');
+            $admin2->refresh();
+            $this->assertEquals('guru', $admin2->role);
+        } finally {
+            $admin2->forceDelete();
+        }
+    }
+
+    public function test_normal_user_update_works_normally(): void
+    {
+        $guru = $this->guru1;
+        $originalName = $guru->name;
+
+        try {
+            $response = $this->actingAs($this->admin)->put(route('admin.users.update', $guru), [
+                'name'      => 'Guru 1 Name Updated',
+                'nip_nis'   => $guru->nip_nis,
+                'role'      => 'guru',
+                'is_active' => '1',
+            ]);
+
+            $response->assertRedirect(route('admin.users.index', ['role' => 'guru']));
+            $response->assertSessionHas('success');
+
+            $guru->refresh();
+            $this->assertEquals('Guru 1 Name Updated', $guru->name);
+        } finally {
+            $guru->update(['name' => $originalName]);
+        }
+    }
 }

@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\UserRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
@@ -64,18 +65,51 @@ class PenggunaController extends Controller
     public function update(UserRequest $request, User $pengguna): RedirectResponse
     {
         $data = $request->validated();
+        $isCurrentAuth = ($pengguna->id === auth()->id());
+        $requestedRole = $data['role'];
+        $requestedActive = $request->boolean('is_active');
 
-        if (!empty($data['password'])) {
-            $data['password'] = Hash::make($data['password']);
-        } else {
-            unset($data['password']);
+        // A. Proteksi self-demotion
+        if ($isCurrentAuth && $requestedRole !== 'admin') {
+            return back()->withInput()->with('error', 'Anda tidak dapat mengubah role akun Anda sendiri.');
         }
 
-        $data['is_active'] = $request->boolean('is_active');
-        $pengguna->update($data);
+        // B. Proteksi self-deactivation
+        if ($isCurrentAuth && !$requestedActive) {
+            return back()->withInput()->with('error', 'Anda tidak dapat menonaktifkan akun Anda sendiri.');
+        }
 
-        return redirect()->route('admin.users.index', ['role' => $pengguna->role])
-            ->with('success', "Data pengguna {$pengguna->name} berhasil diperbarui.");
+        // C. Proteksi Last Active Admin dalam transaksi dengan lockForUpdate
+        return DB::transaction(function () use ($request, $pengguna, $data, $requestedRole, $requestedActive) {
+            if ($pengguna->isAdmin() && $pengguna->is_active) {
+                $isLosingAdmin = ($requestedRole !== 'admin' || !$requestedActive);
+                if ($isLosingAdmin) {
+                    $otherActiveAdmins = User::admin()->aktif()
+                        ->where('id', '!=', $pengguna->id)
+                        ->lockForUpdate()
+                        ->count();
+
+                    if ($otherActiveAdmins === 0) {
+                        if ($requestedRole !== 'admin') {
+                            return back()->withInput()->with('error', 'Tidak dapat mengubah role administrator aktif terakhir.');
+                        }
+                        return back()->withInput()->with('error', 'Tidak dapat menonaktifkan administrator aktif terakhir.');
+                    }
+                }
+            }
+
+            if (!empty($data['password'])) {
+                $data['password'] = Hash::make($data['password']);
+            } else {
+                unset($data['password']);
+            }
+
+            $data['is_active'] = $requestedActive;
+            $pengguna->update($data);
+
+            return redirect()->route('admin.users.index', ['role' => $pengguna->role])
+                ->with('success', "Data pengguna {$pengguna->name} berhasil diperbarui.");
+        });
     }
 
     /**
@@ -107,13 +141,26 @@ class PenggunaController extends Controller
             return back()->with('error', 'Anda tidak dapat menonaktifkan akun Anda sendiri.');
         }
 
-        $pengguna->update([
-            'is_active' => !$pengguna->is_active,
-        ]);
+        return DB::transaction(function () use ($pengguna) {
+            if ($pengguna->isAdmin() && $pengguna->is_active) {
+                $otherActiveAdmins = User::admin()->aktif()
+                    ->where('id', '!=', $pengguna->id)
+                    ->lockForUpdate()
+                    ->count();
 
-        $statusStr = $pengguna->is_active ? 'diaktifkan' : 'dinonaktifkan';
+                if ($otherActiveAdmins === 0) {
+                    return back()->with('error', 'Tidak dapat menonaktifkan administrator aktif terakhir.');
+                }
+            }
 
-        return back()->with('success', "Akun {$pengguna->name} berhasil {$statusStr}.");
+            $pengguna->update([
+                'is_active' => !$pengguna->is_active,
+            ]);
+
+            $statusStr = $pengguna->is_active ? 'diaktifkan' : 'dinonaktifkan';
+
+            return back()->with('success', "Akun {$pengguna->name} berhasil {$statusStr}.");
+        });
     }
 
     public function destroy(User $pengguna): RedirectResponse
@@ -122,11 +169,24 @@ class PenggunaController extends Controller
             return back()->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
         }
 
-        $role = $pengguna->role;
-        $name = $pengguna->name;
-        $pengguna->delete();
+        return DB::transaction(function () use ($pengguna) {
+            if ($pengguna->isAdmin() && $pengguna->is_active) {
+                $otherActiveAdmins = User::admin()->aktif()
+                    ->where('id', '!=', $pengguna->id)
+                    ->lockForUpdate()
+                    ->count();
 
-        return redirect()->route('admin.users.index', ['role' => $role])
-            ->with('success', "Pengguna {$name} berhasil dihapus.");
+                if ($otherActiveAdmins === 0) {
+                    return back()->with('error', 'Tidak dapat menghapus administrator aktif terakhir.');
+                }
+            }
+
+            $role = $pengguna->role;
+            $name = $pengguna->name;
+            $pengguna->delete();
+
+            return redirect()->route('admin.users.index', ['role' => $role])
+                ->with('success', "Pengguna {$name} berhasil dihapus.");
+        });
     }
 }

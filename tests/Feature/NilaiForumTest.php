@@ -7,8 +7,11 @@ use App\Models\Kelas;
 use App\Models\MataPelajaran;
 use App\Models\Nilai;
 use App\Models\Pengajaran;
+use App\Models\SiswaKelas;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class NilaiForumTest extends TestCase
@@ -51,7 +54,7 @@ class NilaiForumTest extends TestCase
         parent::tearDown();
     }
 
-    // --- TEST NILAI ---
+    // --- TEST NILAI (SEC-MED-01 & SEC-MED-02) ---
 
     public function test_guru_can_access_nilai_index_and_input_page(): void
     {
@@ -100,11 +103,272 @@ class NilaiForumTest extends TestCase
     {
         $pengajaranLain = Pengajaran::where('guru_id', $this->guruLain->id)->first();
         if ($pengajaranLain) {
-            $response = $this->actingAs($this->guru)->get(route('guru.nilai.input', $pengajaranLain));
-            $response->assertStatus(403);
+            $responseGet = $this->actingAs($this->guru)->get(route('guru.nilai.input', $pengajaranLain));
+            $responseGet->assertStatus(403);
+
+            $responsePost = $this->actingAs($this->guru)->post(route('guru.nilai.simpan', $pengajaranLain), [
+                'jenis' => 'uts',
+                'nilai' => [
+                    $this->siswa1->id => 80,
+                ],
+            ]);
+            $responsePost->assertStatus(403);
         } else {
             $this->assertTrue(true);
         }
+    }
+
+    public function test_guru_cannot_input_nilai_for_students_of_other_class(): void
+    {
+        // Buat kelas lain dan siswa di kelas lain tersebut
+        $kelasLain = Kelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'jenjang'         => 'SMP',
+            'tingkat'         => '8',
+            'nama'            => 'X-Test-SecMed',
+        ]);
+        $siswaKelasLain = User::create([
+            'name'      => 'Siswa Kelas Lain Test',
+            'nip_nis'   => 'TESTSISWA991',
+            'role'      => 'siswa',
+            'password'  => bcrypt('password123'),
+            'is_active' => true,
+        ]);
+        SiswaKelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'kelas_id'        => $kelasLain->id,
+            'siswa_id'        => $siswaKelasLain->id,
+        ]);
+
+        try {
+            $response = $this->actingAs($this->guru)->post(route('guru.nilai.simpan', $this->pengajaran), [
+                'jenis' => 'uts',
+                'nilai' => [
+                    $siswaKelasLain->id => 85,
+                ],
+            ]);
+
+            $response->assertStatus(403);
+            $this->assertDatabaseMissing('nilai', [
+                'pengajaran_id' => $this->pengajaran->id,
+                'siswa_id'      => $siswaKelasLain->id,
+            ]);
+        } finally {
+            SiswaKelas::where('siswa_id', $siswaKelasLain->id)->delete();
+            $siswaKelasLain->forceDelete();
+            $kelasLain->forceDelete();
+        }
+    }
+
+    public function test_guru_cannot_input_nilai_for_students_of_other_tahun_ajaran(): void
+    {
+        $taLain = TahunAjaran::create([
+            'nama'            => '2023/2024 Past Test',
+            'semester'        => 'genap',
+            'tanggal_mulai'   => '2024-01-01',
+            'tanggal_selesai' => '2024-06-30',
+            'is_aktif'        => false,
+        ]);
+        $siswaTaLain = User::create([
+            'name'      => 'Siswa TA Lain Test',
+            'nip_nis'   => 'TESTSISWA992',
+            'role'      => 'siswa',
+            'password'  => bcrypt('password123'),
+            'is_active' => true,
+        ]);
+        SiswaKelas::create([
+            'tahun_ajaran_id' => $taLain->id,
+            'kelas_id'        => $this->kelas->id,
+            'siswa_id'        => $siswaTaLain->id,
+        ]);
+
+        try {
+            $response = $this->actingAs($this->guru)->post(route('guru.nilai.simpan', $this->pengajaran), [
+                'jenis' => 'uts',
+                'nilai' => [
+                    $siswaTaLain->id => 90,
+                ],
+            ]);
+
+            $response->assertStatus(403);
+            $this->assertDatabaseMissing('nilai', [
+                'pengajaran_id' => $this->pengajaran->id,
+                'siswa_id'      => $siswaTaLain->id,
+            ]);
+        } finally {
+            SiswaKelas::where('siswa_id', $siswaTaLain->id)->delete();
+            $siswaTaLain->forceDelete();
+            $taLain->forceDelete();
+        }
+    }
+
+    public function test_guru_cannot_input_nilai_for_admin_or_guru_role(): void
+    {
+        // Coba kirim ID Admin
+        $resAdmin = $this->actingAs($this->guru)->post(route('guru.nilai.simpan', $this->pengajaran), [
+            'jenis' => 'uts',
+            'nilai' => [
+                $this->admin->id => 99,
+            ],
+        ]);
+        $resAdmin->assertStatus(403);
+        $this->assertDatabaseMissing('nilai', ['siswa_id' => $this->admin->id]);
+
+        // Coba kirim ID Guru Lain
+        $resGuru = $this->actingAs($this->guru)->post(route('guru.nilai.simpan', $this->pengajaran), [
+            'jenis' => 'uts',
+            'nilai' => [
+                $this->guruLain->id => 99,
+            ],
+        ]);
+        $resGuru->assertStatus(403);
+        $this->assertDatabaseMissing('nilai', ['siswa_id' => $this->guruLain->id]);
+    }
+
+    public function test_guru_cannot_input_nilai_for_non_existent_student_id(): void
+    {
+        $nonExistentId = 999999;
+        $response = $this->actingAs($this->guru)->post(route('guru.nilai.simpan', $this->pengajaran), [
+            'jenis' => 'uts',
+            'nilai' => [
+                $nonExistentId => 75,
+            ],
+        ]);
+
+        $response->assertStatus(403);
+        $this->assertDatabaseMissing('nilai', ['siswa_id' => $nonExistentId]);
+    }
+
+    public function test_guru_cannot_input_nilai_with_mixed_valid_and_invalid_students_atomically(): void
+    {
+        $nonExistentId = 999999;
+        $response = $this->actingAs($this->guru)->post(route('guru.nilai.simpan', $this->pengajaran), [
+            'jenis' => 'uts',
+            'nilai' => [
+                $this->siswa1->id => 85,
+                $nonExistentId   => 70,
+            ],
+        ]);
+
+        $response->assertStatus(403);
+
+        // Buktikan atomisitas transaksi: data siswa1 yang valid TIDAK tersimpan karena ada ID tidak valid
+        $this->assertDatabaseMissing('nilai', [
+            'pengajaran_id' => $this->pengajaran->id,
+            'siswa_id'      => $this->siswa1->id,
+            'jenis'         => 'uts',
+        ]);
+    }
+
+    public function test_guru_cannot_submit_invalid_keterangan_keys(): void
+    {
+        $nonExistentId = 999999;
+        $response = $this->actingAs($this->guru)->post(route('guru.nilai.simpan', $this->pengajaran), [
+            'jenis' => 'uts',
+            'nilai' => [
+                $this->siswa1->id => 85,
+            ],
+            'keterangan' => [
+                $nonExistentId => 'Injeksi keterangan asing',
+            ],
+        ]);
+
+        $response->assertStatus(403);
+        $this->assertDatabaseMissing('nilai', [
+            'pengajaran_id' => $this->pengajaran->id,
+            'siswa_id'      => $this->siswa1->id,
+        ]);
+    }
+
+    public function test_composite_unique_constraint_on_nilai_table_prevents_duplicate_and_supports_update_or_create(): void
+    {
+        // 1. Simpan nilai pertama
+        $n1 = Nilai::create([
+            'pengajaran_id' => $this->pengajaran->id,
+            'siswa_id'      => $this->siswa1->id,
+            'jenis'         => 'uts',
+            'nilai'         => 80.00,
+        ]);
+        $this->assertNotNull($n1->id);
+
+        // 2. Coba raw insert dengan kombinasi persis sama (harus dilempar QueryException / duplicate key error)
+        $duplicateCaught = false;
+        try {
+            DB::insert(
+                "INSERT INTO nilai (pengajaran_id, siswa_id, jenis, nilai, created_at, updated_at) VALUES (?, ?, ?, ?, NOW(), NOW())",
+                [$this->pengajaran->id, $this->siswa1->id, 'uts', 85.00]
+            );
+        } catch (\Illuminate\Database\QueryException $e) {
+            $duplicateCaught = true;
+        }
+        $this->assertTrue($duplicateCaught, 'Raw duplicate insert must throw QueryException due to unique constraint');
+
+        // 3. updateOrCreate memperbarui record yang sama tanpa duplikasi
+        $updated = Nilai::updateOrCreate(
+            [
+                'pengajaran_id' => $this->pengajaran->id,
+                'siswa_id'      => $this->siswa1->id,
+                'jenis'         => 'uts',
+            ],
+            [
+                'nilai' => 95.00,
+            ]
+        );
+        $this->assertEquals($n1->id, $updated->id);
+        $this->assertEquals(95.00, (float) $updated->nilai);
+
+        $count = Nilai::where('pengajaran_id', $this->pengajaran->id)
+            ->where('siswa_id', $this->siswa1->id)
+            ->where('jenis', 'uts')
+            ->count();
+        $this->assertEquals(1, $count);
+
+        // 4. Jenis berbeda dapat disimpan
+        $nUas = Nilai::create([
+            'pengajaran_id' => $this->pengajaran->id,
+            'siswa_id'      => $this->siswa1->id,
+            'jenis'         => 'uas',
+            'nilai'         => 88.00,
+        ]);
+        $this->assertNotNull($nUas->id);
+
+        // 5. Siswa berbeda dapat disimpan
+        $nSiswa2 = Nilai::create([
+            'pengajaran_id' => $this->pengajaran->id,
+            'siswa_id'      => $this->siswa2->id,
+            'jenis'         => 'uts',
+            'nilai'         => 92.00,
+        ]);
+        $this->assertNotNull($nSiswa2->id);
+
+        $this->assertEquals(3, Nilai::count());
+    }
+
+    public function test_nilai_migration_can_rollback_and_reapply(): void
+    {
+        Nilai::query()->delete();
+
+        // Rollback
+        Artisan::call('migrate:rollback', [
+            '--database' => 'mysql',
+            '--path'     => 'database/migrations/2024_01_01_000022_add_unique_constraint_to_nilai_table.php',
+            '--force'    => true,
+        ]);
+
+        $indexesAfterRollback = collect(DB::select("SHOW INDEX FROM nilai"))
+            ->pluck('Key_name');
+        $this->assertFalse($indexesAfterRollback->contains('nilai_pengajaran_siswa_jenis_unique'));
+
+        // Re-apply
+        Artisan::call('migrate', [
+            '--database' => 'mysql',
+            '--path'     => 'database/migrations/2024_01_01_000022_add_unique_constraint_to_nilai_table.php',
+            '--force'    => true,
+        ]);
+
+        $indexesAfterReapply = collect(DB::select("SHOW INDEX FROM nilai"))
+            ->pluck('Key_name');
+        $this->assertTrue($indexesAfterReapply->contains('nilai_pengajaran_siswa_jenis_unique'));
     }
 
     public function test_siswa_can_view_rekap_nilai(): void
