@@ -10,12 +10,12 @@
         <h4 class="fw-bold mb-1">Laporan Rekapitulasi Presensi</h4>
         <p class="text-muted small mb-0">Pantau dan unduh rekapitulasi kehadiran seluruh siswa dalam format PDF dan Excel.</p>
     </div>
-    @if ($selectedTahunId && count($dataLaporan['rekap']) > 0)
+    @if ($selectedTahunId && ($dataLaporan['rekap'] instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator ? $dataLaporan['rekap']->total() > 0 : count($dataLaporan['rekap']) > 0))
         <div class="d-flex gap-2">
-            <a href="{{ route('admin.laporan.absensi.pdf', request()->query()) }}" class="btn btn-outline-danger btn-sm d-flex align-items-center gap-1">
+            <a href="{{ route('admin.laporan.absensi.pdf', request()->except('page')) }}" class="btn btn-outline-danger btn-sm d-flex align-items-center gap-1">
                 <i class="bi bi-file-earmark-pdf-fill"></i> Unduh PDF
             </a>
-            <a href="{{ route('admin.laporan.absensi.excel', request()->query()) }}" class="btn btn-outline-success btn-sm d-flex align-items-center gap-1">
+            <a href="{{ route('admin.laporan.absensi.excel', request()->except('page')) }}" class="btn btn-outline-success btn-sm d-flex align-items-center gap-1">
                 <i class="bi bi-file-earmark-excel-fill"></i> Unduh Excel
             </a>
         </div>
@@ -62,17 +62,28 @@
 
         <div class="col-md-2">
             <label class="form-label small fw-semibold">Dari Tanggal</label>
-            <input type="date" name="tanggal_mulai" class="form-control form-control-sm" value="{{ $tanggalMulai }}">
+            <input type="date" name="tanggal_mulai" class="form-control form-control-sm @error('tanggal_mulai') is-invalid @enderror" value="{{ old('tanggal_mulai', $tanggalMulai) }}">
+            @error('tanggal_mulai')
+                <div class="invalid-feedback d-block small" style="font-size: 11px;">{{ $message }}</div>
+            @enderror
         </div>
 
         <div class="col-md-2">
             <label class="form-label small fw-semibold">Sampai Tanggal</label>
             <div class="d-flex gap-1">
-                <input type="date" name="tanggal_selesai" class="form-control form-control-sm" value="{{ $tanggalSelesai }}">
-                <button type="submit" class="btn btn-primary btn-sm px-3">
+                <input type="date" name="tanggal_selesai" class="form-control form-control-sm @error('tanggal_selesai') is-invalid @enderror" value="{{ old('tanggal_selesai', $tanggalSelesai) }}">
+                <button type="submit" class="btn btn-primary btn-sm px-3" title="Terapkan Filter">
                     <i class="bi bi-filter"></i>
                 </button>
+                @if ($selectedKelasId || $selectedMapelId || $tanggalMulai || $tanggalSelesai || (isset($tahunAjaranAktif) && $selectedTahunId != $tahunAjaranAktif?->id))
+                    <a href="{{ route('admin.laporan.absensi') }}" class="btn btn-outline-secondary btn-sm px-2" title="Reset Filter">
+                        <i class="bi bi-x-circle"></i>
+                    </a>
+                @endif
             </div>
+            @error('tanggal_selesai')
+                <div class="invalid-feedback d-block small" style="font-size: 11px;">{{ $message }}</div>
+            @enderror
         </div>
     </form>
 </x-card>
@@ -97,7 +108,7 @@
             <tbody>
                 @forelse ($dataLaporan['rekap'] as $index => $row)
                     <tr>
-                        <td>{{ $index + 1 }}</td>
+                        <td>{{ ($dataLaporan['rekap'] instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator) ? ($dataLaporan['rekap']->firstItem() + $loop->index) : ($index + 1) }}</td>
                         <td>
                             <span class="badge bg-light text-dark border">{{ $row['siswa']->nip_nis }}</span>
                         </td>
@@ -131,5 +142,18 @@
             </tbody>
         </table>
     </div>
+
+    @if ($dataLaporan['rekap'] instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator && $dataLaporan['rekap']->total() > 0)
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-3 border-top mt-3">
+            <div class="small text-muted">
+                Menampilkan <span class="fw-semibold">{{ $dataLaporan['rekap']->firstItem() ?? 0 }}</span> sampai <span class="fw-semibold">{{ $dataLaporan['rekap']->lastItem() ?? 0 }}</span> dari <span class="fw-semibold">{{ $dataLaporan['rekap']->total() }}</span> siswa
+            </div>
+            @if ($dataLaporan['rekap']->hasPages())
+                <div>
+                    {{ $dataLaporan['rekap']->withQueryString()->links('pagination::bootstrap-5') }}
+                </div>
+            @endif
+        </div>
+    @endif
 </x-card>
 @endsection

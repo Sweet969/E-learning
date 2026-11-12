@@ -14,6 +14,7 @@ use App\Models\PengumpulanTugas;
 use App\Models\SiswaKelas;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class LaporanService
 {
@@ -27,6 +28,8 @@ class LaporanService
      * @param string|null $tanggalSelesai
      * @param int|null $pengajaranId
      * @param int|null $guruId
+     * @param int|null $perPage
+     * @param int|null $page
      * @return array
      */
     public function getRekapAbsensi(
@@ -36,13 +39,15 @@ class LaporanService
         ?string $tanggalMulai = null,
         ?string $tanggalSelesai = null,
         ?int $pengajaranId = null,
-        ?int $guruId = null
+        ?int $guruId = null,
+        ?int $perPage = null,
+        ?int $page = null
     ): array {
         $tahunAjaran = TahunAjaran::find($tahunAjaranId);
         if (!$tahunAjaran) {
             return [
                 'total_pertemuan' => 0,
-                'rekap'           => [],
+                'rekap'           => $perPage !== null ? new LengthAwarePaginator([], 0, $perPage, 1) : [],
             ];
         }
 
@@ -51,7 +56,7 @@ class LaporanService
             if (!$pengajaran) {
                 return [
                     'total_pertemuan' => 0,
-                    'rekap'           => [],
+                    'rekap'           => $perPage !== null ? new LengthAwarePaginator([], 0, $perPage, 1) : [],
                 ];
             }
 
@@ -59,7 +64,7 @@ class LaporanService
             if ((int) $pengajaran->tahun_ajaran_id !== (int) $tahunAjaranId) {
                 return [
                     'total_pertemuan' => 0,
-                    'rekap'           => [],
+                    'rekap'           => $perPage !== null ? new LengthAwarePaginator([], 0, $perPage, 1) : [],
                 ];
             }
 
@@ -67,7 +72,7 @@ class LaporanService
             if ($guruId !== null && (int) $pengajaran->guru_id !== (int) $guruId) {
                 return [
                     'total_pertemuan' => 0,
-                    'rekap'           => [],
+                    'rekap'           => $perPage !== null ? new LengthAwarePaginator([], 0, $perPage, 1) : [],
                 ];
             }
 
@@ -75,7 +80,7 @@ class LaporanService
             if ($kelasId !== null && (int) $pengajaran->kelas_id !== (int) $kelasId) {
                 return [
                     'total_pertemuan' => 0,
-                    'rekap'           => [],
+                    'rekap'           => $perPage !== null ? new LengthAwarePaginator([], 0, $perPage, 1) : [],
                 ];
             }
 
@@ -83,7 +88,7 @@ class LaporanService
             if ($mapelId !== null && (int) $pengajaran->mata_pelajaran_id !== (int) $mapelId) {
                 return [
                     'total_pertemuan' => 0,
-                    'rekap'           => [],
+                    'rekap'           => $perPage !== null ? new LengthAwarePaginator([], 0, $perPage, 1) : [],
                 ];
             }
 
@@ -102,7 +107,7 @@ class LaporanService
         // - Sesuai dengan pengajaran dan guru pengampu (jika disaring)
         // - Berada dalam rentang periode tahun ajaran / semester
         $jadwalQuery = JadwalPertemuan::where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
-            ->whereDate('tanggal', '<=', $today)
+            ->where('tanggal', '<=', $today)
             ->whereHas('pengajaran', function ($q) use ($tahunAjaranId, $kelasId, $mapelId, $pengajaranId, $guruId) {
                 $q->where('tahun_ajaran_id', $tahunAjaranId);
                 if ($kelasId) {
@@ -121,18 +126,18 @@ class LaporanService
 
         // Batas periode tahun ajaran (semester) yang dipilih
         if ($tahunAjaran->tanggal_mulai) {
-            $jadwalQuery->whereDate('tanggal', '>=', $tahunAjaran->tanggal_mulai->format('Y-m-d'));
+            $jadwalQuery->where('tanggal', '>=', $tahunAjaran->tanggal_mulai->format('Y-m-d'));
         }
         if ($tahunAjaran->tanggal_selesai) {
-            $jadwalQuery->whereDate('tanggal', '<=', $tahunAjaran->tanggal_selesai->format('Y-m-d'));
+            $jadwalQuery->where('tanggal', '<=', $tahunAjaran->tanggal_selesai->format('Y-m-d'));
         }
 
         // Filter rentang tanggal dari request jika diisi
         if ($tanggalMulai) {
-            $jadwalQuery->whereDate('tanggal', '>=', $tanggalMulai);
+            $jadwalQuery->where('tanggal', '>=', $tanggalMulai);
         }
         if ($tanggalSelesai) {
-            $jadwalQuery->whereDate('tanggal', '<=', $tanggalSelesai);
+            $jadwalQuery->where('tanggal', '<=', $tanggalSelesai);
         }
 
         $jadwalIds = $jadwalQuery->pluck('id');
@@ -152,9 +157,28 @@ class LaporanService
             $q->with('kelas');
         }]);
 
-        $siswaList = $siswaQuery->orderBy('name')->get();
+        $currentPage = max((int) ($page ?? 1), 1);
+
+        if ($perPage !== null) {
+            $paginatedSiswa = $siswaQuery
+                ->orderBy('name')
+                ->orderBy('nip_nis')
+                ->orderBy('id')
+                ->paginate($perPage, ['*'], 'page', $currentPage);
+
+            $siswaList = collect($paginatedSiswa->items());
+            $totalSiswa = $paginatedSiswa->total();
+        } else {
+            $siswaList = $siswaQuery
+                ->orderBy('name')
+                ->orderBy('nip_nis')
+                ->orderBy('id')
+                ->get();
+            $totalSiswa = $siswaList->count();
+        }
 
         // 3. Agregasi SQL absensi untuk seluruh siswa (menghilangkan N+1 query)
+        // Jika dipaginasi, agregasi SQL HANYA dibatasi pada siswa di halaman aktif
         $absensiStats = collect();
         if ($jadwalIds->isNotEmpty() && $siswaList->isNotEmpty()) {
             $absensiStats = Absensi::whereIn('jadwal_pertemuan_id', $jadwalIds)
@@ -199,9 +223,24 @@ class LaporanService
             ];
         }
 
+        if ($perPage !== null) {
+            $rekapResult = new LengthAwarePaginator(
+                $rekap,
+                $totalSiswa,
+                $perPage,
+                $currentPage,
+                [
+                    'path'  => request()->url(),
+                    'query' => request()->query(),
+                ]
+            );
+        } else {
+            $rekapResult = $rekap;
+        }
+
         return [
             'total_pertemuan' => $totalPertemuan,
-            'rekap'           => $rekap,
+            'rekap'           => $rekapResult,
         ];
     }
 
@@ -228,7 +267,7 @@ class LaporanService
         $siswaList = User::siswa()->whereHas('siswaKelas', function ($q) use ($tahunAjaranId, $kelasId) {
             $q->where('tahun_ajaran_id', $tahunAjaranId)
               ->where('kelas_id', $kelasId);
-        })->orderBy('name')->get();
+        })->orderBy('name')->orderBy('nip_nis')->orderBy('id')->get();
 
         $rekap = [];
         foreach ($siswaList as $siswa) {

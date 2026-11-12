@@ -22,6 +22,12 @@ class AbsensiController extends Controller
      */
     public function index(Request $request): View
     {
+        $request->validate([
+            'tanggal' => ['nullable', 'date_format:Y-m-d'],
+        ], [
+            'tanggal.date_format' => 'Format tanggal harus YYYY-MM-DD.',
+        ]);
+
         $guru = Auth::user();
         $tahunAjaranAktif = TahunAjaran::where('is_aktif', true)->first();
         $selectedPengajaranId = $request->get('pengajaran_id');
@@ -30,7 +36,7 @@ class AbsensiController extends Controller
         // Pengajaran guru di tahun ajaran aktif
         if (!$tahunAjaranAktif) {
             $pengajaranList = collect();
-            $jadwalList = JadwalPertemuan::whereRaw('1 = 0')->paginate(15);
+            $jadwalList = JadwalPertemuan::whereRaw('1 = 0')->paginate(15)->withQueryString();
 
             return view('guru.absensi.index', compact(
                 'jadwalList',
@@ -56,9 +62,10 @@ class AbsensiController extends Controller
                     $q->where('id', $selectedPengajaranId);
                 }
             })
-            ->when($selectedTanggal, fn($q) => $q->whereDate('tanggal', $selectedTanggal))
+            ->when($selectedTanggal, fn($q) => $q->where('tanggal', $selectedTanggal))
             ->orderBy('tanggal', 'desc')
             ->orderBy('jam_mulai', 'desc')
+            ->orderBy('id', 'desc')
             ->paginate(15)
             ->withQueryString();
 

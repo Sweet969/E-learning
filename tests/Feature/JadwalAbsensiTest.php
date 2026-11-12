@@ -3601,4 +3601,639 @@ class JadwalAbsensiTest extends TestCase
         ]));
         $resBadFormat->assertSessionHasErrors(['tanggal_mulai']);
     }
+
+    // ==========================================
+    // 6. FILTER VALIDATION & UI CONSISTENCY TESTS (STEP 3.3.3 TAHAP 1)
+    // ==========================================
+
+    public function test_admin_laporan_absensi_date_validation_and_reset_button(): void
+    {
+        $this->actingAs($this->admin);
+
+        // 1. Laporan Admin menerima format tanggal valid
+        $resValid = $this->get(route('admin.laporan.absensi', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'tanggal_mulai'   => '2024-07-01',
+            'tanggal_selesai' => '2024-07-31',
+        ]));
+        $resValid->assertStatus(200);
+        $resValid->assertSessionHasNoErrors();
+
+        // 2. Laporan Admin menolak format tanggal tidak valid
+        $resBadFormat = $this->get(route('admin.laporan.absensi', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'tanggal_mulai'   => '01-07-2024',
+        ]));
+        $resBadFormat->assertSessionHasErrors(['tanggal_mulai']);
+
+        // 3. Laporan Admin menolak tanggal_selesai sebelum tanggal_mulai
+        $resInverted = $this->get(route('admin.laporan.absensi', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'tanggal_mulai'   => '2024-07-31',
+            'tanggal_selesai' => '2024-07-01',
+        ]));
+        $resInverted->assertSessionHasErrors(['tanggal_selesai']);
+
+        // 4. Konsistensi validasi pada endpoint export PDF
+        $resPdfInverted = $this->get(route('admin.laporan.absensi.pdf', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'tanggal_mulai'   => '2024-07-31',
+            'tanggal_selesai' => '2024-07-01',
+        ]));
+        $resPdfInverted->assertSessionHasErrors(['tanggal_selesai']);
+
+        $resPdfBadFormat = $this->get(route('admin.laporan.absensi.pdf', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'tanggal_mulai'   => 'invalid-date',
+        ]));
+        $resPdfBadFormat->assertSessionHasErrors(['tanggal_mulai']);
+
+        // 5. Konsistensi validasi pada endpoint export Excel
+        $resExcelInverted = $this->get(route('admin.laporan.absensi.excel', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'tanggal_mulai'   => '2024-07-31',
+            'tanggal_selesai' => '2024-07-01',
+        ]));
+        $resExcelInverted->assertSessionHasErrors(['tanggal_selesai']);
+
+        $resExcelBadFormat = $this->get(route('admin.laporan.absensi.excel', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'tanggal_mulai'   => 'invalid-date',
+        ]));
+        $resExcelBadFormat->assertSessionHasErrors(['tanggal_mulai']);
+
+        // 6. Ekspor PDF dan Excel dengan tanggal valid berhasil mengambil data
+        $resPdfValid = $this->get(route('admin.laporan.absensi.pdf', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'tanggal_mulai'   => '2024-07-01',
+            'tanggal_selesai' => '2024-07-31',
+        ]));
+        $resPdfValid->assertStatus(200);
+        $this->assertEquals('application/pdf', $resPdfValid->headers->get('Content-Type'));
+
+        $resExcelValid = $this->get(route('admin.laporan.absensi.excel', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'tanggal_mulai'   => '2024-07-01',
+            'tanggal_selesai' => '2024-07-31',
+        ]));
+        $resExcelValid->assertStatus(200);
+        $this->assertStringContainsString('.xlsx', $resExcelValid->headers->get('Content-Disposition') ?? '');
+
+        // 7. Tombol Reset Filter mengembalikan filter ke kondisi awal
+        $resWithFilter = $this->get(route('admin.laporan.absensi', [
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $this->pengajaran1->kelas_id,
+            'mata_pelajaran_id' => $this->pengajaran1->mata_pelajaran_id,
+        ]));
+        $resWithFilter->assertStatus(200);
+        $resWithFilter->assertSee(route('admin.laporan.absensi'));
+        $resWithFilter->assertSee('title="Reset Filter"', false);
+    }
+
+    public function test_guru_and_admin_jadwal_date_filter_validation(): void
+    {
+        // 1. Guru Absensi Index menerima tanggal valid
+        $resGuruValid = $this->actingAs($this->guru1)->get(route('guru.absensi.index', [
+            'tanggal' => '2024-07-20',
+        ]));
+        $resGuruValid->assertStatus(200);
+        $resGuruValid->assertSessionHasNoErrors();
+
+        // 2. Guru Absensi Index menolak format tanggal tidak valid
+        $resGuruBad = $this->actingAs($this->guru1)->get(route('guru.absensi.index', [
+            'tanggal' => 'invalid-date',
+        ]));
+        $resGuruBad->assertSessionHasErrors(['tanggal']);
+
+        // 3. Admin Jadwal Index menerima tanggal valid
+        $resAdminValid = $this->actingAs($this->admin)->get(route('admin.jadwal.index', [
+            'tanggal' => '2024-07-20',
+        ]));
+        $resAdminValid->assertStatus(200);
+        $resAdminValid->assertSessionHasNoErrors();
+
+        // 4. Admin Jadwal Index menolak format tanggal tidak valid
+        $resAdminBad = $this->actingAs($this->admin)->get(route('admin.jadwal.index', [
+            'tanggal' => '20-07-2024',
+        ]));
+        $resAdminBad->assertSessionHasErrors(['tanggal']);
+    }
+
+    // ==========================================
+    // 7. PAGINATION, SORTING & QUERY OPTIMIZATION TESTS (STEP 3.3.3 TAHAP 2)
+    // ==========================================
+
+    public function test_admin_laporan_absensi_pagination_and_export_completeness(): void
+    {
+        $this->actingAs($this->admin);
+
+        // Buat 185 siswa via batch insert (20 + 35 + 50 + 80) agar setiap rombel memiliki siswa independen
+        // tanpa melanggar unique constraint (tahun_ajaran_id, siswa_id)
+        $batchUsers = [];
+        $uniqueSuffix = substr(uniqid(), -5);
+        $now = now();
+        $totalUsers = 185;
+        for ($i = 1; $i <= $totalUsers; $i++) {
+            $batchUsers[] = [
+                'name'       => sprintf('Siswa Batch %s %03d', $uniqueSuffix, $i),
+                'nip_nis'    => sprintf('P%s%04d', $uniqueSuffix, $i),
+                'role'       => 'siswa',
+                'is_active'  => true,
+                'password'   => '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+        DB::table('users')->insert($batchUsers);
+
+        $insertedUsers = User::where('nip_nis', 'like', "P{$uniqueSuffix}%")
+            ->orderBy('nip_nis')
+            ->get();
+        foreach ($insertedUsers as $u) {
+            $this->trackUser($u);
+        }
+
+        // 1. Uji data kurang dari 35 siswa (20 siswa: index 0..19)
+        $kelas20 = $this->trackKelas(Kelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'jenjang'         => 'SMP',
+            'tingkat'         => 'VII',
+            'nama'            => 'K20-' . $uniqueSuffix,
+        ]));
+        $sk20 = [];
+        for ($i = 0; $i < 20; $i++) {
+            $sk20[] = [
+                'siswa_id'        => $insertedUsers[$i]->id,
+                'kelas_id'        => $kelas20->id,
+                'tahun_ajaran_id' => $this->ta->id,
+                'created_at'      => $now,
+                'updated_at'      => $now,
+            ];
+        }
+        DB::table('siswa_kelas')->insert($sk20);
+        foreach (SiswaKelas::where('kelas_id', $kelas20->id)->get() as $sk) {
+            $this->trackSiswaKelas($sk);
+        }
+
+        $res20 = $this->get(route('admin.laporan.absensi', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'kelas_id'        => $kelas20->id,
+        ]));
+        $res20->assertStatus(200);
+        $paginator20 = $res20->viewData('dataLaporan')['rekap'];
+        $this->assertEquals(20, $paginator20->total());
+        $this->assertEquals(20, $paginator20->count());
+        $this->assertEquals(1, $paginator20->lastPage());
+        $this->assertFalse($paginator20->hasPages());
+        $res20->assertSee('Menampilkan <span class="fw-semibold">1</span> sampai <span class="fw-semibold">20</span> dari <span class="fw-semibold">20</span> siswa', false);
+
+        // 2. Uji data tepat 35 siswa (index 20..54, habis terbagi, tidak membuat halaman kedua kosong)
+        $kelas35 = $this->trackKelas(Kelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'jenjang'         => 'SMP',
+            'tingkat'         => 'VII',
+            'nama'            => 'K35-' . $uniqueSuffix,
+        ]));
+        $sk35 = [];
+        for ($i = 20; $i < 55; $i++) {
+            $sk35[] = [
+                'siswa_id'        => $insertedUsers[$i]->id,
+                'kelas_id'        => $kelas35->id,
+                'tahun_ajaran_id' => $this->ta->id,
+                'created_at'      => $now,
+                'updated_at'      => $now,
+            ];
+        }
+        DB::table('siswa_kelas')->insert($sk35);
+        foreach (SiswaKelas::where('kelas_id', $kelas35->id)->get() as $sk) {
+            $this->trackSiswaKelas($sk);
+        }
+
+        $res35 = $this->get(route('admin.laporan.absensi', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'kelas_id'        => $kelas35->id,
+        ]));
+        $res35->assertStatus(200);
+        $paginator35 = $res35->viewData('dataLaporan')['rekap'];
+        $this->assertEquals(35, $paginator35->total());
+        $this->assertEquals(35, $paginator35->count());
+        $this->assertEquals(1, $paginator35->lastPage());
+        $this->assertFalse($paginator35->hasPages());
+        $res35->assertSee('Menampilkan <span class="fw-semibold">1</span> sampai <span class="fw-semibold">35</span> dari <span class="fw-semibold">35</span> siswa', false);
+
+        // 3. Uji data 50 siswa (index 55..104, menghasilkan 35 + 15 pada 2 halaman)
+        $kelas50 = $this->trackKelas(Kelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'jenjang'         => 'SMP',
+            'tingkat'         => 'VII',
+            'nama'            => 'K50-' . $uniqueSuffix,
+        ]));
+        $sk50 = [];
+        for ($i = 55; $i < 105; $i++) {
+            $sk50[] = [
+                'siswa_id'        => $insertedUsers[$i]->id,
+                'kelas_id'        => $kelas50->id,
+                'tahun_ajaran_id' => $this->ta->id,
+                'created_at'      => $now,
+                'updated_at'      => $now,
+            ];
+        }
+        DB::table('siswa_kelas')->insert($sk50);
+        foreach (SiswaKelas::where('kelas_id', $kelas50->id)->get() as $sk) {
+            $this->trackSiswaKelas($sk);
+        }
+
+        // Buat KBM terkonfirmasi untuk kelas 50 untuk menguji akurasi data absensi per siswa di tiap halaman
+        $pengajaran50 = $this->trackPengajaran(Pengajaran::create([
+            'guru_id'           => $this->guru1->id,
+            'mata_pelajaran_id' => $this->pengajaran1->mata_pelajaran_id,
+            'kelas_id'          => $kelas50->id,
+            'tahun_ajaran_id'   => $this->ta->id,
+        ]));
+
+        $jadwal50 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $pengajaran50->id,
+            'pertemuan_ke'      => 1,
+            'tanggal'           => '2024-07-25',
+            'jam_mulai'         => '08:00:00',
+            'jam_selesai'       => '09:00:00',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+
+        // Siswa index 55 (halaman 1) Hadir
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $jadwal50->id,
+            'siswa_id'            => $insertedUsers[55]->id,
+            'status'              => 'hadir',
+        ]));
+
+        // Siswa index 90 (55 + 35 = index 90, yaitu siswa pertama di halaman 2) Sakit
+        $this->trackAbsensi(Absensi::create([
+            'jadwal_pertemuan_id' => $jadwal50->id,
+            'siswa_id'            => $insertedUsers[90]->id,
+            'status'              => 'sakit',
+        ]));
+
+        // Halaman 1 (50 siswa -> 35 siswa)
+        $res50P1 = $this->get(route('admin.laporan.absensi', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'kelas_id'        => $kelas50->id,
+            'page'            => 1,
+        ]));
+        $res50P1->assertStatus(200);
+        $paginator50P1 = $res50P1->viewData('dataLaporan')['rekap'];
+        $this->assertEquals(50, $paginator50P1->total());
+        $this->assertEquals(35, $paginator50P1->count());
+        $this->assertEquals(1, $paginator50P1->firstItem());
+        $this->assertEquals(35, $paginator50P1->lastItem());
+        $this->assertEquals(2, $paginator50P1->lastPage());
+        $this->assertTrue($paginator50P1->hasPages());
+        $res50P1->assertSee('Menampilkan <span class="fw-semibold">1</span> sampai <span class="fw-semibold">35</span> dari <span class="fw-semibold">50</span> siswa', false);
+
+        // Verifikasi keakuratan statistik absensi siswa halaman 1
+        $rowSiswaH1 = collect($paginator50P1->items())->firstWhere('siswa.id', $insertedUsers[55]->id);
+        $this->assertNotNull($rowSiswaH1);
+        $this->assertEquals(1, $rowSiswaH1['hadir']);
+        $this->assertEquals(0, $rowSiswaH1['sakit']);
+        $this->assertEquals(100.0, $rowSiswaH1['persentase']);
+
+        // Halaman 2 (50 siswa -> 15 siswa)
+        $res50P2 = $this->get(route('admin.laporan.absensi', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'kelas_id'        => $kelas50->id,
+            'page'            => 2,
+        ]));
+        $res50P2->assertStatus(200);
+        $paginator50P2 = $res50P2->viewData('dataLaporan')['rekap'];
+        $this->assertEquals(50, $paginator50P2->total());
+        $this->assertEquals(15, $paginator50P2->count());
+        $this->assertEquals(36, $paginator50P2->firstItem());
+        $this->assertEquals(50, $paginator50P2->lastItem());
+        $res50P2->assertSee('Menampilkan <span class="fw-semibold">36</span> sampai <span class="fw-semibold">50</span> dari <span class="fw-semibold">50</span> siswa', false);
+
+        // Verifikasi keakuratan statistik absensi siswa halaman 2
+        $rowSiswaH2 = collect($paginator50P2->items())->firstWhere('siswa.id', $insertedUsers[90]->id);
+        $this->assertNotNull($rowSiswaH2);
+        $this->assertEquals(0, $rowSiswaH2['hadir']);
+        $this->assertEquals(1, $rowSiswaH2['sakit']);
+        $this->assertEquals(0.0, $rowSiswaH2['persentase']);
+
+        // Pastikan tidak ada data duplikat atau terlewat antarhalaman
+        $idsP1 = collect($paginator50P1->items())->pluck('siswa.id')->all();
+        $idsP2 = collect($paginator50P2->items())->pluck('siswa.id')->all();
+        $this->assertEmpty(array_intersect($idsP1, $idsP2), 'Halaman 1 dan 2 tidak boleh memiliki siswa duplikat');
+        $allIds50 = array_merge($idsP1, $idsP2);
+        $this->assertCount(50, $allIds50);
+        $this->assertCount(50, array_unique($allIds50));
+
+        // 4. Uji data 80 siswa (menghasilkan 35 + 35 + 10 pada 3 halaman) dengan pembuktian query database-level
+        $kelas80 = $this->trackKelas(Kelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'jenjang'         => 'SMP',
+            'tingkat'         => 'VII',
+            'nama'            => 'K80-' . $uniqueSuffix,
+        ]));
+        $sk80 = [];
+        for ($i = 105; $i < 185; $i++) {
+            $sk80[] = [
+                'siswa_id'        => $insertedUsers[$i]->id,
+                'kelas_id'        => $kelas80->id,
+                'tahun_ajaran_id' => $this->ta->id,
+                'created_at'      => $now,
+                'updated_at'      => $now,
+            ];
+        }
+        DB::table('siswa_kelas')->insert($sk80);
+        foreach (SiswaKelas::where('kelas_id', $kelas80->id)->get() as $sk) {
+            $this->trackSiswaKelas($sk);
+        }
+
+        // Halaman 1: verifikasi query limit 35 offset 0
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $res80P1 = $this->get(route('admin.laporan.absensi', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'kelas_id'        => $kelas80->id,
+            'page'            => 1,
+        ]));
+        $queriesP1 = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $paginator80P1 = $res80P1->viewData('dataLaporan')['rekap'];
+        $this->assertEquals(35, $paginator80P1->count());
+        $this->assertEquals(3, $paginator80P1->lastPage());
+
+        $userQueryP1 = collect($queriesP1)->first(fn($q) => str_contains(strtolower($q['query']), 'from `users`') && str_contains(strtolower($q['query']), 'limit 35 offset 0'));
+        $this->assertNotNull($userQueryP1, 'Database query pada halaman 1 wajib menggunakan LIMIT 35 OFFSET 0');
+
+        // Halaman 2: verifikasi query limit 35 offset 35
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $res80P2 = $this->get(route('admin.laporan.absensi', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'kelas_id'        => $kelas80->id,
+            'page'            => 2,
+        ]));
+        $queriesP2 = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $paginator80P2 = $res80P2->viewData('dataLaporan')['rekap'];
+        $this->assertEquals(35, $paginator80P2->count());
+        $this->assertEquals(36, $paginator80P2->firstItem());
+        $this->assertEquals(70, $paginator80P2->lastItem());
+
+        $userQueryP2 = collect($queriesP2)->first(fn($q) => str_contains(strtolower($q['query']), 'from `users`') && str_contains(strtolower($q['query']), 'limit 35 offset 35'));
+        $this->assertNotNull($userQueryP2, 'Database query pada halaman 2 wajib menggunakan LIMIT 35 OFFSET 35');
+
+        // Halaman 3: verifikasi query limit 35 offset 70
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $res80P3 = $this->get(route('admin.laporan.absensi', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'kelas_id'        => $kelas80->id,
+            'page'            => 3,
+        ]));
+        $queriesP3 = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $paginator80P3 = $res80P3->viewData('dataLaporan')['rekap'];
+        $this->assertEquals(10, $paginator80P3->count());
+        $this->assertEquals(71, $paginator80P3->firstItem());
+        $this->assertEquals(80, $paginator80P3->lastItem());
+        $res80P3->assertSee('Menampilkan <span class="fw-semibold">71</span> sampai <span class="fw-semibold">80</span> dari <span class="fw-semibold">80</span> siswa', false);
+
+        $userQueryP3 = collect($queriesP3)->first(fn($q) => str_contains(strtolower($q['query']), 'from `users`') && str_contains(strtolower($q['query']), 'limit 35 offset 70'));
+        $this->assertNotNull($userQueryP3, 'Database query pada halaman 3 wajib menggunakan LIMIT 35 OFFSET 70');
+
+        // 5. Query string filter tetap dipertahankan saat berpindah halaman
+        $filterParams = [
+            'tahun_ajaran_id'   => $this->ta->id,
+            'kelas_id'          => $kelas50->id,
+            'mata_pelajaran_id' => $this->pengajaran1->mata_pelajaran_id,
+            'tanggal_mulai'     => '2024-07-01',
+            'tanggal_selesai'   => '2024-07-31',
+            'page'              => 2,
+        ];
+        $resFilterP2 = $this->get(route('admin.laporan.absensi', $filterParams));
+        $resFilterP2->assertStatus(200);
+        $paginatorFilterP2 = $resFilterP2->viewData('dataLaporan')['rekap'];
+        $paginationLinks = (string) $paginatorFilterP2->withQueryString()->links('pagination::bootstrap-5');
+        $this->assertStringContainsString('kelas_id=' . $kelas50->id, $paginationLinks);
+        $this->assertStringContainsString('mata_pelajaran_id=' . $this->pengajaran1->mata_pelajaran_id, $paginationLinks);
+        $this->assertStringContainsString('tanggal_mulai=2024-07-01', $paginationLinks);
+        $this->assertStringContainsString('tanggal_selesai=2024-07-31', $paginationLinks);
+
+        // 6. Ekspor PDF dan Excel tetap lengkap (50 siswa, tidak terpotong 35 oleh pagination)
+        $laporanService = app(LaporanService::class);
+        $fullRekap50 = $laporanService->getRekapAbsensi($this->ta->id, $kelas50->id);
+        $this->assertCount(50, $fullRekap50['rekap']);
+
+        $resPdf50 = $this->get(route('admin.laporan.absensi.pdf', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'kelas_id'        => $kelas50->id,
+            'page'            => 2,
+        ]));
+        $resPdf50->assertStatus(200);
+        $this->assertEquals('application/pdf', $resPdf50->headers->get('Content-Type'));
+
+        $resExcel50 = $this->get(route('admin.laporan.absensi.excel', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'kelas_id'        => $kelas50->id,
+            'page'            => 2,
+        ]));
+        $resExcel50->assertStatus(200);
+        $this->assertStringContainsString('.xlsx', $resExcel50->headers->get('Content-Disposition') ?? '');
+
+        // 7. Ekspor PDF dan Excel untuk 80 siswa tetap lengkap (tidak terpotong 35)
+        $fullRekap80 = $laporanService->getRekapAbsensi($this->ta->id, $kelas80->id);
+        $this->assertCount(80, $fullRekap80['rekap']);
+
+        $resPdf80 = $this->get(route('admin.laporan.absensi.pdf', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'kelas_id'        => $kelas80->id,
+            'page'            => 3,
+        ]));
+        $resPdf80->assertStatus(200);
+        $this->assertEquals('application/pdf', $resPdf80->headers->get('Content-Type'));
+
+        $resExcel80 = $this->get(route('admin.laporan.absensi.excel', [
+            'tahun_ajaran_id' => $this->ta->id,
+            'kelas_id'        => $kelas80->id,
+            'page'            => 3,
+        ]));
+        $resExcel80->assertStatus(200);
+        $this->assertStringContainsString('.xlsx', $resExcel80->headers->get('Content-Disposition') ?? '');
+    }
+
+    public function test_sorting_guru_and_admin_consistency_and_student_tie_breaker(): void
+    {
+        // 1. Sorting Guru: konsisten untuk tanggal dan jam sama
+        // Buat 2 pengajaran berbeda milik Guru 1 agar tidak melanggar unique constraint (pengajaran_id, tanggal, jam_mulai)
+        $kelasA = $this->trackKelas(Kelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'jenjang'         => 'SMP',
+            'tingkat'         => 'VII',
+            'nama'            => 'SORT-A-' . substr(uniqid(), -4),
+        ]));
+        $kelasB = $this->trackKelas(Kelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'jenjang'         => 'SMP',
+            'tingkat'         => 'VII',
+            'nama'            => 'SORT-B-' . substr(uniqid(), -4),
+        ]));
+
+        $pengajaranA = $this->trackPengajaran(Pengajaran::create([
+            'guru_id'           => $this->guru1->id,
+            'mata_pelajaran_id' => $this->pengajaran1->mata_pelajaran_id,
+            'kelas_id'          => $kelasA->id,
+            'tahun_ajaran_id'   => $this->ta->id,
+        ]));
+        $pengajaranB = $this->trackPengajaran(Pengajaran::create([
+            'guru_id'           => $this->guru1->id,
+            'mata_pelajaran_id' => $this->pengajaran1->mata_pelajaran_id,
+            'kelas_id'          => $kelasB->id,
+            'tahun_ajaran_id'   => $this->ta->id,
+        ]));
+
+        $j1 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $pengajaranA->id,
+            'pertemuan_ke'      => 1,
+            'tanggal'           => '2024-08-10',
+            'jam_mulai'         => '09:00:00',
+            'jam_selesai'       => '10:00:00',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+
+        $j2 = $this->trackJadwal(JadwalPertemuan::create([
+            'pengajaran_id'     => $pengajaranB->id,
+            'pertemuan_ke'      => 1,
+            'tanggal'           => '2024-08-10',
+            'jam_mulai'         => '09:00:00',
+            'jam_selesai'       => '10:00:00',
+            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+        ]));
+
+        $this->assertGreaterThan($j1->id, $j2->id);
+
+        // Guru Absensi Index: j2 harus muncul sebelum j1 karena tie-breaker id DESC
+        $resGuru = $this->actingAs($this->guru1)->get(route('guru.absensi.index', [
+            'tanggal' => '2024-08-10',
+        ]));
+        $resGuru->assertStatus(200);
+        $jadwalGuruItems = collect($resGuru->viewData('jadwalList')->items());
+        $idxJ1Guru = $jadwalGuruItems->search(fn($item) => $item->id === $j1->id);
+        $idxJ2Guru = $jadwalGuruItems->search(fn($item) => $item->id === $j2->id);
+        $this->assertNotFalse($idxJ1Guru);
+        $this->assertNotFalse($idxJ2Guru);
+        $this->assertLessThan($idxJ1Guru, $idxJ2Guru, 'Pertemuan j2 (id lebih besar) harus muncul lebih dulu dari j1 pada Guru');
+
+        // 2. Sorting Admin: konsisten untuk tanggal dan jam sama
+        // Admin Jadwal Index: j2 harus muncul sebelum j1 karena tie-breaker id DESC
+        $resAdmin = $this->actingAs($this->admin)->get(route('admin.jadwal.index', [
+            'tanggal' => '2024-08-10',
+        ]));
+        $resAdmin->assertStatus(200);
+        $jadwalAdminItems = collect($resAdmin->viewData('jadwalList')->items());
+        $idxJ1Admin = $jadwalAdminItems->search(fn($item) => $item->id === $j1->id);
+        $idxJ2Admin = $jadwalAdminItems->search(fn($item) => $item->id === $j2->id);
+        $this->assertNotFalse($idxJ1Admin);
+        $this->assertNotFalse($idxJ2Admin);
+        $this->assertLessThan($idxJ1Admin, $idxJ2Admin, 'Pertemuan j2 (id lebih besar) harus muncul lebih dulu dari j1 pada Admin');
+
+        // 3. Tie-breaker Siswa konsisten untuk nama yang sama
+        $kelasTie = $this->trackKelas(Kelas::create([
+            'tahun_ajaran_id' => $this->ta->id,
+            'jenjang'         => 'SMP',
+            'tingkat'         => 'VII',
+            'nama'            => 'TIE-' . substr(uniqid(), -4),
+        ]));
+
+        $siswaZakyB = $this->trackUser(User::create([
+            'nip_nis'   => 'TIE002',
+            'name'      => 'Ahmad Kembar',
+            'password'  => bcrypt('password'),
+            'role'      => 'siswa',
+            'is_active' => true,
+        ]));
+
+        $siswaZakyA = $this->trackUser(User::create([
+            'nip_nis'   => 'TIE001',
+            'name'      => 'Ahmad Kembar',
+            'password'  => bcrypt('password'),
+            'role'      => 'siswa',
+            'is_active' => true,
+        ]));
+
+        $this->trackSiswaKelas(SiswaKelas::create([
+            'siswa_id'        => $siswaZakyB->id,
+            'kelas_id'        => $kelasTie->id,
+            'tahun_ajaran_id' => $this->ta->id,
+        ]));
+        $this->trackSiswaKelas(SiswaKelas::create([
+            'siswa_id'        => $siswaZakyA->id,
+            'kelas_id'        => $kelasTie->id,
+            'tahun_ajaran_id' => $this->ta->id,
+        ]));
+
+        $laporanService = app(LaporanService::class);
+        $rekapTie = $laporanService->getRekapAbsensi($this->ta->id, $kelasTie->id);
+        $rekapTieSiswa = collect($rekapTie['rekap'])->pluck('siswa.nip_nis')->all();
+        $this->assertEquals(['TIE001', 'TIE002'], $rekapTieSiswa, 'Siswa dengan nama sama harus terurut konsisten berdasarkan NIS');
+
+        // 4. Guru Pagination kosong tetap mempertahankan query string
+        $this->withoutActiveTahunAjaran(function () {
+            $resEmptyGuru = $this->actingAs($this->guru1)->get(route('guru.absensi.index', [
+                'tanggal'       => '2024-08-10',
+                'pengajaran_id' => 9999,
+            ]));
+            $resEmptyGuru->assertStatus(200);
+            $jadwalList = $resEmptyGuru->viewData('jadwalList');
+            $this->assertEquals(0, $jadwalList->total());
+            $queryUrl = $jadwalList->url(1);
+            $this->assertStringContainsString('tanggal=2024-08-10', $queryUrl);
+            $this->assertStringContainsString('pengajaran_id=9999', $queryUrl);
+        });
+    }
+
+    public function test_date_query_optimization_produces_identical_results(): void
+    {
+        // Pastikan query optimasi dengan where('tanggal', ...) menghasilkan hasil identik 100%
+        // dibandingkan query legasi whereDate('tanggal', ...)
+        $today = now()->toDateString();
+
+        // 1. Perbandingan batas hari ini (<= today)
+        $idsWhereDateToday = JadwalPertemuan::where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
+            ->whereDate('tanggal', '<=', $today)
+            ->pluck('id')
+            ->toArray();
+        $idsWhereDirectToday = JadwalPertemuan::where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
+            ->where('tanggal', '<=', $today)
+            ->pluck('id')
+            ->toArray();
+        $this->assertEquals($idsWhereDateToday, $idsWhereDirectToday, 'Filter batas hari ini harus 100% identik');
+
+        // 2. Perbandingan rentang tanggal spesifik
+        $tMulai = '2024-07-01';
+        $tSelesai = '2024-07-31';
+        $idsWhereDateRange = JadwalPertemuan::where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
+            ->whereDate('tanggal', '>=', $tMulai)
+            ->whereDate('tanggal', '<=', $tSelesai)
+            ->pluck('id')
+            ->toArray();
+        $idsWhereDirectRange = JadwalPertemuan::where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
+            ->where('tanggal', '>=', $tMulai)
+            ->where('tanggal', '<=', $tSelesai)
+            ->pluck('id')
+            ->toArray();
+        $this->assertEquals($idsWhereDateRange, $idsWhereDirectRange, 'Filter rentang tanggal harus 100% identik');
+
+        // 3. Perbandingan tanggal tunggal (equality)
+        $tExact = '2024-07-15';
+        $idsWhereDateExact = JadwalPertemuan::whereDate('tanggal', $tExact)->pluck('id')->toArray();
+        $idsWhereDirectExact = JadwalPertemuan::where('tanggal', $tExact)->pluck('id')->toArray();
+        $this->assertEquals($idsWhereDateExact, $idsWhereDirectExact, 'Filter tanggal tunggal harus 100% identik');
+    }
 }

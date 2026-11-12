@@ -22,6 +22,12 @@ class JadwalPertemuanController extends Controller
 {
     public function index(Request $request): View
     {
+        $request->validate([
+            'tanggal' => ['nullable', 'date_format:Y-m-d'],
+        ], [
+            'tanggal.date_format' => 'Format tanggal harus YYYY-MM-DD.',
+        ]);
+
         $tahunAjaranAktif = TahunAjaran::where('is_aktif', true)->first();
         $selectedTahunId = $request->get('tahun_ajaran_id', $tahunAjaranAktif?->id);
         $selectedKelasId = $request->get('kelas_id');
@@ -50,12 +56,13 @@ class JadwalPertemuanController extends Controller
             ->when($selectedGuruId, function ($q) use ($selectedGuruId) {
                 $q->whereHas('pengajaran', fn($sub) => $sub->where('guru_id', $selectedGuruId));
             })
-            ->when($selectedTanggal, fn($q) => $q->whereDate('tanggal', $selectedTanggal))
+            ->when($selectedTanggal, fn($q) => $q->where('tanggal', $selectedTanggal))
             ->when($selectedStatus && in_array($selectedStatus, ['draft', 'dikonfirmasi', 'dibatalkan']), function ($q) use ($selectedStatus) {
                 $q->where('status_konfirmasi', $selectedStatus);
             })
             ->orderBy('tanggal', 'desc')
-            ->orderBy('jam_mulai')
+            ->orderBy('jam_mulai', 'asc')
+            ->orderBy('id', 'desc')
             ->paginate(15)
             ->withQueryString();
 

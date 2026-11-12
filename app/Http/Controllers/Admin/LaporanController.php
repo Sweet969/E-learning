@@ -12,6 +12,7 @@ use App\Models\TahunAjaran;
 use App\Services\LaporanService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -21,6 +22,8 @@ class LaporanController extends Controller
 {
     public function absensi(Request $request, LaporanService $laporanService): View
     {
+        $this->validateDateFilter($request);
+
         $tahunAjaranAktif = TahunAjaran::where('is_aktif', true)->first();
         $selectedTahunId = $request->get('tahun_ajaran_id', $tahunAjaranAktif?->id);
         $selectedKelasId = $request->get('kelas_id');
@@ -40,7 +43,11 @@ class LaporanController extends Controller
                 $selectedKelasId ? (int)$selectedKelasId : null,
                 $selectedMapelId ? (int)$selectedMapelId : null,
                 $tanggalMulai,
-                $tanggalSelesai
+                $tanggalSelesai,
+                null,
+                null,
+                35,
+                max((int) $request->get('page', 1), 1)
             );
         }
 
@@ -53,12 +60,15 @@ class LaporanController extends Controller
             'selectedMapelId',
             'tanggalMulai',
             'tanggalSelesai',
-            'dataLaporan'
+            'dataLaporan',
+            'tahunAjaranAktif'
         ));
     }
 
     public function exportAbsensiPdf(Request $request, LaporanService $laporanService): Response
     {
+        $this->validateDateFilter($request);
+
         $tahunAjaranAktif = TahunAjaran::where('is_aktif', true)->first();
         $selectedTahunId = $request->get('tahun_ajaran_id', $tahunAjaranAktif?->id);
         $selectedKelasId = $request->get('kelas_id');
@@ -92,6 +102,8 @@ class LaporanController extends Controller
 
     public function exportAbsensiExcel(Request $request, LaporanService $laporanService): BinaryFileResponse
     {
+        $this->validateDateFilter($request);
+
         $tahunAjaranAktif = TahunAjaran::where('is_aktif', true)->first();
         $selectedTahunId = $request->get('tahun_ajaran_id', $tahunAjaranAktif?->id);
         $selectedKelasId = $request->get('kelas_id');
@@ -112,6 +124,21 @@ class LaporanController extends Controller
         $fileName = 'laporan-absensi-' . now()->format('YmdHis') . '.xlsx';
 
         return Excel::download(new AbsensiExport($data, $tahunAjaran, $kelas, $mapel), $fileName);
+    }
+
+    /**
+     * Validasi parameter filter rentang tanggal laporan absensi.
+     */
+    protected function validateDateFilter(Request $request): array
+    {
+        return $request->validate([
+            'tanggal_mulai'   => ['nullable', 'date_format:Y-m-d'],
+            'tanggal_selesai' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:tanggal_mulai'],
+        ], [
+            'tanggal_mulai.date_format'      => 'Format tanggal mulai harus YYYY-MM-DD.',
+            'tanggal_selesai.date_format'    => 'Format tanggal selesai harus YYYY-MM-DD.',
+            'tanggal_selesai.after_or_equal' => 'Tanggal selesai harus sama dengan atau setelah tanggal mulai.',
+        ]);
     }
 
     public function nilai(Request $request, LaporanService $laporanService): View
