@@ -59,7 +59,7 @@
                         <td>
                             <div class="fw-semibold text-dark">{{ $t->judul }}</div>
                             @if ($t->file_soal)
-                                <a href="{{ asset('storage/' . $t->file_soal) }}" target="_blank" class="small text-muted d-inline-flex align-items-center gap-1 mt-1">
+                                <a href="{{ route('guru.tugas.download-soal', $t) }}" class="small text-muted d-inline-flex align-items-center gap-1 mt-1">
                                     <i class="bi bi-paperclip"></i> Lampiran Soal
                                 </a>
                             @endif

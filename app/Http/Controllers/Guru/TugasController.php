@@ -56,7 +56,7 @@ class TugasController extends Controller
     {
         $fileSoalPath = null;
         if ($request->hasFile('file_soal')) {
-            $fileSoalPath = $request->file('file_soal')->store('tugas', 'public');
+            $fileSoalPath = $request->file('file_soal')->store('tugas', 'private');
         }
 
         $tugas = Tugas::create([
@@ -96,10 +96,16 @@ class TugasController extends Controller
 
         $filePath = $tugas->file_soal;
         if ($request->hasFile('file_soal')) {
-            if ($filePath && Storage::disk('public')->exists($filePath)) {
-                Storage::disk('public')->delete($filePath);
+            $oldPath = $filePath;
+            $filePath = $request->file('file_soal')->store('tugas', 'private');
+
+            if ($oldPath) {
+                if (Storage::disk('private')->exists($oldPath)) {
+                    Storage::disk('private')->delete($oldPath);
+                } elseif (Storage::disk('public')->exists($oldPath)) {
+                    Storage::disk('public')->delete($oldPath);
+                }
             }
-            $filePath = $request->file('file_soal')->store('tugas', 'public');
         }
 
         $tugas->update([
@@ -121,8 +127,12 @@ class TugasController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk menghapus tugas ini.');
         }
 
-        if ($tugas->file_soal && Storage::disk('public')->exists($tugas->file_soal)) {
-            Storage::disk('public')->delete($tugas->file_soal);
+        if ($tugas->file_soal) {
+            if (Storage::disk('private')->exists($tugas->file_soal)) {
+                Storage::disk('private')->delete($tugas->file_soal);
+            } elseif (Storage::disk('public')->exists($tugas->file_soal)) {
+                Storage::disk('public')->delete($tugas->file_soal);
+            }
         }
 
         $pengajaranId = $tugas->pengajaran_id;
@@ -130,6 +140,48 @@ class TugasController extends Controller
 
         return redirect()->route('guru.tugas.index', ['pengajaran_id' => $pengajaranId])
             ->with('success', 'Tugas berhasil dihapus.');
+    }
+
+    public function downloadSoal(Tugas $tugas)
+    {
+        if ($tugas->pengajaran->guru_id !== auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk lembar soal ini.');
+        }
+
+        if (!$tugas->file_soal) {
+            return back()->with('error', 'Berkas soal tidak ditemukan pada server.');
+        }
+
+        if (Storage::disk('private')->exists($tugas->file_soal)) {
+            return Storage::disk('private')->download($tugas->file_soal, basename($tugas->file_soal));
+        }
+
+        if (Storage::disk('public')->exists($tugas->file_soal)) {
+            return Storage::disk('public')->download($tugas->file_soal, basename($tugas->file_soal));
+        }
+
+        return back()->with('error', 'Berkas soal tidak ditemukan pada server.');
+    }
+
+    public function downloadJawaban(Tugas $tugas, PengumpulanTugas $pengumpulan)
+    {
+        if ($tugas->pengajaran->guru_id !== auth()->id() || $pengumpulan->tugas_id !== $tugas->id) {
+            abort(403, 'Anda tidak memiliki hak akses untuk berkas jawaban ini.');
+        }
+
+        if (!$pengumpulan->file_jawaban) {
+            return back()->with('error', 'Berkas jawaban tidak ditemukan pada server.');
+        }
+
+        if (Storage::disk('private')->exists($pengumpulan->file_jawaban)) {
+            return Storage::disk('private')->download($pengumpulan->file_jawaban, basename($pengumpulan->file_jawaban));
+        }
+
+        if (Storage::disk('public')->exists($pengumpulan->file_jawaban)) {
+            return Storage::disk('public')->download($pengumpulan->file_jawaban, basename($pengumpulan->file_jawaban));
+        }
+
+        return back()->with('error', 'Berkas jawaban tidak ditemukan pada server.');
     }
 
     public function penilaian(Tugas $tugas, NilaiService $nilaiService)

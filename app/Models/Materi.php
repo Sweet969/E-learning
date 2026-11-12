@@ -31,7 +31,19 @@ class Materi extends Model
 
     public function getFileUrlAttribute(): ?string
     {
-        return $this->file_path ? asset('storage/' . $this->file_path) : null;
+        if (!$this->file_path) {
+            return null;
+        }
+
+        $user = auth()->user();
+        if ($user && $user->isGuru()) {
+            return route('guru.materi.download', $this);
+        }
+        if ($user && $user->isSiswa()) {
+            return route('siswa.materi.download', $this);
+        }
+
+        return null;
     }
 
     public function getFileNameAttribute(): ?string

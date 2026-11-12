@@ -68,6 +68,9 @@ class User extends Authenticatable
         return $this->role === 'siswa';
     }
 
+    /**
+     * URL Avatar Pengguna (Dormant / Belum digunakan oleh antarmuka aplikasi).
+     */
     public function getAvatarUrlAttribute(): string
     {
         if ($this->avatar) {

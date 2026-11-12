@@ -64,7 +64,7 @@ class MateriVideoTest extends TestCase
 
     public function test_guru_can_upload_materi_with_file(): void
     {
-        Storage::fake('public');
+        Storage::fake('private');
 
         $file = UploadedFile::fake()->create('bab1-aljabar.pdf', 500, 'application/pdf');
 
@@ -85,15 +85,16 @@ class MateriVideoTest extends TestCase
 
         $materi = Materi::first();
         $this->assertNotNull($materi->file_path);
-        Storage::disk('public')->assertExists($materi->file_path);
+        Storage::disk('private')->assertExists($materi->file_path);
     }
 
     public function test_guru_can_edit_materi_and_replace_file(): void
     {
+        Storage::fake('private');
         Storage::fake('public');
 
         $oldFile = UploadedFile::fake()->create('old.pdf', 300, 'application/pdf');
-        $oldPath = $oldFile->store('materi', 'public');
+        $oldPath = $oldFile->store('materi', 'private');
 
         $materi = Materi::create([
             'pengajaran_id' => $this->pengajaran->id,
@@ -118,17 +119,18 @@ class MateriVideoTest extends TestCase
         $this->assertEquals('Materi Sudah Direvisi', $materi->judul);
         $this->assertEquals(2, $materi->urutan);
 
-        // Old file deleted, new file exists
-        Storage::disk('public')->assertMissing($oldPath);
-        Storage::disk('public')->assertExists($materi->file_path);
+        // Old file deleted, new file exists in private
+        Storage::disk('private')->assertMissing($oldPath);
+        Storage::disk('private')->assertExists($materi->file_path);
     }
 
     public function test_guru_can_delete_materi_and_file_is_removed(): void
     {
+        Storage::fake('private');
         Storage::fake('public');
 
         $file = UploadedFile::fake()->create('delete-me.pdf', 200, 'application/pdf');
-        $path = $file->store('materi', 'public');
+        $path = $file->store('materi', 'private');
 
         $materi = Materi::create([
             'pengajaran_id' => $this->pengajaran->id,
@@ -140,7 +142,7 @@ class MateriVideoTest extends TestCase
         $response->assertRedirect(route('guru.materi.index', ['pengajaran_id' => $this->pengajaran->id]));
 
         $this->assertDatabaseMissing('materi', ['id' => $materi->id]);
-        Storage::disk('public')->assertMissing($path);
+        Storage::disk('private')->assertMissing($path);
     }
 
     public function test_guru_cannot_manage_materi_of_another_guru(): void

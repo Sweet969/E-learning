@@ -91,7 +91,7 @@
                     @if ($tugas->file_soal)
                         <div class="p-2 border rounded bg-light d-flex align-items-center justify-content-between mb-2">
                             <span class="small text-truncate"><i class="bi bi-file-earmark-text me-1"></i> {{ basename($tugas->file_soal) }}</span>
-                            <a href="{{ asset('storage/' . $tugas->file_soal) }}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                            <a href="{{ route('guru.tugas.download-soal', $tugas) }}" class="btn btn-sm btn-outline-secondary">
                                 <i class="bi bi-download me-1"></i> Unduh File
                             </a>
                         </div>

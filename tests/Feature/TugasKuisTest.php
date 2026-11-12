@@ -81,6 +81,7 @@ class TugasKuisTest extends TestCase
 
     public function test_guru_can_create_tugas_with_various_types(): void
     {
+        Storage::fake('private');
         Storage::fake('public');
         $fileSoal = UploadedFile::fake()->create('soal-latihan.pdf', 300, 'application/pdf');
 
@@ -155,6 +156,7 @@ class TugasKuisTest extends TestCase
 
     public function test_siswa_can_submit_tugas_and_view(): void
     {
+        Storage::fake('private');
         Storage::fake('public');
 
         // 1. Submit Tipe File

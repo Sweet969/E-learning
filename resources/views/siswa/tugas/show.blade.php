@@ -93,7 +93,7 @@
                     @if ($tugas->tipe_pengumpulan === 'file' && $pengumpulan->file_jawaban)
                         <div class="p-2 border rounded bg-light d-flex align-items-center justify-content-between">
                             <span class="small text-truncate"><i class="bi bi-file-earmark-check me-1"></i> {{ basename($pengumpulan->file_jawaban) }}</span>
-                            <a href="{{ asset('storage/' . $pengumpulan->file_jawaban) }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                            <a href="{{ route('siswa.tugas.download-jawaban', $tugas) }}" class="btn btn-sm btn-outline-primary">
                                 <i class="bi bi-download"></i> Unduh
                             </a>
                         </div>

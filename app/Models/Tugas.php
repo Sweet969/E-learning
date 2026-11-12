@@ -50,7 +50,19 @@ class Tugas extends Model
 
     public function getFileSoalUrlAttribute(): ?string
     {
-        return $this->file_soal ? asset('storage/' . $this->file_soal) : null;
+        if (!$this->file_soal) {
+            return null;
+        }
+
+        $user = auth()->user();
+        if ($user && $user->isGuru()) {
+            return route('guru.tugas.download-soal', $this);
+        }
+        if ($user && $user->isSiswa()) {
+            return route('siswa.tugas.download-soal', $this);
+        }
+
+        return null;
     }
 
     // ===================== RELASI =====================

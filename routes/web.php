@@ -141,6 +141,8 @@ Route::middleware(['auth', 'role:guru'])
         Route::resource('video', GuruVideoController::class)->except(['show']);
 
         // Tugas Guru
+        Route::get('tugas/{tugas}/download-soal', [GuruTugasController::class, 'downloadSoal'])->name('tugas.download-soal');
+        Route::get('tugas/{tugas}/pengumpulan/{pengumpulan}/download', [GuruTugasController::class, 'downloadJawaban'])->name('tugas.download-jawaban');
         Route::get('tugas/{tugas}/penilaian', [GuruTugasController::class, 'penilaian'])->name('tugas.penilaian');
         Route::post('tugas/{tugas}/penilaian/{pengumpulan}', [GuruTugasController::class, 'simpanNilai'])->name('tugas.nilai');
         Route::post('tugas/{tugas}/publish', [GuruTugasController::class, 'publish'])->name('tugas.publish');
@@ -197,6 +199,7 @@ Route::middleware(['auth', 'role:siswa'])
         Route::get('tugas/{tugas}', [SiswaTugasController::class, 'show'])->name('tugas.show');
         Route::post('tugas/{tugas}', [SiswaTugasController::class, 'submit'])->name('tugas.submit');
         Route::get('tugas/{tugas}/download-soal', [SiswaTugasController::class, 'downloadSoal'])->name('tugas.download-soal');
+        Route::get('tugas/{tugas}/download-jawaban', [SiswaTugasController::class, 'downloadJawaban'])->name('tugas.download-jawaban');
 
         // Kuis Siswa
         Route::get('kuis', [SiswaKuisController::class, 'index'])->name('kuis.index');

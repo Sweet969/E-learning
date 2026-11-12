@@ -95,10 +95,16 @@ class TugasController extends Controller
 
         if ($tugas->tipe_pengumpulan === 'file') {
             if ($request->hasFile('file_jawaban')) {
-                if ($filePath && Storage::disk('public')->exists($filePath)) {
-                    Storage::disk('public')->delete($filePath);
+                $oldFilePath = $filePath;
+                $filePath = $request->file('file_jawaban')->store('tugas/jawaban', 'private');
+
+                if ($oldFilePath) {
+                    if (Storage::disk('private')->exists($oldFilePath)) {
+                        Storage::disk('private')->delete($oldFilePath);
+                    } elseif (Storage::disk('public')->exists($oldFilePath)) {
+                        Storage::disk('public')->delete($oldFilePath);
+                    }
                 }
-                $filePath = $request->file('file_jawaban')->store('tugas/jawaban', 'public');
             }
         } elseif ($tugas->tipe_pengumpulan === 'teks') {
             $teksJawaban = $request->input('teks_jawaban');
@@ -132,10 +138,46 @@ class TugasController extends Controller
             abort(403, 'Akses ditolak.');
         }
 
-        if (!$tugas->file_soal || !Storage::disk('public')->exists($tugas->file_soal)) {
+        if (!$tugas->file_soal) {
             return back()->with('error', 'Berkas soal tidak ditemukan pada server.');
         }
 
-        return Storage::disk('public')->download($tugas->file_soal, basename($tugas->file_soal));
+        if (Storage::disk('private')->exists($tugas->file_soal)) {
+            return Storage::disk('private')->download($tugas->file_soal, basename($tugas->file_soal));
+        }
+
+        if (Storage::disk('public')->exists($tugas->file_soal)) {
+            return Storage::disk('public')->download($tugas->file_soal, basename($tugas->file_soal));
+        }
+
+        return back()->with('error', 'Berkas soal tidak ditemukan pada server.');
+    }
+
+    public function downloadJawaban(Tugas $tugas)
+    {
+        $user = auth()->user();
+        $kelas = $user->kelasAktif;
+
+        if (!$kelas || $tugas->pengajaran->kelas_id !== $kelas->id) {
+            abort(403, 'Akses ditolak.');
+        }
+
+        $pengumpulan = PengumpulanTugas::where('tugas_id', $tugas->id)
+            ->where('siswa_id', $user->id)
+            ->first();
+
+        if (!$pengumpulan || !$pengumpulan->file_jawaban) {
+            return back()->with('error', 'Berkas jawaban tidak ditemukan pada server.');
+        }
+
+        if (Storage::disk('private')->exists($pengumpulan->file_jawaban)) {
+            return Storage::disk('private')->download($pengumpulan->file_jawaban, basename($pengumpulan->file_jawaban));
+        }
+
+        if (Storage::disk('public')->exists($pengumpulan->file_jawaban)) {
+            return Storage::disk('public')->download($pengumpulan->file_jawaban, basename($pengumpulan->file_jawaban));
+        }
+
+        return back()->with('error', 'Berkas jawaban tidak ditemukan pada server.');
     }
 }

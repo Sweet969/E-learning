@@ -53,7 +53,7 @@ class MateriController extends Controller
     {
         $filePath = null;
         if ($request->hasFile('file_materi')) {
-            $filePath = $request->file('file_materi')->store('materi', 'public');
+            $filePath = $request->file('file_materi')->store('materi', 'private');
         }
 
         Materi::create([
@@ -91,10 +91,16 @@ class MateriController extends Controller
 
         $filePath = $materi->file_path;
         if ($request->hasFile('file_materi')) {
-            if ($filePath && Storage::disk('public')->exists($filePath)) {
-                Storage::disk('public')->delete($filePath);
+            $oldFilePath = $filePath;
+            $filePath = $request->file('file_materi')->store('materi', 'private');
+
+            if ($oldFilePath) {
+                if (Storage::disk('private')->exists($oldFilePath)) {
+                    Storage::disk('private')->delete($oldFilePath);
+                } elseif (Storage::disk('public')->exists($oldFilePath)) {
+                    Storage::disk('public')->delete($oldFilePath);
+                }
             }
-            $filePath = $request->file('file_materi')->store('materi', 'public');
         }
 
         $materi->update([
@@ -115,8 +121,12 @@ class MateriController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk menghapus materi ini.');
         }
 
-        if ($materi->file_path && Storage::disk('public')->exists($materi->file_path)) {
-            Storage::disk('public')->delete($materi->file_path);
+        if ($materi->file_path) {
+            if (Storage::disk('private')->exists($materi->file_path)) {
+                Storage::disk('private')->delete($materi->file_path);
+            } elseif (Storage::disk('public')->exists($materi->file_path)) {
+                Storage::disk('public')->delete($materi->file_path);
+            }
         }
 
         $pengajaranId = $materi->pengajaran_id;
@@ -132,10 +142,18 @@ class MateriController extends Controller
             abort(403, 'Anda tidak memiliki akses ke berkas materi ini.');
         }
 
-        if (!$materi->file_path || !Storage::disk('public')->exists($materi->file_path)) {
+        if (!$materi->file_path) {
             return back()->with('error', 'Berkas materi tidak ditemukan pada server.');
         }
 
-        return Storage::disk('public')->download($materi->file_path, basename($materi->file_path));
+        if (Storage::disk('private')->exists($materi->file_path)) {
+            return Storage::disk('private')->download($materi->file_path, basename($materi->file_path));
+        }
+
+        if (Storage::disk('public')->exists($materi->file_path)) {
+            return Storage::disk('public')->download($materi->file_path, basename($materi->file_path));
+        }
+
+        return back()->with('error', 'Berkas materi tidak ditemukan pada server.');
     }
 }

@@ -55,10 +55,18 @@ class MateriController extends Controller
             abort(403, 'Anda tidak terdaftar di kelas untuk materi pembelajaran ini.');
         }
 
-        if (!$materi->file_path || !Storage::disk('public')->exists($materi->file_path)) {
+        if (!$materi->file_path) {
             return back()->with('error', 'Berkas materi tidak ditemukan pada server.');
         }
 
-        return Storage::disk('public')->download($materi->file_path, basename($materi->file_path));
+        if (Storage::disk('private')->exists($materi->file_path)) {
+            return Storage::disk('private')->download($materi->file_path, basename($materi->file_path));
+        }
+
+        if (Storage::disk('public')->exists($materi->file_path)) {
+            return Storage::disk('public')->download($materi->file_path, basename($materi->file_path));
+        }
+
+        return back()->with('error', 'Berkas materi tidak ditemukan pada server.');
     }
 }

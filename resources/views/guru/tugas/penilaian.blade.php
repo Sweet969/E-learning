@@ -124,7 +124,7 @@
                         <td>
                             @if ($p && $p->sudahDikumpulkan())
                                 @if ($tugas->tipe_pengumpulan === 'file' && $p->file_jawaban)
-                                    <a href="{{ asset('storage/' . $p->file_jawaban) }}" target="_blank" class="btn btn-sm btn-outline-primary py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size: 12px;">
+                                    <a href="{{ route('guru.tugas.download-jawaban', [$tugas, $p]) }}" class="btn btn-sm btn-outline-primary py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size: 12px;">
                                         <i class="bi bi-download"></i> Unduh Berkas
                                     </a>
                                 @elseif ($tugas->tipe_pengumpulan === 'teks' && $p->teks_jawaban)
