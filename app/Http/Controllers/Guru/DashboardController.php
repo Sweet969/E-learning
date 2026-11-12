@@ -42,6 +42,7 @@ class DashboardController extends Controller
         // Jadwal mengajar hari ini
         $jadwalHariIni = JadwalPertemuan::with(['pengajaran.kelas', 'pengajaran.mataPelajaran'])
             ->whereHas('pengajaran', fn($q) => $q->where('guru_id', $guru->id))
+            ->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
             ->whereDate('tanggal', today())
             ->orderBy('jam_mulai')
             ->get();

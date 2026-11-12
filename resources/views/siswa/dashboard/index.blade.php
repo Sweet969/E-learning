@@ -106,7 +106,7 @@
                                             @if ($j->status === 'selesai')
                                                 <span class="badge bg-success">Selesai</span>
                                             @elseif ($j->status === 'berlangsung')
-                                                <span class="badge bg-warning text-dark">Sedang Berlangsung</span>
+                                                <span class="badge bg-warning text-dark">Berlangsung</span>
                                             @else
                                                 <span class="badge bg-secondary">Akan Datang</span>
                                             @endif

@@ -84,17 +84,25 @@ class JadwalPertemuan extends Model
      */
     public function getStatusAttribute(): string
     {
-        $now   = now();
-        $start = Carbon::parse($this->tanggal->format('Y-m-d') . ' ' . $this->jam_mulai);
-        $end   = Carbon::parse($this->tanggal->format('Y-m-d') . ' ' . $this->jam_selesai);
+        $now = now();
 
-        if ($now->lt($start)) {
-            return 'terjadwal';
-        } elseif ($now->between($start, $end)) {
-            return 'berlangsung';
-        } else {
+        $start = Carbon::parse(
+            $this->tanggal->format('Y-m-d') . ' ' . $this->jam_mulai
+        );
+
+        $end = Carbon::parse(
+            $this->tanggal->format('Y-m-d') . ' ' . $this->jam_selesai
+        );
+
+        if ($now->gte($end)) {
             return 'selesai';
         }
+
+        if ($now->gte($start)) {
+            return 'berlangsung';
+        }
+
+        return 'terjadwal';
     }
 
     // ===================== RELASI =====================

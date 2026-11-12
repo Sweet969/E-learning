@@ -123,7 +123,7 @@
                                             @elseif ($j->status === 'berlangsung')
                                                 <span class="badge bg-warning text-dark">Berlangsung</span>
                                             @else
-                                                <span class="badge bg-secondary">Terjadwal</span>
+                                                <span class="badge bg-secondary">Akan Datang</span>
                                             @endif
                                         </td>
                                     </tr>
