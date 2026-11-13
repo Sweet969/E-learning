@@ -8,6 +8,8 @@ use App\Models\Pengajaran;
 use App\Models\PengumpulanTugas;
 use App\Models\Tugas;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class TugasController extends Controller
@@ -89,41 +91,136 @@ class TugasController extends Controller
             return back()->with('error', 'Tugas Anda sudah dinilai oleh guru dan tidak dapat diubah.');
         }
 
-        $filePath = $pengumpulan?->file_jawaban;
-        $teksJawaban = $pengumpulan?->teks_jawaban;
-        $linkYoutube = $pengumpulan?->link_youtube;
-
-        if ($tugas->tipe_pengumpulan === 'file') {
-            if ($request->hasFile('file_jawaban')) {
-                $oldFilePath = $filePath;
-                $filePath = $request->file('file_jawaban')->store('tugas/jawaban', 'private');
-
-                if ($oldFilePath) {
-                    if (Storage::disk('private')->exists($oldFilePath)) {
-                        Storage::disk('private')->delete($oldFilePath);
-                    } elseif (Storage::disk('public')->exists($oldFilePath)) {
-                        Storage::disk('public')->delete($oldFilePath);
-                    }
-                }
-            }
-        } elseif ($tugas->tipe_pengumpulan === 'teks') {
-            $teksJawaban = $request->input('teks_jawaban');
-        } elseif ($tugas->tipe_pengumpulan === 'link_youtube') {
-            $linkYoutube = $request->input('link_youtube');
+        $newFilePath = null;
+        if ($tugas->tipe_pengumpulan === 'file' && $request->hasFile('file_jawaban')) {
+            $newFilePath = $request->file('file_jawaban')->store('tugas/jawaban', 'private');
         }
 
-        PengumpulanTugas::updateOrCreate(
-            [
-                'tugas_id' => $tugas->id,
-                'siswa_id' => $user->id,
-            ],
-            [
-                'file_jawaban' => $filePath,
-                'teks_jawaban' => $teksJawaban,
-                'link_youtube' => $linkYoutube,
-                'submitted_at' => now(),
-            ]
-        );
+        $oldFilePath = null;
+        $pengumpulanId = $pengumpulan?->id;
+
+        try {
+            DB::transaction(function () use ($request, $tugas, $user, $newFilePath, &$oldFilePath, &$pengumpulanId) {
+                // Kunci parent Tugas untuk validasi batas waktu dan status
+                $lockedTugas = Tugas::where('id', $tugas->id)->lockForUpdate()->first();
+                if (!$lockedTugas) {
+                    abort(404, 'Data tugas tidak ditemukan.');
+                }
+
+                if ($lockedTugas->isTerlambat()) {
+                    throw new \DomainException('Batas waktu pengumpulan tugas telah berakhir.');
+                }
+
+                // Kunci record pengumpulan siswa jika sudah ada
+                $lockedPengumpulan = PengumpulanTugas::where('tugas_id', $lockedTugas->id)
+                    ->where('siswa_id', $user->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($lockedPengumpulan && $lockedPengumpulan->sudahDinilai()) {
+                    throw new \DomainException('Tugas Anda sudah dinilai oleh guru dan tidak dapat diubah.');
+                }
+
+                $oldFilePath = $lockedPengumpulan?->file_jawaban;
+
+                $data = [
+                    'submitted_at' => now(),
+                ];
+
+                if ($lockedTugas->tipe_pengumpulan === 'file') {
+                    if ($newFilePath) {
+                        $data['file_jawaban'] = $newFilePath;
+                    } elseif ($lockedPengumpulan) {
+                        $data['file_jawaban'] = $lockedPengumpulan->file_jawaban;
+                    }
+                } elseif ($lockedTugas->tipe_pengumpulan === 'teks') {
+                    $data['teks_jawaban'] = $request->input('teks_jawaban');
+                } elseif ($lockedTugas->tipe_pengumpulan === 'link_youtube') {
+                    $data['link_youtube'] = $request->input('link_youtube');
+                }
+
+                if ($lockedPengumpulan) {
+                    $lockedPengumpulan->update($data);
+                    $pengumpulanId = $lockedPengumpulan->id;
+                } else {
+                    $data['tugas_id'] = $lockedTugas->id;
+                    $data['siswa_id'] = $user->id;
+                    $created = PengumpulanTugas::create($data);
+                    $pengumpulanId = $created->id;
+                }
+            });
+        } catch (\Throwable $e) {
+            // Kompensasi rollback: Jika berkas baru sudah tertulis tapi transaksi DB gagal, hapus berkas baru
+            if ($newFilePath) {
+                try {
+                    if (Storage::disk('private')->exists($newFilePath)) {
+                        $deleted = Storage::disk('private')->delete($newFilePath);
+                        if (!$deleted) {
+                            Log::error('Gagal membersihkan berkas jawaban tugas baru setelah rollback database', [
+                                'pengumpulan_tugas_id' => $pengumpulanId,
+                                'tugas_id'             => $tugas->id,
+                                'siswa_id'             => $user->id,
+                                'new_path'             => $newFilePath,
+                                'error'                => 'Storage delete returned false',
+                            ]);
+                        }
+                    }
+                } catch (\Throwable $cleanupEx) {
+                    Log::error('Gagal membersihkan berkas jawaban tugas baru setelah rollback database', [
+                        'pengumpulan_tugas_id' => $pengumpulanId,
+                        'tugas_id'             => $tugas->id,
+                        'siswa_id'             => $user->id,
+                        'new_path'             => $newFilePath,
+                        'error'                => $cleanupEx->getMessage(),
+                    ]);
+                }
+            }
+
+            if ($e instanceof \DomainException) {
+                return back()->with('error', $e->getMessage());
+            }
+
+            Log::error('Pengumpulan tugas siswa gagal dalam transaksi database', [
+                'pengumpulan_tugas_id' => $pengumpulanId,
+                'tugas_id'             => $tugas->id,
+                'siswa_id'             => $user->id,
+                'new_path'             => $newFilePath,
+                'error'                => $e->getMessage(),
+            ]);
+
+            throw $e;
+        }
+
+        // Setelah transaksi DB berhasil di-commit: Hapus berkas lama secara aman
+        if ($newFilePath && $oldFilePath && $oldFilePath !== $newFilePath) {
+            try {
+                $deleted = false;
+                if (Storage::disk('private')->exists($oldFilePath)) {
+                    $deleted = Storage::disk('private')->delete($oldFilePath);
+                } elseif (Storage::disk('public')->exists($oldFilePath)) {
+                    $deleted = Storage::disk('public')->delete($oldFilePath);
+                }
+
+                if (!$deleted && (Storage::disk('private')->exists($oldFilePath) || Storage::disk('public')->exists($oldFilePath))) {
+                    Log::warning('Gagal menghapus berkas jawaban tugas lama setelah pembaruan database berhasil', [
+                        'pengumpulan_tugas_id' => $pengumpulanId,
+                        'tugas_id'             => $tugas->id,
+                        'siswa_id'             => $user->id,
+                        'old_path'             => $oldFilePath,
+                        'error'                => 'Storage delete returned false',
+                    ]);
+                }
+            } catch (\Throwable $deleteOldEx) {
+                // Catat kegagalan pembersihan berkas lama; jangan batalkan respon pengguna
+                Log::warning('Gagal menghapus berkas jawaban tugas lama setelah pembaruan database berhasil', [
+                    'pengumpulan_tugas_id' => $pengumpulanId,
+                    'tugas_id'             => $tugas->id,
+                    'siswa_id'             => $user->id,
+                    'old_path'             => $oldFilePath,
+                    'error'                => $deleteOldEx->getMessage(),
+                ]);
+            }
+        }
 
         return redirect()->route('siswa.tugas.show', $tugas)
             ->with('success', 'Jawaban tugas Anda berhasil dikumpulkan.');

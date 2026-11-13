@@ -10,6 +10,8 @@ use App\Models\PengumpulanTugas;
 use App\Models\Tugas;
 use App\Services\NilaiService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class TugasController extends Controller
@@ -94,30 +96,101 @@ class TugasController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk tugas ini.');
         }
 
-        $filePath = $tugas->file_soal;
+        $newFilePath = null;
         if ($request->hasFile('file_soal')) {
-            $oldPath = $filePath;
-            $filePath = $request->file('file_soal')->store('tugas', 'private');
+            $newFilePath = $request->file('file_soal')->store('tugas', 'private');
+        }
 
-            if ($oldPath) {
-                if (Storage::disk('private')->exists($oldPath)) {
-                    Storage::disk('private')->delete($oldPath);
-                } elseif (Storage::disk('public')->exists($oldPath)) {
-                    Storage::disk('public')->delete($oldPath);
+        $oldFilePath = null;
+
+        try {
+            DB::transaction(function () use ($request, $tugas, $newFilePath, &$oldFilePath) {
+                $lockedTugas = Tugas::where('id', $tugas->id)->lockForUpdate()->first();
+                if (!$lockedTugas) {
+                    abort(404, 'Data tugas tidak ditemukan.');
                 }
+
+                if ($lockedTugas->pengajaran->guru_id !== auth()->id()) {
+                    abort(403, 'Anda tidak memiliki hak akses untuk tugas ini.');
+                }
+
+                $oldFilePath = $lockedTugas->file_soal;
+
+                $data = [
+                    'pengajaran_id'     => $request->pengajaran_id,
+                    'judul'             => $request->judul,
+                    'deskripsi'         => $request->deskripsi,
+                    'tipe_pengumpulan'  => $request->tipe_pengumpulan,
+                    'batas_pengumpulan' => $request->batas_pengumpulan,
+                ];
+
+                if ($newFilePath) {
+                    $data['file_soal'] = $newFilePath;
+                }
+
+                $lockedTugas->update($data);
+            });
+        } catch (\Throwable $e) {
+            // Kompensasi rollback: Jika berkas baru sudah tertulis tapi transaksi DB gagal, hapus berkas baru
+            if ($newFilePath) {
+                try {
+                    if (Storage::disk('private')->exists($newFilePath)) {
+                        $deleted = Storage::disk('private')->delete($newFilePath);
+                        if (!$deleted) {
+                            Log::error('Gagal membersihkan berkas soal baru setelah rollback database', [
+                                'tugas_id' => $tugas->id,
+                                'new_path' => $newFilePath,
+                                'error'    => 'Storage delete returned false',
+                            ]);
+                        }
+                    }
+                } catch (\Throwable $cleanupEx) {
+                    Log::error('Gagal membersihkan berkas soal baru setelah rollback database', [
+                        'tugas_id' => $tugas->id,
+                        'new_path' => $newFilePath,
+                        'error'    => $cleanupEx->getMessage(),
+                    ]);
+                }
+            }
+
+            Log::error('Pembaruan tugas gagal dalam transaksi database', [
+                'tugas_id' => $tugas->id,
+                'guru_id'  => auth()->id(),
+                'new_path' => $newFilePath,
+                'error'    => $e->getMessage(),
+            ]);
+
+            throw $e;
+        }
+
+        // Setelah transaksi DB berhasil di-commit: Hapus berkas lama secara aman
+        if ($newFilePath && $oldFilePath && $oldFilePath !== $newFilePath) {
+            try {
+                $deleted = false;
+                if (Storage::disk('private')->exists($oldFilePath)) {
+                    $deleted = Storage::disk('private')->delete($oldFilePath);
+                } elseif (Storage::disk('public')->exists($oldFilePath)) {
+                    $deleted = Storage::disk('public')->delete($oldFilePath);
+                }
+
+                if (!$deleted && (Storage::disk('private')->exists($oldFilePath) || Storage::disk('public')->exists($oldFilePath))) {
+                    Log::warning('Gagal menghapus berkas soal lama setelah pembaruan database berhasil', [
+                        'tugas_id' => $tugas->id,
+                        'old_path' => $oldFilePath,
+                        'error'    => 'Storage delete returned false',
+                    ]);
+                }
+            } catch (\Throwable $deleteOldEx) {
+                // Catat kegagalan pembersihan berkas lama; jangan batalkan respon pengguna
+                Log::warning('Gagal menghapus berkas soal lama setelah pembaruan database berhasil', [
+                    'tugas_id' => $tugas->id,
+                    'old_path' => $oldFilePath,
+                    'error'    => $deleteOldEx->getMessage(),
+                ]);
             }
         }
 
-        $tugas->update([
-            'pengajaran_id' => $request->pengajaran_id,
-            'judul' => $request->judul,
-            'deskripsi' => $request->deskripsi,
-            'file_soal' => $filePath,
-            'tipe_pengumpulan' => $request->tipe_pengumpulan,
-            'batas_pengumpulan' => $request->batas_pengumpulan,
-        ]);
-
-        return redirect()->route('guru.tugas.index', ['pengajaran_id' => $tugas->pengajaran_id])
+        return redirect()->route('guru.tugas.index', ['pengajaran_id' => $request->pengajaran_id])
             ->with('success', 'Data tugas berhasil diperbarui.');
     }
 
@@ -125,14 +198,6 @@ class TugasController extends Controller
     {
         if ($tugas->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk menghapus tugas ini.');
-        }
-
-        if ($tugas->file_soal) {
-            if (Storage::disk('private')->exists($tugas->file_soal)) {
-                Storage::disk('private')->delete($tugas->file_soal);
-            } elseif (Storage::disk('public')->exists($tugas->file_soal)) {
-                Storage::disk('public')->delete($tugas->file_soal);
-            }
         }
 
         $pengajaranId = $tugas->pengajaran_id;

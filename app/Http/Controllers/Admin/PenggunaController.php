@@ -170,9 +170,16 @@ class PenggunaController extends Controller
         }
 
         return DB::transaction(function () use ($pengguna) {
-            if ($pengguna->isAdmin() && $pengguna->is_active) {
+            $targetUser = User::where('id', $pengguna->id)->lockForUpdate()->first();
+            if (!$targetUser) {
+                return redirect()->route('admin.users.index')
+                    ->with('error', 'Pengguna tidak ditemukan.');
+            }
+
+            // 1. Proteksi Administrator
+            if ($targetUser->isAdmin() && $targetUser->is_active) {
                 $otherActiveAdmins = User::admin()->aktif()
-                    ->where('id', '!=', $pengguna->id)
+                    ->where('id', '!=', $targetUser->id)
                     ->lockForUpdate()
                     ->count();
 
@@ -181,9 +188,61 @@ class PenggunaController extends Controller
                 }
             }
 
-            $role = $pengguna->role;
-            $name = $pengguna->name;
-            $pengguna->delete();
+            // 2. Proteksi Guru (Pengajaran, Wali Kelas, Forum)
+            if ($targetUser->isGuru()) {
+                if ($targetUser->pengajaran()->exists()) {
+                    return back()->with('error', "Akun Guru {$targetUser->name} tidak dapat dihapus karena masih memiliki riwayat penugasan pengajaran. Silakan nonaktifkan akun sebagai alternatif.");
+                }
+
+                if ($targetUser->kelasWali()->exists()) {
+                    return back()->with('error', "Akun Guru {$targetUser->name} tidak dapat dihapus karena tercatat sebagai wali kelas. Silakan nonaktifkan akun sebagai alternatif.");
+                }
+
+                if ($targetUser->forumDiskusi()->exists()) {
+                    return back()->with('error', "Akun Guru {$targetUser->name} tidak dapat dihapus karena memiliki riwayat interaksi forum diskusi. Silakan nonaktifkan akun sebagai alternatif.");
+                }
+            }
+
+            // 3. Proteksi Siswa (Tugas, Nilai, Absensi, Kuis, Kelas, Forum)
+            if ($targetUser->isSiswa()) {
+                if ($targetUser->pengumpulanTugas()->exists()) {
+                    return back()->with('error', "Akun Siswa {$targetUser->name} tidak dapat dihapus karena memiliki riwayat pengumpulan tugas. Silakan nonaktifkan akun sebagai alternatif.");
+                }
+
+                if ($targetUser->nilai()->exists()) {
+                    return back()->with('error', "Akun Siswa {$targetUser->name} tidak dapat dihapus karena memiliki riwayat nilai akademik. Silakan nonaktifkan akun sebagai alternatif.");
+                }
+
+                if ($targetUser->absensi()->exists()) {
+                    return back()->with('error', "Akun Siswa {$targetUser->name} tidak dapat dihapus karena memiliki riwayat absensi. Silakan nonaktifkan akun sebagai alternatif.");
+                }
+
+                if ($targetUser->jawabanKuis()->exists()) {
+                    return back()->with(
+                        'error',
+                        "Akun Siswa {$targetUser->name} tidak dapat dihapus karena memiliki riwayat jawaban kuis. Silakan nonaktifkan akun sebagai alternatif."
+                    );
+                }
+
+                if ($targetUser->hasilKuis()->exists()) {
+                    return back()->with(
+                        'error',
+                        "Akun Siswa {$targetUser->name} tidak dapat dihapus karena memiliki riwayat pengerjaan kuis. Silakan nonaktifkan akun sebagai alternatif."
+                    );
+                }
+
+                if ($targetUser->siswaKelas()->exists()) {
+                    return back()->with('error', "Akun Siswa {$targetUser->name} tidak dapat dihapus karena terdaftar dalam rombel kelas. Silakan nonaktifkan akun sebagai alternatif.");
+                }
+
+                if ($targetUser->forumDiskusi()->exists()) {
+                    return back()->with('error', "Akun Siswa {$targetUser->name} tidak dapat dihapus karena memiliki riwayat interaksi forum diskusi. Silakan nonaktifkan akun sebagai alternatif.");
+                }
+            }
+
+            $role = $targetUser->role;
+            $name = $targetUser->name;
+            $targetUser->delete();
 
             return redirect()->route('admin.users.index', ['role' => $role])
                 ->with('success', "Pengguna {$name} berhasil dihapus.");

@@ -122,4 +122,64 @@ class User extends Authenticatable
     {
         return $this->hasMany(Notifikasi::class)->where('is_read', false);
     }
+
+    // Siswa: riwayat pengumpulan tugas
+    public function pengumpulanTugas()
+    {
+        return $this->hasMany(PengumpulanTugas::class, 'siswa_id');
+    }
+
+    // Siswa: riwayat nilai
+    public function nilai()
+    {
+        return $this->hasMany(Nilai::class, 'siswa_id');
+    }
+
+    // Siswa: riwayat absensi
+    public function absensi()
+    {
+        return $this->hasMany(Absensi::class, 'siswa_id');
+    }
+
+    // Siswa: riwayat pengerjaan kuis
+    public function hasilKuis()
+    {
+        return $this->hasMany(HasilKuis::class, 'siswa_id');
+    }
+
+    // Siswa: riwayat butir jawaban kuis
+    public function jawabanKuis()
+    {
+        return $this->hasMany(JawabanKuis::class, 'siswa_id');
+    }
+
+    // Pengguna: aktivitas forum diskusi (topik & balasan)
+    public function forumDiskusi()
+    {
+        return $this->hasMany(ForumDiskusi::class, 'user_id');
+    }
+
+    /**
+     * Periksa apakah pengguna memiliki riwayat data akademik (pengajaran, materi, tugas, nilai, absensi, kuis, kelas).
+     */
+    public function hasDataAkademik(): bool
+    {
+        if ($this->isGuru()) {
+            return $this->pengajaran()->exists()
+                || $this->kelasWali()->exists()
+                || $this->forumDiskusi()->exists();
+        }
+
+        if ($this->isSiswa()) {
+            return $this->pengumpulanTugas()->exists()
+                || $this->nilai()->exists()
+                || $this->absensi()->exists()
+                || $this->hasilKuis()->exists()
+                || $this->jawabanKuis()->exists()
+                || $this->siswaKelas()->exists()
+                || $this->forumDiskusi()->exists();
+        }
+
+        return false;
+    }
 }
