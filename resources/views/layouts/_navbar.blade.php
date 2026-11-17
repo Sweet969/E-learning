@@ -30,8 +30,8 @@
             <!-- User Dropdown -->
             <div class="dropdown">
                 <button class="btn btn-outline-light dropdown-toggle d-flex align-items-center gap-2 py-1 px-2 border-0" type="button" id="userMenuDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-                    <div class="rounded-circle bg-white text-primary d-inline-flex align-items-center justify-content-center fw-bold" style="width: 32px; height: 32px; font-size: 14px;">
-                        {{ strtoupper(substr($currentUser->name, 0, 1)) }}
+                    <div class="rounded-circle bg-white text-primary d-inline-flex align-items-center justify-content-center fw-bold overflow-hidden" style="width: 32px; height: 32px; font-size: 14px;">
+                        <img src="{{ route('profil.avatar') }}" alt="{{ $currentUser->name }}" style="width: 32px; height: 32px; object-fit: cover;">
                     </div>
                     <div class="text-start d-none d-sm-block">
                         <div class="small fw-semibold leading-tight text-white">{{ Str::limit($currentUser->name, 18) }}</div>
@@ -45,6 +45,12 @@
                         <div class="fw-semibold text-dark">{{ $currentUser->name }}</div>
                         <div class="small text-muted">ID: {{ $currentUser->nip_nis }}</div>
                     </li>
+                    <li>
+                        <a class="dropdown-item d-flex align-items-center gap-2 py-2" href="{{ route('profil.show') }}">
+                            <i class="bi bi-person-circle text-primary"></i> Profil Saya
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider my-1"></li>
                     <li>
                         <form method="POST" action="{{ route('logout') }}" id="navbarLogoutForm">
                             @csrf

@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\TahunAjaranController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\NotifikasiController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Guru\AbsensiController as GuruAbsensiController;
 use App\Http\Controllers\Guru\DashboardController as GuruDashboardController;
 use App\Http\Controllers\Guru\ForumController as GuruForumController;
@@ -224,6 +225,12 @@ Route::middleware(['auth', 'role:siswa'])
 // SHARED AUTHENTICATED ROUTES
 // ==========================================
 Route::middleware('auth')->group(function () {
+    // Profil Pengguna & Ganti Password Mandiri (Revisi R9)
+    Route::get('profil', [ProfileController::class, 'show'])->name('profil.show');
+    Route::put('profil', [ProfileController::class, 'updateProfile'])->name('profil.update');
+    Route::put('profil/password', [ProfileController::class, 'updatePassword'])->name('profil.password.update');
+    Route::get('profil/avatar', [ProfileController::class, 'avatar'])->name('profil.avatar');
+
     Route::get('notifikasi', [NotifikasiController::class, 'index'])->name('notifikasi.index');
     Route::get('notifikasi/{notifikasi}/baca', [NotifikasiController::class, 'baca'])->name('notifikasi.baca');
     Route::post('notifikasi/tandai-semua', [NotifikasiController::class, 'tandaiSemuaDibaca'])->name('notifikasi.tandai-semua');
