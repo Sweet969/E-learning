@@ -377,12 +377,12 @@ class TimezoneStatusJadwalTest extends TestCase
         $resGuruDuring = $this->actingAs($this->guru1)->get(route('guru.dashboard'));
         $resGuruDuring->assertStatus(200);
         $resGuruDuring->assertSee('Berlangsung');
-        $resGuruDuring->assertSee('badge bg-warning text-dark', false);
+        $resGuruDuring->assertSee('badge bg-warning-subtle text-warning', false);
 
         $resSiswaDuring = $this->actingAs($this->siswa1)->get(route('siswa.dashboard'));
         $resSiswaDuring->assertStatus(200);
         $resSiswaDuring->assertSee('Berlangsung');
-        $resSiswaDuring->assertSee('badge bg-warning text-dark', false);
+        $resSiswaDuring->assertSee('badge bg-warning-subtle text-warning', false);
 
         // 3. Setelah sesi selesai (14:15 WIB) -> Ketiganya menampilkan "Selesai" (bg-success)
         Carbon::setTestNow(Carbon::parse("{$testDate} 14:15:00", 'Asia/Jakarta'));
