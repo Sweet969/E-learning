@@ -64,12 +64,48 @@ class NilaiController extends Controller
             abort(403, 'Anda tidak memiliki hak akses.');
         }
 
+        // Normalisasi input nilai desimal (dukung koma ',' dan titik '.') sebelum validasi
+        // Pertahankan presisi asli untuk validasi (jangan round() sebelum validasi rentang dan desimal)
+        if ($request->has('nilai') && is_array($request->nilai)) {
+            $normalizedNilai = [];
+            foreach ($request->nilai as $sId => $val) {
+                if ($val === null || $val === '') {
+                    $normalizedNilai[$sId] = null;
+                } elseif (is_string($val)) {
+                    $cleanVal = trim($val);
+                    $normalizedNilai[$sId] = str_replace(',', '.', $cleanVal);
+                } else {
+                    $normalizedNilai[$sId] = $val;
+                }
+            }
+            $request->merge(['nilai' => $normalizedNilai]);
+        }
+
         $request->validate([
             'jenis' => ['required', 'in:harian,uts,uas,akhir'],
             'nilai' => ['required', 'array'],
-            'nilai.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'nilai.*' => [
+                'nullable',
+                'bail',
+                function ($attribute, $value, $fail) {
+                    if (!is_scalar($value)) {
+                        $fail('Nilai harus berupa angka skalar tunggal.');
+                    }
+                },
+                'numeric',
+                'min:0',
+                'max:100',
+                'regex:/^\d+(\.\d{1,2})?$/',
+                'decimal:0,2',
+            ],
             'keterangan' => ['nullable', 'array'],
             'keterangan.*' => ['nullable', 'string', 'max:255'],
+        ], [
+            'nilai.*.numeric' => 'Nilai harus berupa angka valid (0 - 100).',
+            'nilai.*.min' => 'Nilai minimal adalah 0.',
+            'nilai.*.max' => 'Nilai maksimal adalah 100.',
+            'nilai.*.regex' => 'Nilai maksimal memiliki 2 angka di belakang koma.',
+            'nilai.*.decimal' => 'Nilai maksimal memiliki 2 angka di belakang koma.',
         ]);
 
         // Ambil seluruh ID siswa yang sah terdaftar di kelas dan tahun ajaran pengajaran ini

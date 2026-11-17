@@ -157,7 +157,11 @@
                         </td>
                         <td class="text-center">
                             @if ($p && $p->nilai !== null)
-                                <span class="badge bg-primary fs-6">{{ $p->nilai }}</span>
+                                @php
+                                    $numBadge = (float) $p->nilai;
+                                    $displayBadge = (floor($numBadge) == $numBadge) ? (int)$numBadge : number_format(round($numBadge, 2), 2, '.', '');
+                                @endphp
+                                <span class="badge bg-primary fs-6">{{ $displayBadge }}</span>
                             @elseif ($p && $p->sudahDikumpulkan())
                                 <span class="badge bg-warning text-dark">Belum Dinilai</span>
                             @else
@@ -186,9 +190,17 @@
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                                 </div>
                                                 <div class="modal-body">
+                                                    @php
+                                                        $rawVal = old('nilai', $p->nilai);
+                                                        $fmtVal = $rawVal;
+                                                        if ($rawVal !== null && $rawVal !== '' && is_numeric(str_replace(',', '.', (string)$rawVal))) {
+                                                            $num = (float) str_replace(',', '.', (string)$rawVal);
+                                                            $fmtVal = (floor($num) == $num) ? (int)$num : number_format(round($num, 2), 2, '.', '');
+                                                        }
+                                                    @endphp
                                                     <div class="mb-3">
                                                         <label for="nilai_{{ $p->id }}" class="form-label fw-semibold">Nilai (0 - 100) <span class="text-danger">*</span></label>
-                                                        <input type="number" step="0.01" min="0" max="100" name="nilai" id="nilai_{{ $p->id }}" class="form-control" value="{{ old('nilai', $p->nilai) }}" required>
+                                                        <input type="text" inputmode="decimal" name="nilai" id="nilai_{{ $p->id }}" class="form-control fw-bold nilai-input" value="{{ $fmtVal }}" placeholder="0 - 100" autocomplete="off" required>
                                                     </div>
                                                     <div class="mb-3">
                                                         <label for="catatan_{{ $p->id }}" class="form-label fw-semibold">Catatan / Umpan Balik Guru</label>
@@ -213,4 +225,16 @@
         </table>
     </div>
 </x-card>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.nilai-input').forEach(function(input) {
+        input.addEventListener('input', function() {
+            this.value = this.value.replace(/[^0-9.,]/g, '');
+        });
+    });
+});
+</script>
+@endpush
 @endsection

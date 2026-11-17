@@ -60,8 +60,12 @@
                             @endif
                         @else
                             @if ($jawaban && $jawaban->poin_diperoleh !== null)
+                                @php
+                                    $numPoin = (float) $jawaban->poin_diperoleh;
+                                    $displayPoin = (floor($numPoin) == $numPoin) ? (int)$numPoin : number_format(round($numPoin, 2), 2, '.', '');
+                                @endphp
                                 <span class="badge bg-success d-inline-flex align-items-center gap-1">
-                                    <i class="bi bi-check2"></i> Dinilai: {{ $jawaban->poin_diperoleh }} / {{ $soal->poin }} Poin
+                                    <i class="bi bi-check2"></i> Dinilai: {{ $displayPoin }} / {{ $soal->poin }} Poin
                                 </span>
                             @else
                                 <span class="badge bg-warning text-dark d-inline-flex align-items-center gap-1">
@@ -117,8 +121,16 @@
                                 <div class="col-auto">
                                     <label class="form-label mb-0 small fw-bold">Beri Poin Nilai (0 - {{ $soal->poin }}):</label>
                                 </div>
-                                <div class="col-auto" style="width: 120px;">
-                                    <input type="number" step="0.5" min="0" max="{{ $soal->poin }}" name="poin" class="form-control form-control-sm" value="{{ old('poin', $jawaban->poin_diperoleh ?? 0) }}" required>
+                                <div class="col-auto" style="width: 130px;">
+                                    @php
+                                        $currentPoin = old('poin', $jawaban->poin_diperoleh);
+                                        $formattedPoin = $currentPoin;
+                                        if ($currentPoin !== null && $currentPoin !== '' && is_numeric(str_replace(',', '.', (string)$currentPoin))) {
+                                            $num = (float) str_replace(',', '.', (string)$currentPoin);
+                                            $formattedPoin = (floor($num) == $num) ? (int)$num : number_format(round($num, 2), 2, '.', '');
+                                        }
+                                    @endphp
+                                    <input type="text" inputmode="decimal" name="poin" class="form-control form-control-sm text-center fw-bold nilai-input" value="{{ $formattedPoin !== null ? $formattedPoin : '0' }}" placeholder="0 - {{ $soal->poin }}" autocomplete="off" required>
                                 </div>
                                 <div class="col-auto">
                                     <button type="submit" class="btn btn-sm btn-primary">
@@ -133,4 +145,16 @@
         @endforeach
     </div>
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.nilai-input').forEach(function(input) {
+        input.addEventListener('input', function() {
+            this.value = this.value.replace(/[^0-9.,]/g, '');
+        });
+    });
+});
+</script>
+@endpush
 @endsection

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Guru\KuisRequest;
+use App\Http\Requests\Guru\NilaiKuisIsianRequest;
 use App\Http\Requests\Guru\SoalKuisRequest;
 use App\Models\HasilKuis;
 use App\Models\JawabanKuis;
@@ -212,21 +213,53 @@ class KuisController extends Controller
         return view('guru.kuis.hasil-detail', compact('kuis', 'hasilKuis'));
     }
 
-    public function nilaiIsian(Request $request, Kuis $kuis, JawabanKuis $jawaban, KuisService $kuisService)
+    public function nilaiIsian(NilaiKuisIsianRequest $request, Kuis $kuis, JawabanKuis $jawaban, KuisService $kuisService)
     {
-        if ($kuis->pengajaran->guru_id !== auth()->id() || $jawaban->kuis_id !== $kuis->id) {
+        // 1. Otorisasi Guru Pengampu
+        if (!$kuis->pengajaran || (int) $kuis->pengajaran->guru_id !== (int) auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses.');
         }
 
-        $maxPoin = (int) $jawaban->soal->poin;
-        $request->validate([
-            'poin' => ['required', 'numeric', 'min:0', "max:{$maxPoin}"],
-        ], [
-            'poin.required' => 'Poin nilai harus diisi.',
-            'poin.numeric' => 'Poin harus berupa angka.',
-            'poin.min' => 'Poin minimal adalah 0.',
-            'poin.max' => "Poin maksimal untuk soal ini adalah {$maxPoin}.",
-        ]);
+        // 2. Fail-closed kuis_id check: jawaban harus memiliki kuis_id valid
+        if ($jawaban->kuis_id === null || !is_numeric($jawaban->kuis_id) || (int) $jawaban->kuis_id <= 0) {
+            abort(403, 'Jawaban kuis tidak memiliki kuis_id yang valid.');
+        }
+
+        if ((int) $jawaban->kuis_id !== (int) $kuis->id) {
+            abort(403, 'Jawaban kuis berasal dari kuis berbeda.');
+        }
+
+        // 3. Relasi soal harus tersedia
+        $soal = $jawaban->relationLoaded('soal') ? $jawaban->soal : null;
+        if (!$soal) {
+            try {
+                $soal = $jawaban->soal;
+            } catch (\Throwable $e) {
+                $soal = null;
+            }
+        }
+        if (!$soal) {
+            abort(403, 'Relasi soal tidak ditemukan.');
+        }
+
+        // 4. Fail-closed soal.kuis_id check: wajib tersedia, valid (> 0), dan sama dengan kuis->id
+        if ($soal->kuis_id === null || !is_numeric($soal->kuis_id) || (int) $soal->kuis_id <= 0) {
+            abort(403, 'Soal tidak memiliki kuis_id yang valid.');
+        }
+
+        if ((int) $soal->kuis_id !== (int) $kuis->id) {
+            abort(403, 'Soal berasal dari kuis berbeda.');
+        }
+
+        // 5. Essay Type Enforcement: Pastikan soal bertipe isian (bukan pilihan_ganda)
+        if ($soal->tipe !== 'isian') {
+            abort(403, 'Soal bukan merupakan tipe isian / esai.');
+        }
+
+        // 6. Bobot soal aktual harus valid (> 0)
+        if ($soal->poin === null || !is_numeric($soal->poin) || (float) $soal->poin <= 0) {
+            abort(403, 'Bobot soal tidak valid.');
+        }
 
         $kuisService->nilaiJawabanIsian($jawaban, (float) $request->poin);
 

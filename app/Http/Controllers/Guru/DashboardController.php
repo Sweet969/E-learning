@@ -39,14 +39,42 @@ class DashboardController extends Controller
             'total_kuis'         => Kuis::whereIn('pengajaran_id', $pengajaranIds)->count(),
         ];
 
-        // Jadwal mengajar hari ini
-        $jadwalHariIni = JadwalPertemuan::with(['pengajaran.kelas', 'pengajaran.mataPelajaran'])
-            ->whereHas('pengajaran', fn($q) => $q->where('guru_id', $guru->id))
-            ->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
+        // Jadwal mengajar guru (hari ini atau pertemuan mendatang/terdekat pada tahun ajaran aktif)
+        $baseJadwalQuery = JadwalPertemuan::with(['pengajaran.kelas', 'pengajaran.mataPelajaran'])
+            ->whereHas('pengajaran', function ($q) use ($guru, $tahunAjaranAktif) {
+                $q->where('guru_id', $guru->id);
+                if ($tahunAjaranAktif) {
+                    $q->where('tahun_ajaran_id', $tahunAjaranAktif->id);
+                }
+            })
+            ->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI);
+
+        $jadwalHariIni = (clone $baseJadwalQuery)
             ->whereDate('tanggal', today())
             ->orderBy('jam_mulai')
             ->get();
 
-        return view('guru.dashboard.index', compact('guru', 'tahunAjaranAktif', 'pengajaran', 'stats', 'jadwalHariIni'));
+        // Jika ada jadwal hari ini, prioritaskan. Jika tidak ada, ambil jadwal mendatang terdekat.
+        if ($jadwalHariIni->isNotEmpty()) {
+            $jadwalList = $jadwalHariIni;
+        } else {
+            $jadwalList = (clone $baseJadwalQuery)
+                ->whereDate('tanggal', '>=', today())
+                ->orderBy('tanggal')
+                ->orderBy('jam_mulai')
+                ->take(6)
+                ->get();
+
+            // Jika tidak ada jadwal mendatang, ambil pertemuan terakhir agar guru tetap dapat melihat info jadwal
+            if ($jadwalList->isEmpty()) {
+                $jadwalList = (clone $baseJadwalQuery)
+                    ->orderByDesc('tanggal')
+                    ->orderByDesc('jam_mulai')
+                    ->take(6)
+                    ->get();
+            }
+        }
+
+        return view('guru.dashboard.index', compact('guru', 'tahunAjaranAktif', 'pengajaran', 'stats', 'jadwalHariIni', 'jadwalList'));
     }
 }

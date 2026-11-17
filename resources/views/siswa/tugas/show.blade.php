@@ -65,7 +65,11 @@
                     <i class="bi bi-award-fill"></i> Nilai Tugas Anda
                 </div>
                 <div class="card-body text-center py-4">
-                    <div class="display-3 fw-bold text-success mb-1">{{ $pengumpulan->nilai }}</div>
+                    @php
+                        $val = (float) $pengumpulan->nilai;
+                        $displayVal = (floor($val) == $val) ? (int)$val : number_format(round($val, 2), 2, '.', '');
+                    @endphp
+                    <div class="display-3 fw-bold text-success mb-1">{{ $displayVal }}</div>
                     <div class="text-muted small">Skala 0 - 100</div>
 
                     @if ($pengumpulan->catatan_guru)

@@ -35,18 +35,45 @@ class DashboardController extends Controller
 
         $kelas = $siswaKelas?->kelas;
 
-        // Jadwal hari ini
+        // Jadwal pelajaran siswa (hari ini atau pertemuan mendatang/terdekat untuk kelas aktif)
         $jadwalHariIni = collect();
+        $jadwalList = collect();
         $tugasMendatang = collect();
         $kuisAktif = collect();
 
         if ($kelas) {
-            $jadwalHariIni = JadwalPertemuan::with(['pengajaran.mataPelajaran', 'pengajaran.guru'])
-                ->whereHas('pengajaran', fn($q) => $q->where('kelas_id', $kelas->id))
-                ->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI)
+            $baseJadwalQuery = JadwalPertemuan::with(['pengajaran.mataPelajaran', 'pengajaran.guru'])
+                ->whereHas('pengajaran', function ($q) use ($kelas, $tahunAjaranAktif) {
+                    $q->where('kelas_id', $kelas->id);
+                    if ($tahunAjaranAktif) {
+                        $q->where('tahun_ajaran_id', $tahunAjaranAktif->id);
+                    }
+                })
+                ->where('status_konfirmasi', JadwalPertemuan::STATUS_DIKONFIRMASI);
+
+            $jadwalHariIni = (clone $baseJadwalQuery)
                 ->whereDate('tanggal', today())
                 ->orderBy('jam_mulai')
                 ->get();
+
+            if ($jadwalHariIni->isNotEmpty()) {
+                $jadwalList = $jadwalHariIni;
+            } else {
+                $jadwalList = (clone $baseJadwalQuery)
+                    ->whereDate('tanggal', '>=', today())
+                    ->orderBy('tanggal')
+                    ->orderBy('jam_mulai')
+                    ->take(6)
+                    ->get();
+
+                if ($jadwalList->isEmpty()) {
+                    $jadwalList = (clone $baseJadwalQuery)
+                        ->orderByDesc('tanggal')
+                        ->orderByDesc('jam_mulai')
+                        ->take(6)
+                        ->get();
+                }
+            }
 
             $pengajaranKelasIds = Pengajaran::where('kelas_id', $kelas->id)
                 ->when($tahunAjaranAktif, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranAktif->id))
@@ -101,6 +128,7 @@ class DashboardController extends Controller
             'tahunAjaranAktif',
             'kelas',
             'jadwalHariIni',
+            'jadwalList',
             'tugasMendatang',
             'kuisAktif',
             'absensiStats'

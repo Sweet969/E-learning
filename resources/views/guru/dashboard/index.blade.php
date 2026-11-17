@@ -79,57 +79,89 @@
 </div>
 
 <div class="row g-4">
-    <!-- Jadwal Mengajar Hari Ini -->
+    <!-- Jadwal Mengajar Guru (R3 - Card Layout) -->
     <div class="col-lg-7">
         <div class="card shadow-sm border-0 h-100">
             <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
                 <h6 class="card-title fw-bold mb-0 d-flex align-items-center gap-2">
-                    <i class="bi bi-calendar2-day text-primary"></i>
-                    Jadwal Mengajar Hari Ini ({{ \Carbon\Carbon::now()->translatedFormat('l, d F Y') }})
+                    <i class="bi bi-calendar-week text-primary"></i>
+                    Jadwal Mengajar Anda
                 </h6>
-                <span class="badge bg-primary-subtle text-primary">{{ $jadwalHariIni->count() }} Jadwal</span>
+                @php
+                    $jadwalItems = isset($jadwalList) && $jadwalList->isNotEmpty() ? $jadwalList : $jadwalHariIni;
+                @endphp
+                @if ($jadwalItems->isNotEmpty())
+                    <span class="badge bg-primary-subtle text-primary">{{ $jadwalItems->count() }} Pertemuan</span>
+                @endif
             </div>
-            <div class="card-body p-0">
-                @if ($jadwalHariIni->isEmpty())
+            <div class="card-body p-3">
+                @if ($jadwalItems->isEmpty())
                     <div class="text-center py-5">
                         <i class="bi bi-calendar-check text-muted fs-1 d-block mb-2"></i>
-                        <p class="text-muted mb-0">Tidak ada jadwal mengajar untuk Anda hari ini.</p>
+                        <p class="text-muted mb-0">Belum ada jadwal pertemuan mengajar untuk Anda.</p>
                     </div>
                 @else
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Jam</th>
-                                    <th>Kelas</th>
-                                    <th>Mata Pelajaran</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($jadwalHariIni as $j)
-                                    <tr>
-                                        <td>
-                                            <span class="badge bg-light text-dark border">
-                                                <i class="bi bi-clock me-1"></i>
-                                                {{ substr($j->jam_mulai, 0, 5) }} - {{ substr($j->jam_selesai, 0, 5) }}
+                    <div class="row g-3">
+                        @foreach ($jadwalItems as $j)
+                            <div class="col-12">
+                                <div class="card border rounded-3 p-3 shadow-none bg-light bg-opacity-50">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                        <div>
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                                <i class="bi bi-book me-1"></i> {{ $j->pengajaran?->mataPelajaran?->nama }}
                                             </span>
-                                        </td>
-                                        <td class="fw-semibold">{{ $j->pengajaran?->kelas?->jenjang }} {{ $j->pengajaran?->kelas?->tingkat }} - {{ $j->pengajaran?->kelas?->nama }}</td>
-                                        <td>{{ $j->pengajaran?->mataPelajaran?->nama }}</td>
-                                        <td>
-                                            @if ($j->status === 'selesai')
-                                                <span class="badge bg-success">Selesai</span>
-                                            @elseif ($j->status === 'berlangsung')
-                                                <span class="badge bg-warning text-dark">Berlangsung</span>
-                                            @else
-                                                <span class="badge bg-secondary">Akan Datang</span>
+                                            @if ($j->pengajaran?->mataPelajaran?->kode)
+                                                <span class="badge bg-light text-secondary border">
+                                                    {{ $j->pengajaran?->mataPelajaran?->kode }}
+                                                </span>
                                             @endif
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                                            @if ($j->pertemuan_ke)
+                                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                                    Pertemuan ke-{{ $j->pertemuan_ke }}
+                                                </span>
+                                            @endif
+                                        </div>
+                                        <div>
+                                            @if ($j->status === 'selesai')
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                                    <i class="bi bi-check-circle me-1"></i>Selesai
+                                                </span>
+                                            @elseif ($j->status === 'berlangsung')
+                                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+                                                    <i class="bi bi-play-circle me-1"></i>Berlangsung
+                                                </span>
+                                            @else
+                                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                                    <i class="bi bi-clock me-1"></i>Akan Datang
+                                                </span>
+                                            @endif
+                                        </div>
+                                    </div>
+
+                                    <h6 class="fw-bold text-dark mb-2">
+                                        <i class="bi bi-door-open text-primary me-1"></i>
+                                        Kelas {{ $j->pengajaran?->kelas?->jenjang }} {{ $j->pengajaran?->kelas?->tingkat }} - {{ $j->pengajaran?->kelas?->nama }}
+                                    </h6>
+
+                                    <div class="d-flex flex-wrap align-items-center gap-3 text-muted small pt-2 border-top">
+                                        <div class="d-flex align-items-center gap-1">
+                                            <i class="bi bi-calendar-event text-primary"></i>
+                                            <span class="fw-medium text-dark">{{ \Carbon\Carbon::parse($j->tanggal)->translatedFormat('l, d F Y') }}</span>
+                                        </div>
+                                        <div class="d-flex align-items-center gap-1">
+                                            <i class="bi bi-clock text-primary"></i>
+                                            <span class="fw-medium text-dark">{{ substr($j->jam_mulai, 0, 5) }} - {{ substr($j->jam_selesai, 0, 5) }} WIB</span>
+                                        </div>
+                                        @if ($j->topik)
+                                            <div class="d-flex align-items-center gap-1 text-truncate" title="{{ $j->topik }}">
+                                                <i class="bi bi-chat-left-text text-secondary"></i>
+                                                <span class="text-secondary">{{ Str::limit($j->topik, 35) }}</span>
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
             </div>

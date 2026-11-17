@@ -74,7 +74,11 @@
                         <tr>
                             <td class="text-center">{{ $loop->iteration }}</td>
                             <td>
-                                <div class="fw-semibold text-dark">{{ $t->judul }}</div>
+                                <div class="fw-semibold">
+                                    <a href="{{ route('siswa.tugas.show', $t) }}" class="text-dark text-decoration-none link-primary">
+                                        {{ $t->judul }}
+                                    </a>
+                                </div>
                                 @if ($t->file_soal)
                                     <span class="badge bg-light text-muted border mt-1" style="font-size: 10px;">
                                         <i class="bi bi-paperclip"></i> Ada Berkas Soal
@@ -103,8 +107,12 @@
                             <td>
                                 @if ($sudahKumpul)
                                     @if ($t->is_nilai_published && $p->nilai !== null)
+                                        @php
+                                            $val = (float) $p->nilai;
+                                            $displayVal = (floor($val) == $val) ? (int)$val : number_format(round($val, 2), 2, '.', '');
+                                        @endphp
                                         <span class="badge bg-success fs-6 py-1 px-2 d-inline-flex align-items-center gap-1">
-                                            <i class="bi bi-award"></i> Nilai: {{ $p->nilai }}
+                                            <i class="bi bi-award"></i> Nilai: {{ $displayVal }}
                                         </span>
                                     @else
                                         <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1">

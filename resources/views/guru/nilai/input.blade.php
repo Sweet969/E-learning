@@ -65,6 +65,11 @@
                         @php
                             $nilaiItem = $existingNilai->get($s->id)?->firstWhere('jenis', $selectedJenis);
                             $currentNilai = old("nilai.{$s->id}", $nilaiItem?->nilai);
+                            $formattedNilai = $currentNilai;
+                            if ($currentNilai !== null && $currentNilai !== '' && is_numeric(str_replace(',', '.', (string)$currentNilai))) {
+                                $num = (float) str_replace(',', '.', (string)$currentNilai);
+                                $formattedNilai = (floor($num) == $num) ? (int)$num : number_format(round($num, 2), 2, '.', '');
+                            }
                             $currentKet = old("keterangan.{$s->id}", $nilaiItem?->keterangan);
                         @endphp
                         <tr>
@@ -74,7 +79,7 @@
                                 <div class="fw-semibold text-dark">{{ $s->name }}</div>
                             </td>
                             <td>
-                                <input type="number" step="0.01" min="0" max="100" name="nilai[{{ $s->id }}]" class="form-control form-control-sm text-center fw-bold" value="{{ $currentNilai }}" placeholder="0.00">
+                                <input type="text" inputmode="decimal" name="nilai[{{ $s->id }}]" class="form-control form-control-sm text-center fw-bold nilai-input" value="{{ $formattedNilai }}" placeholder="0 - 100" autocomplete="off">
                             </td>
                             <td>
                                 <input type="text" name="keterangan[{{ $s->id }}]" class="form-control form-control-sm" value="{{ $currentKet }}" placeholder="Catatan capaian kompetensi...">
@@ -101,6 +106,14 @@ function gantiKomponen(jenis) {
     url.searchParams.set('jenis', jenis);
     window.location.href = url.toString();
 }
+
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.nilai-input').forEach(function(input) {
+        input.addEventListener('input', function() {
+            this.value = this.value.replace(/[^0-9.,]/g, '');
+        });
+    });
+});
 </script>
 @endpush
 @endsection
