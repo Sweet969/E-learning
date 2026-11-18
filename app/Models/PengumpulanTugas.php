@@ -33,6 +33,16 @@ class PengumpulanTugas extends Model
         return $this->belongsTo(User::class, 'siswa_id');
     }
 
+    public function riwayatPenilaian()
+    {
+        return $this->hasMany(RiwayatPenilaianTugas::class, 'pengumpulan_tugas_id')->orderBy('revisi_ke', 'asc');
+    }
+
+    public function latestRiwayat()
+    {
+        return $this->hasOne(RiwayatPenilaianTugas::class, 'pengumpulan_tugas_id')->latestOfMany('revisi_ke');
+    }
+
     public function sudahDikumpulkan(): bool
     {
         return $this->submitted_at !== null;

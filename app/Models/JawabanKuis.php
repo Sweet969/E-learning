@@ -50,4 +50,14 @@ class JawabanKuis extends Model
     {
         return $this->belongsTo(PilihanJawaban::class, 'pilihan_id');
     }
+
+    public function riwayatPenilaian()
+    {
+        return $this->hasMany(RiwayatPenilaianKuisIsian::class, 'jawaban_kuis_id')->orderBy('revisi_ke', 'asc');
+    }
+
+    public function latestRiwayat()
+    {
+        return $this->hasOne(RiwayatPenilaianKuisIsian::class, 'jawaban_kuis_id')->latestOfMany('revisi_ke');
+    }
 }
