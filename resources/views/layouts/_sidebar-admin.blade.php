@@ -58,5 +58,10 @@
                 <i class="bi bi-file-earmark-text"></i> Laporan Nilai
             </a>
         </li>
+        <li class="nav-item">
+            <a class="nav-link {{ request()->routeIs('admin.koreksi.*') ? 'active' : '' }}" href="{{ route('admin.koreksi.index') }}">
+                <i class="bi bi-pencil-square"></i> Koreksi Nilai
+            </a>
+        </li>
     </ul>
 </div>
