@@ -10,6 +10,8 @@ use App\Models\MataPelajaran;
 use App\Models\Pengajaran;
 use App\Models\PengumpulanTugas;
 use App\Models\PilihanJawaban;
+use App\Models\RiwayatPenilaianKuisIsian;
+use App\Models\RiwayatPenilaianTugas;
 use App\Models\SiswaKelas;
 use App\Models\SoalKuis;
 use App\Models\TahunAjaran;
@@ -47,6 +49,8 @@ class TugasKuisTest extends TestCase
         $this->mapel      = $this->pengajaran->mataPelajaran;
 
         // Bersihkan data tes tugas dan kuis
+        RiwayatPenilaianKuisIsian::query()->delete();
+        RiwayatPenilaianTugas::query()->delete();
         JawabanKuis::query()->delete();
         HasilKuis::query()->delete();
         PilihanJawaban::query()->delete();
@@ -61,6 +65,8 @@ class TugasKuisTest extends TestCase
 
     protected function tearDown(): void
     {
+        RiwayatPenilaianKuisIsian::query()->delete();
+        RiwayatPenilaianTugas::query()->delete();
         JawabanKuis::query()->delete();
         HasilKuis::query()->delete();
         PilihanJawaban::query()->delete();
