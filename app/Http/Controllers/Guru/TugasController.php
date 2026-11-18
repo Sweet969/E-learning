@@ -9,6 +9,7 @@ use App\Models\Pengajaran;
 use App\Models\PengumpulanTugas;
 use App\Models\Tugas;
 use App\Services\NilaiService;
+use App\Services\TugasGradingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -268,18 +269,98 @@ class TugasController extends Controller
         return view('guru.tugas.penilaian', compact('tugas', 'siswaList', 'pengumpulanList', 'canPublish'));
     }
 
-    public function simpanNilai(NilaiTugasRequest $request, Tugas $tugas, PengumpulanTugas $pengumpulan)
-    {
-        if ($tugas->pengajaran->guru_id !== auth()->id() || $pengumpulan->tugas_id !== $tugas->id) {
+    public function simpanNilai(
+        NilaiTugasRequest $request,
+        Tugas $tugas,
+        PengumpulanTugas $pengumpulan,
+        TugasGradingService $gradingService
+    ) {
+        if (!$pengumpulan->relationLoaded('tugas') && $tugas) {
+            $pengumpulan->setRelation('tugas', $tugas);
+        }
+
+        if (!$tugas->pengajaran || (int) $tugas->pengajaran->guru_id !== (int) auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses.');
         }
 
-        $pengumpulan->update([
-            'nilai' => $request->nilai,
-            'catatan_guru' => $request->catatan_guru,
-        ]);
+        if (auth()->check() && auth()->user()->cannot('grade', $pengumpulan)) {
+            abort(403, 'Anda tidak memiliki hak akses.');
+        }
 
-        return back()->with('success', 'Nilai tugas untuk ' . $pengumpulan->siswa->name . ' berhasil disimpan.');
+        if ((int) $pengumpulan->tugas_id !== (int) $tugas->id) {
+            abort(403, 'Pengumpulan tidak sesuai dengan tugas.');
+        }
+
+        $result = $gradingService->gradeByGuru(
+            pengumpulan: $pengumpulan,
+            nilai: $request->nilai,
+            catatan: $request->catatan_guru,
+            idempotencyKey: $request->idempotency_key,
+            expectedRevisiKe: (int) $request->expected_revisi_ke,
+            guru: auth()->user()
+        );
+
+        $msg = (is_array($result) && !empty($result['is_replay']))
+            ? 'Nilai tugas telah berhasil disimpan sebelumnya (replay idempotent).'
+            : 'Nilai tugas untuk ' . $pengumpulan->siswa->name . ' berhasil disimpan.';
+
+        $correlation = [
+            'idempotency_key' => (string) $request->idempotency_key,
+            'domain'          => 'tugas',
+            'target_id'       => (string) $pengumpulan->id,
+            'status'          => 'completed',
+            'is_replay'       => !empty($result['is_replay']),
+        ];
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success'         => true,
+                'message'         => $msg,
+                'data'            => $result,
+                'correlation'     => $correlation,
+                'idempotency_key' => (string) $request->idempotency_key,
+                'domain'          => 'tugas',
+                'target_id'       => (string) $pengumpulan->id,
+                'status'          => 'completed',
+            ]);
+        }
+
+        return back()
+            ->with('success', $msg)
+            ->with('idempotency_success', $correlation);
+    }
+
+    public function riwayatNilai(Tugas $tugas, PengumpulanTugas $pengumpulan)
+    {
+        $this->authorize('viewHistory', $pengumpulan);
+
+        if ((int) $pengumpulan->tugas_id !== (int) $tugas->id) {
+            abort(403, 'Pengumpulan tidak sesuai dengan tugas.');
+        }
+
+        $user = auth()->user();
+        $query = $pengumpulan->riwayatPenilaian()->with('actor')->orderBy('revisi_ke', 'asc');
+
+        // Kebijakan 3: Guru lama hanya boleh melihat baris riwayat yang dibuat oleh dirinya sendiri
+        $pengajaran = $tugas->pengajaran;
+        $isActive = $pengajaran && (int) $pengajaran->guru_id === (int) $user->id;
+        if ($user->isGuru() && !$isActive && !$user->isAdmin()) {
+            $query->where('actor_id', $user->id);
+        }
+
+        $riwayat = $query->get();
+
+        if (request()->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'riwayat' => $riwayat,
+            ]);
+        }
+
+        return view('components.riwayat-penilaian-table', [
+            'riwayat' => $riwayat,
+            'targetTitle' => 'Tugas: ' . $tugas->judul . ' - ' . ($pengumpulan->siswa ? $pengumpulan->siswa->name : ''),
+        ]);
     }
 
     public function publish(Tugas $tugas, NilaiService $nilaiService)

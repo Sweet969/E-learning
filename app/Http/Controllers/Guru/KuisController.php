@@ -215,8 +215,16 @@ class KuisController extends Controller
 
     public function nilaiIsian(NilaiKuisIsianRequest $request, Kuis $kuis, JawabanKuis $jawaban, KuisService $kuisService)
     {
+        if (!$jawaban->relationLoaded('kuis') && $kuis) {
+            $jawaban->setRelation('kuis', $kuis);
+        }
+
         // 1. Otorisasi Guru Pengampu
         if (!$kuis->pengajaran || (int) $kuis->pengajaran->guru_id !== (int) auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses.');
+        }
+
+        if (auth()->check() && auth()->user()->cannot('grade', $jawaban)) {
             abort(403, 'Anda tidak memiliki hak akses.');
         }
 
@@ -261,8 +269,74 @@ class KuisController extends Controller
             abort(403, 'Bobot soal tidak valid.');
         }
 
-        $kuisService->nilaiJawabanIsian($jawaban, (float) $request->poin);
+        $result = $kuisService->nilaiJawabanIsian(
+            jawaban: $jawaban,
+            poin: $request->poin,
+            idempotencyKey: $request->idempotency_key,
+            expectedRevisiKe: (int) $request->expected_revisi_ke,
+            actor: auth()->user()
+        );
 
-        return back()->with('success', 'Nilai jawaban isian berhasil disimpan.');
+        $msg = (is_array($result) && !empty($result['is_replay']))
+            ? 'Poin jawaban isian telah berhasil disimpan sebelumnya (replay idempotent).'
+            : 'Nilai jawaban isian berhasil disimpan.';
+
+        $correlation = [
+            'idempotency_key' => (string) $request->idempotency_key,
+            'domain'          => 'kuis_isian',
+            'target_id'       => (string) $jawaban->id,
+            'status'          => 'completed',
+            'is_replay'       => !empty($result['is_replay']),
+        ];
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success'         => true,
+                'message'         => $msg,
+                'data'            => $result,
+                'correlation'     => $correlation,
+                'idempotency_key' => (string) $request->idempotency_key,
+                'domain'          => 'kuis_isian',
+                'target_id'       => (string) $jawaban->id,
+                'status'          => 'completed',
+            ]);
+        }
+
+        return back()
+            ->with('success', $msg)
+            ->with('idempotency_success', $correlation);
+    }
+
+    public function riwayatNilai(Kuis $kuis, JawabanKuis $jawaban)
+    {
+        $this->authorize('viewHistory', $jawaban);
+
+        if ((int) $jawaban->kuis_id !== (int) $kuis->id) {
+            abort(403, 'Jawaban kuis berasal dari kuis berbeda.');
+        }
+
+        $user = auth()->user();
+        $query = $jawaban->riwayatPenilaian()->with('actor')->orderBy('revisi_ke', 'asc');
+
+        // Kebijakan 3: Guru lama hanya boleh melihat baris riwayat yang dibuat oleh dirinya sendiri
+        $pengajaran = $kuis->pengajaran;
+        $isActive = $pengajaran && (int) $pengajaran->guru_id === (int) $user->id;
+        if ($user->isGuru() && !$isActive && !$user->isAdmin()) {
+            $query->where('actor_id', $user->id);
+        }
+
+        $riwayat = $query->get();
+
+        if (request()->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'riwayat' => $riwayat,
+            ]);
+        }
+
+        return view('components.riwayat-penilaian-table', [
+            'riwayat' => $riwayat,
+            'targetTitle' => 'Kuis: ' . $kuis->judul . ' - ' . ($jawaban->siswa ? $jawaban->siswa->name : ''),
+        ]);
     }
 }

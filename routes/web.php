@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\JadwalPertemuanController;
 use App\Http\Controllers\Admin\KelasController;
+use App\Http\Controllers\Admin\KoreksiNilaiController as AdminKoreksiNilaiController;
 use App\Http\Controllers\Admin\LaporanController as AdminLaporanController;
 use App\Http\Controllers\Admin\MataPelajaranController;
 use App\Http\Controllers\Admin\PengajaranController;
@@ -112,6 +113,15 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('laporan/nilai', [AdminLaporanController::class, 'nilai'])->name('laporan.nilai');
         Route::get('laporan/nilai/pdf', [AdminLaporanController::class, 'exportNilaiPdf'])->name('laporan.nilai.pdf');
         Route::get('laporan/nilai/excel', [AdminLaporanController::class, 'exportNilaiExcel'])->name('laporan.nilai.excel');
+
+        // 7. Koreksi Nilai Administratif
+        Route::prefix('koreksi-nilai')->name('koreksi.')->group(function () {
+            Route::get('/', [AdminKoreksiNilaiController::class, 'index'])->name('index');
+            Route::get('tugas/{pengumpulan}/riwayat', [AdminKoreksiNilaiController::class, 'riwayatTugas'])->name('tugas.riwayat');
+            Route::post('tugas/{pengumpulan}', [AdminKoreksiNilaiController::class, 'koreksiTugas'])->name('tugas.update');
+            Route::get('kuis/{jawaban}/riwayat', [AdminKoreksiNilaiController::class, 'riwayatKuis'])->name('kuis.riwayat');
+            Route::post('kuis/{jawaban}', [AdminKoreksiNilaiController::class, 'koreksiKuis'])->name('kuis.update');
+        });
     });
 
 // ==========================================
@@ -146,6 +156,7 @@ Route::middleware(['auth', 'role:guru'])
         Route::get('tugas/{tugas}/pengumpulan/{pengumpulan}/download', [GuruTugasController::class, 'downloadJawaban'])->name('tugas.download-jawaban');
         Route::get('tugas/{tugas}/penilaian', [GuruTugasController::class, 'penilaian'])->name('tugas.penilaian');
         Route::post('tugas/{tugas}/penilaian/{pengumpulan}', [GuruTugasController::class, 'simpanNilai'])->name('tugas.nilai');
+        Route::get('tugas/{tugas}/pengumpulan/{pengumpulan}/riwayat', [GuruTugasController::class, 'riwayatNilai'])->name('tugas.riwayat-nilai');
         Route::post('tugas/{tugas}/publish', [GuruTugasController::class, 'publish'])->name('tugas.publish');
         Route::post('tugas/{tugas}/unpublish', [GuruTugasController::class, 'unpublish'])->name('tugas.unpublish');
         Route::resource('tugas', GuruTugasController::class)->parameters(['tugas' => 'tugas'])->except(['show']);
@@ -157,6 +168,7 @@ Route::middleware(['auth', 'role:guru'])
         Route::get('kuis/{kuis}/hasil', [GuruKuisController::class, 'hasil'])->name('kuis.hasil');
         Route::get('kuis/{kuis}/hasil/{hasilKuis}', [GuruKuisController::class, 'detailHasil'])->name('kuis.hasil.detail');
         Route::post('kuis/{kuis}/hasil/nilai/{jawaban}', [GuruKuisController::class, 'nilaiIsian'])->name('kuis.nilai.isian');
+        Route::get('kuis/{kuis}/jawaban/{jawaban}/riwayat', [GuruKuisController::class, 'riwayatNilai'])->name('kuis.riwayat-nilai');
         Route::resource('kuis', GuruKuisController::class)->parameters(['kuis' => 'kuis'])->except(['show']);
 
         // Nilai Guru

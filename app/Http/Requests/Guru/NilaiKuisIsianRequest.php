@@ -133,6 +133,22 @@ class NilaiKuisIsianRequest extends FormRequest
             }
             // Non-string / non-scalar dibiarkan apa adanya agar ditolak validator
         }
+
+        if (!$this->has('idempotency_key') || empty($this->input('idempotency_key'))) {
+            $this->merge(['idempotency_key' => (string) \Illuminate\Support\Str::uuid()]);
+        }
+        if (!$this->has('expected_revisi_ke')) {
+            $jawaban = $this->route('jawaban');
+            $currentRevisi = 0;
+            if ($jawaban instanceof \App\Models\JawabanKuis) {
+                try {
+                    $currentRevisi = (int) ($jawaban->riwayatPenilaian()->max('revisi_ke') ?? 0);
+                } catch (\Throwable $e) {
+                    $currentRevisi = 0;
+                }
+            }
+            $this->merge(['expected_revisi_ke' => $currentRevisi]);
+        }
     }
 
     public function rules(): array
@@ -167,6 +183,9 @@ class NilaiKuisIsianRequest extends FormRequest
         $rules['poin'][] = 'regex:/^\d+(\.\d{1,2})?$/';
         $rules['poin'][] = 'decimal:0,2';
 
+        $rules['idempotency_key'] = ['bail', 'required', 'string', 'uuid'];
+        $rules['expected_revisi_ke'] = ['bail', 'required', 'integer', 'min:0'];
+
         return $rules;
     }
 
@@ -182,6 +201,11 @@ class NilaiKuisIsianRequest extends FormRequest
             'poin.max'      => 'Poin maksimal untuk soal ini adalah ' . $maxStr . '.',
             'poin.regex'    => 'Poin maksimal memiliki 2 angka di belakang koma.',
             'poin.decimal'  => 'Poin maksimal memiliki 2 angka di belakang koma.',
+            'idempotency_key.required' => 'Idempotency key wajib disertakan.',
+            'idempotency_key.uuid' => 'Idempotency key harus berformat UUID valid.',
+            'expected_revisi_ke.required' => 'Expected revisi ke wajib disertakan.',
+            'expected_revisi_ke.integer' => 'Expected revisi ke harus berupa bilangan bulat non-negatif.',
+            'expected_revisi_ke.min' => 'Expected revisi ke minimal 0.',
         ];
     }
 }

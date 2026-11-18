@@ -23,6 +23,22 @@ class NilaiTugasRequest extends FormRequest
             }
             // Non-string (array, object, etc.) is preserved without transformation
         }
+
+        if (!$this->has('idempotency_key') || empty($this->input('idempotency_key'))) {
+            $this->merge(['idempotency_key' => (string) \Illuminate\Support\Str::uuid()]);
+        }
+        if (!$this->has('expected_revisi_ke')) {
+            $pengumpulan = $this->route('pengumpulan');
+            $currentRevisi = 0;
+            if ($pengumpulan instanceof \App\Models\PengumpulanTugas) {
+                try {
+                    $currentRevisi = (int) ($pengumpulan->riwayatPenilaian()->max('revisi_ke') ?? 0);
+                } catch (\Throwable $e) {
+                    $currentRevisi = 0;
+                }
+            }
+            $this->merge(['expected_revisi_ke' => $currentRevisi]);
+        }
     }
 
     public function rules(): array
@@ -43,6 +59,8 @@ class NilaiTugasRequest extends FormRequest
                 'decimal:0,2',
             ],
             'catatan_guru' => ['nullable', 'string', 'max:1000'],
+            'idempotency_key' => ['bail', 'required', 'string', 'uuid'],
+            'expected_revisi_ke' => ['bail', 'required', 'integer', 'min:0'],
         ];
     }
 
@@ -56,6 +74,11 @@ class NilaiTugasRequest extends FormRequest
             'nilai.regex' => 'Nilai maksimal memiliki 2 angka di belakang koma.',
             'nilai.decimal' => 'Nilai maksimal memiliki 2 angka di belakang koma.',
             'catatan_guru.max' => 'Catatan guru maksimal 1000 karakter.',
+            'idempotency_key.required' => 'Idempotency key wajib disertakan.',
+            'idempotency_key.uuid' => 'Idempotency key harus berformat UUID valid.',
+            'expected_revisi_ke.required' => 'Expected revisi ke wajib disertakan.',
+            'expected_revisi_ke.integer' => 'Expected revisi ke harus berupa bilangan bulat non-negatif.',
+            'expected_revisi_ke.min' => 'Expected revisi ke minimal 0.',
         ];
     }
 }
