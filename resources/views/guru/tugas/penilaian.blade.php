@@ -131,21 +131,6 @@
                                     <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 12px;" data-bs-toggle="modal" data-bs-target="#modalTeks{{ $p->id }}">
                                         <i class="bi bi-file-text me-1"></i> Baca Jawaban
                                     </button>
-
-                                    <!-- Modal Teks -->
-                                    <div class="modal fade" id="modalTeks{{ $p->id }}" tabindex="-1" aria-hidden="true">
-                                        <div class="modal-dialog modal-lg">
-                                            <div class="modal-content">
-                                                <div class="modal-header">
-                                                    <h5 class="modal-title">Jawaban: {{ $s->name }}</h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                                </div>
-                                                <div class="modal-body">
-                                                    <div class="p-3 bg-light rounded" style="white-space: pre-line;">{{ $p->teks_jawaban }}</div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
                                 @elseif ($tugas->tipe_pengumpulan === 'link_youtube' && $p->link_youtube)
                                     <a href="{{ $p->link_youtube }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size: 12px;">
                                         <i class="bi bi-youtube"></i> Tonton Video
@@ -178,68 +163,10 @@
                                 <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modalNilai{{ $p->id }}">
                                     <i class="bi bi-pencil-square me-1"></i> Nilai
                                 </button>
-                                @if ($p->riwayatPenilaian()->exists())
+                                @if ($p->riwayatPenilaian->isNotEmpty())
                                     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalRiwayatTugas_{{ $p->id }}" title="Lihat Riwayat Perubahan Nilai">
                                         <i class="bi bi-clock-history"></i>
                                     </button>
-                                @endif
-
-                                <!-- Modal Nilai -->
-                                <div class="modal fade" id="modalNilai{{ $p->id }}" tabindex="-1" aria-hidden="true">
-                                    <div class="modal-dialog">
-                                        <div class="modal-content">
-                                            <form action="{{ route('guru.tugas.nilai', [$tugas, $p]) }}" method="POST" class="guru-tugas-grading-form" data-domain="tugas" data-target-id="{{ $p->id }}">
-                                                @csrf
-                                                <input type="hidden" name="idempotency_key" class="idempotency-key-input" value="">
-                                                <input type="hidden" name="expected_revisi_ke" value="{{ (int) ($p->riwayatPenilaian()->max('revisi_ke') ?? 0) }}">
-                                                <div class="modal-header">
-                                                    <h5 class="modal-title">Penilaian: {{ $s->name }}</h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                                </div>
-                                                <div class="modal-body">
-                                                    @php
-                                                        $rawVal = old('nilai', $p->nilai);
-                                                        $fmtVal = $rawVal;
-                                                        if ($rawVal !== null && $rawVal !== '' && is_numeric(str_replace(',', '.', (string)$rawVal))) {
-                                                            $num = (float) str_replace(',', '.', (string)$rawVal);
-                                                            $fmtVal = (floor($num) == $num) ? (int)$num : number_format(round($num, 2), 2, '.', '');
-                                                        }
-                                                    @endphp
-                                                    <div class="mb-3">
-                                                        <label for="nilai_{{ $p->id }}" class="form-label fw-semibold">Nilai (0 - 100) <span class="text-danger">*</span></label>
-                                                        <input type="text" inputmode="decimal" name="nilai" id="nilai_{{ $p->id }}" class="form-control fw-bold nilai-input" value="{{ $fmtVal }}" placeholder="0 - 100" autocomplete="off" required>
-                                                    </div>
-                                                    <div class="mb-3">
-                                                        <label for="catatan_{{ $p->id }}" class="form-label fw-semibold">Catatan / Umpan Balik Guru</label>
-                                                        <textarea name="catatan_guru" id="catatan_{{ $p->id }}" rows="3" class="form-control" placeholder="Tuliskan evaluasi atau koreksi untuk siswa...">{{ old('catatan_guru', $p->catatan_guru) }}</textarea>
-                                                    </div>
-                                                </div>
-                                                <div class="modal-footer">
-                                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-                                                    <button type="submit" class="btn btn-primary">Simpan Nilai</button>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                @if ($p->riwayatPenilaian()->exists())
-                                    <div class="modal fade" id="modalRiwayatTugas_{{ $p->id }}" tabindex="-1" aria-hidden="true">
-                                        <div class="modal-dialog modal-lg">
-                                            <div class="modal-content">
-                                                <div class="modal-header bg-light">
-                                                    <h5 class="modal-title fs-6 fw-bold">Riwayat Penilaian: {{ $s->name }}</h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                                </div>
-                                                <div class="modal-body p-3">
-                                                    <x-riwayat-penilaian-table :riwayat="$p->riwayatPenilaian" :targetTitle="'Tugas: ' . $tugas->judul . ' — Siswa: ' . $s->name" />
-                                                </div>
-                                                <div class="modal-footer">
-                                                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
                                 @endif
                             @else
                                 <span class="text-muted small">-</span>
@@ -250,6 +177,92 @@
             </tbody>
         </table>
     </div>
+
+    {{-- Modals diletakkan di luar tabel untuk mencegah clipping & z-index stacking context issue pada .table-responsive --}}
+    @foreach ($siswaList as $s)
+        @php
+            $p = $pengumpulanList->get($s->id);
+        @endphp
+        @if ($p)
+            @if ($tugas->tipe_pengumpulan === 'teks' && $p->teks_jawaban)
+                <!-- Modal Teks -->
+                <div class="modal fade" id="modalTeks{{ $p->id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Jawaban: {{ $s->name }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="p-3 bg-light rounded" style="white-space: pre-line;">{{ $p->teks_jawaban }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            @if ($p->sudahDikumpulkan())
+                <!-- Modal Nilai -->
+                <div class="modal fade" id="modalNilai{{ $p->id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <form action="{{ route('guru.tugas.nilai', [$tugas, $p]) }}" method="POST" class="guru-tugas-grading-form" data-domain="tugas" data-target-id="{{ $p->id }}">
+                                @csrf
+                                <input type="hidden" name="idempotency_key" class="idempotency-key-input" value="">
+                                <input type="hidden" name="expected_revisi_ke" value="{{ (int) ($p->riwayatPenilaian->max('revisi_ke') ?? 0) }}">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Penilaian: {{ $s->name }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    @php
+                                        $rawVal = old('nilai', $p->nilai);
+                                        $fmtVal = $rawVal;
+                                        if ($rawVal !== null && $rawVal !== '' && is_numeric(str_replace(',', '.', (string)$rawVal))) {
+                                            $num = (float) str_replace(',', '.', (string)$rawVal);
+                                            $fmtVal = (floor($num) == $num) ? (int)$num : number_format(round($num, 2), 2, '.', '');
+                                        }
+                                    @endphp
+                                    <div class="mb-3">
+                                        <label for="nilai_{{ $p->id }}" class="form-label fw-semibold">Nilai (0 - 100) <span class="text-danger">*</span></label>
+                                        <input type="text" inputmode="decimal" name="nilai" id="nilai_{{ $p->id }}" class="form-control fw-bold nilai-input" value="{{ $fmtVal }}" placeholder="0 - 100" autocomplete="off" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="catatan_{{ $p->id }}" class="form-label fw-semibold">Catatan / Umpan Balik Guru</label>
+                                        <textarea name="catatan_guru" id="catatan_{{ $p->id }}" rows="3" class="form-control" placeholder="Tuliskan evaluasi atau koreksi untuk siswa...">{{ old('catatan_guru', $p->catatan_guru) }}</textarea>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                                    <button type="submit" class="btn btn-primary">Simpan Nilai</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                @if ($p->riwayatPenilaian->isNotEmpty())
+                    <!-- Modal Riwayat -->
+                    <div class="modal fade" id="modalRiwayatTugas_{{ $p->id }}" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-lg">
+                            <div class="modal-content">
+                                <div class="modal-header bg-light">
+                                    <h5 class="modal-title fs-6 fw-bold">Riwayat Penilaian: {{ $s->name }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body p-3">
+                                    <x-riwayat-penilaian-table :riwayat="$p->riwayatPenilaian" :targetTitle="'Tugas: ' . $tugas->judul . ' — Siswa: ' . $s->name" />
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+            @endif
+        @endif
+    @endforeach
 </x-card>
 
 @push('scripts')

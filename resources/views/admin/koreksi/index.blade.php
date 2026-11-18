@@ -130,11 +130,11 @@
                                     <small class="text-muted">NISN: {{ $item->siswa->nisn ?? '-' }}</small>
                                 </td>
                                 <td>
-                                    <div class="fw-semibold text-primary">{{ $item->tugas->judul }}</div>
+                                    <div class="fw-semibold text-primary">{{ $item->tugas?->judul ?? 'Tugas Tidak Ditemukan' }}</div>
                                     <div class="text-muted small">
-                                        {{ $item->tugas->pengajaran->mataPelajaran->nama ?? '-' }} &bull;
-                                        Kelas {{ $item->tugas->pengajaran->kelas->nama_lengkap ?? '-' }} &bull;
-                                        TA {{ $item->tugas->pengajaran->tahunAjaran->nama ?? '-' }}
+                                        {{ $item->tugas?->pengajaran?->mataPelajaran?->nama ?? '-' }} &bull;
+                                        Kelas {{ $item->tugas?->pengajaran?->kelas?->nama_lengkap ?? ($item->tugas?->pengajaran?->kelas?->nama ?? '-') }} &bull;
+                                        TA {{ $item->tugas?->pengajaran?->tahunAjaran?->nama ?? '-' }}
                                     </div>
                                 </td>
                                 <td class="text-center">
@@ -210,13 +210,13 @@
                                     <small class="text-muted">NISN: {{ $item->siswa->nisn ?? '-' }}</small>
                                 </td>
                                 <td>
-                                    <div class="fw-semibold text-primary">{{ $item->kuis->judul }}</div>
+                                    <div class="fw-semibold text-primary">{{ $item->kuis?->judul ?? 'Kuis Tidak Ditemukan' }}</div>
                                     <div class="text-secondary small text-truncate" style="max-width: 350px;">
                                         <em>{{ $item->soal->pertanyaan }}</em>
                                     </div>
                                     <div class="text-muted small" style="font-size: 11px;">
-                                        {{ $item->kuis->pengajaran->mataPelajaran->nama ?? '-' }} &bull;
-                                        Kelas {{ $item->kuis->pengajaran->kelas->nama_lengkap ?? '-' }}
+                                        {{ $item->kuis?->pengajaran?->mataPelajaran?->nama ?? '-' }} &bull;
+                                        Kelas {{ $item->kuis?->pengajaran?->kelas?->nama_lengkap ?? ($item->kuis?->pengajaran?->kelas?->nama ?? '-') }}
                                     </div>
                                 </td>
                                 <td class="text-center">

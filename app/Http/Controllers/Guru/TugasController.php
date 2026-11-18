@@ -260,7 +260,7 @@ class TugasController extends Controller
         $siswaList = $kelas->siswa()->orderBy('name')->get();
 
         $pengumpulanList = $tugas->pengumpulan()
-            ->with('siswa')
+            ->with(['siswa', 'riwayatPenilaian.actor'])
             ->get()
             ->keyBy('siswa_id');
 

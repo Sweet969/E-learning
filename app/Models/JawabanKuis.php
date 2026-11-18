@@ -33,7 +33,7 @@ class JawabanKuis extends Model
 
     public function kuis()
     {
-        return $this->belongsTo(Kuis::class);
+        return $this->belongsTo(Kuis::class)->withTrashed();
     }
 
     public function siswa()

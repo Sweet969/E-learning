@@ -15,7 +15,7 @@
                     <div class="small text-muted">Siswa:</div>
                     <div class="fw-bold">{{ $item->siswa->name }} ({{ $item->siswa->nisn ?? 'No NISN' }})</div>
                     <div class="small text-muted mt-1">Kuis:</div>
-                    <div class="fw-semibold text-dark">{{ $item->kuis->judul }}</div>
+                    <div class="fw-semibold text-dark">{{ $item->kuis?->judul ?? 'Kuis Tidak Ditemukan' }}</div>
                     <div class="small text-muted mt-1">Pertanyaan Soal:</div>
                     <div class="small text-secondary mb-1" style="white-space: pre-line;">{{ \Illuminate\Support\Str::limit($item->soal->pertanyaan, 150) }}</div>
                     <div class="small text-muted">Jawaban Siswa:</div>

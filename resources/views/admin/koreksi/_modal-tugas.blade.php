@@ -15,7 +15,7 @@
                     <div class="small text-muted">Siswa:</div>
                     <div class="fw-bold">{{ $item->siswa->name }} ({{ $item->siswa->nisn ?? 'No NISN' }})</div>
                     <div class="small text-muted mt-1">Tugas:</div>
-                    <div class="fw-semibold text-dark">{{ $item->tugas->judul }}</div>
+                    <div class="fw-semibold text-dark">{{ $item->tugas?->judul ?? 'Tugas Tidak Ditemukan' }}</div>
                     <div class="small text-muted mt-1">Nilai Saat Ini:</div>
                     <span class="badge bg-secondary fs-6">{{ $item->nilai !== null ? number_format((float)$item->nilai, 2) : 'Belum Dinilai' }}</span>
                 </div>

@@ -25,7 +25,7 @@ class PengumpulanTugas extends Model
 
     public function tugas()
     {
-        return $this->belongsTo(Tugas::class);
+        return $this->belongsTo(Tugas::class)->withTrashed();
     }
 
     public function siswa()

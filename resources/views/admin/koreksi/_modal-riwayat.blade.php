@@ -11,8 +11,8 @@
                 @php
                     $riwayatCollection = $item->riwayatPenilaian;
                     $title = ($domain === 'tugas')
-                        ? 'Tugas: ' . ($item->tugas ? $item->tugas->judul : '') . ' — Siswa: ' . ($item->siswa ? $item->siswa->name : '')
-                        : 'Kuis: ' . ($item->kuis ? $item->kuis->judul : '') . ' — Siswa: ' . ($item->siswa ? $item->siswa->name : '');
+                        ? 'Tugas: ' . ($item->tugas?->judul ?? 'Tugas Tidak Ditemukan') . ' — Siswa: ' . ($item->siswa?->name ?? 'Siswa')
+                        : 'Kuis: ' . ($item->kuis?->judul ?? 'Kuis Tidak Ditemukan') . ' — Siswa: ' . ($item->siswa?->name ?? 'Siswa');
                 @endphp
 
                 <x-riwayat-penilaian-table :riwayat="$riwayatCollection" :targetTitle="$title" />
