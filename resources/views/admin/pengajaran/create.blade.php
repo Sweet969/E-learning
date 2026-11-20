@@ -17,7 +17,7 @@
                 <div class="row g-3 mb-3">
                     <div class="col-md-6">
                         <label for="tahun_ajaran_id" class="form-label small fw-semibold">Tahun Ajaran <span class="text-danger">*</span></label>
-                        <select name="tahun_ajaran_id" id="tahun_ajaran_id" class="form-select @error('tahun_ajaran_id') is-invalid @enderror" required>
+                        <select name="tahun_ajaran_id" id="tahun_ajaran_id" class="form-select @error('tahun_ajaran_id') is-invalid @enderror" required onchange="window.location.href = '{{ route('admin.pengajaran.create') }}?tahun_ajaran_id=' + this.value">
                             <option value="">-- Pilih Tahun Ajaran --</option>
                             @foreach ($tahunAjaranList as $ta)
                                 <option value="{{ $ta->id }}" {{ old('tahun_ajaran_id', $selectedTahunId) == $ta->id ? 'selected' : '' }}>
@@ -25,6 +25,7 @@
                                 </option>
                             @endforeach
                         </select>
+                        <div class="form-text text-muted small">Mengubah tahun ajaran akan memuat daftar kelas dan mata pelajaran terkait.</div>
                         @error('tahun_ajaran_id')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror

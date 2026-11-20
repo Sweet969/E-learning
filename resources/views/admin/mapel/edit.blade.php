@@ -15,6 +15,35 @@
                 @csrf
                 @method('PUT')
 
+                <div class="mb-3">
+                    <label for="tahun_ajaran_id" class="form-label small fw-semibold">Tahun Ajaran <span class="text-danger">*</span></label>
+                    @if ($mapel->pengajaran()->exists())
+                        <select class="form-select bg-light" disabled>
+                            @foreach ($tahunAjaranList as $ta)
+                                <option value="{{ $ta->id }}" {{ $mapel->tahun_ajaran_id == $ta->id ? 'selected' : '' }}>
+                                    {{ $ta->nama }} ({{ ucfirst($ta->semester) }}) {{ $ta->is_aktif ? '★ Aktif' : '' }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <input type="hidden" name="tahun_ajaran_id" value="{{ $mapel->tahun_ajaran_id }}">
+                        <div class="form-text text-muted small">
+                            <i class="bi bi-info-circle me-1"></i>Tahun ajaran terkunci karena mata pelajaran sudah memiliki penugasan guru ({{ $mapel->pengajaran()->count() }} rombel).
+                        </div>
+                    @else
+                        <select name="tahun_ajaran_id" id="tahun_ajaran_id" class="form-select @error('tahun_ajaran_id') is-invalid @enderror" required>
+                            <option value="">-- Pilih Tahun Ajaran --</option>
+                            @foreach ($tahunAjaranList as $ta)
+                                <option value="{{ $ta->id }}" {{ old('tahun_ajaran_id', $mapel->tahun_ajaran_id) == $ta->id ? 'selected' : '' }}>
+                                    {{ $ta->nama }} ({{ ucfirst($ta->semester) }}) {{ $ta->is_aktif ? '★ Aktif' : '' }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('tahun_ajaran_id')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    @endif
+                </div>
+
                 <div class="row g-3 mb-3">
                     <div class="col-md-4">
                         <label for="kode" class="form-label small fw-semibold">Kode Mapel <span class="text-danger">*</span></label>

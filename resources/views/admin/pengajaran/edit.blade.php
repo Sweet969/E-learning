@@ -17,17 +17,16 @@
 
                 <div class="row g-3 mb-3">
                     <div class="col-md-6">
-                        <label for="tahun_ajaran_id" class="form-label small fw-semibold">Tahun Ajaran <span class="text-danger">*</span></label>
-                        <select name="tahun_ajaran_id" id="tahun_ajaran_id" class="form-select @error('tahun_ajaran_id') is-invalid @enderror" required>
+                        <label class="form-label small fw-semibold">Tahun Ajaran <span class="text-danger">*</span></label>
+                        <select class="form-select bg-light" disabled>
                             @foreach ($tahunAjaranList as $ta)
-                                <option value="{{ $ta->id }}" {{ old('tahun_ajaran_id', $pengajaran->tahun_ajaran_id) == $ta->id ? 'selected' : '' }}>
+                                <option value="{{ $ta->id }}" {{ $pengajaran->tahun_ajaran_id == $ta->id ? 'selected' : '' }}>
                                     TA {{ $ta->nama }} ({{ ucfirst($ta->semester) }}) {{ $ta->is_aktif ? '★ Aktif' : '' }}
                                 </option>
                             @endforeach
                         </select>
-                        @error('tahun_ajaran_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
+                        <input type="hidden" name="tahun_ajaran_id" value="{{ $pengajaran->tahun_ajaran_id }}">
+                        <div class="form-text text-muted small">Tahun ajaran penugasan bersifat permanen untuk menjaga konsistensi aktivitas kelas.</div>
                     </div>
 
                     <div class="col-md-6">

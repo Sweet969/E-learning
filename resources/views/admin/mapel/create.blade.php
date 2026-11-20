@@ -14,10 +14,25 @@
             <form method="POST" action="{{ route('admin.mapel.store') }}">
                 @csrf
 
+                <div class="mb-3">
+                    <label for="tahun_ajaran_id" class="form-label small fw-semibold">Tahun Ajaran <span class="text-danger">*</span></label>
+                    <select name="tahun_ajaran_id" id="tahun_ajaran_id" class="form-select @error('tahun_ajaran_id') is-invalid @enderror" required autofocus>
+                        <option value="">-- Pilih Tahun Ajaran --</option>
+                        @foreach ($tahunAjaranList as $ta)
+                            <option value="{{ $ta->id }}" {{ old('tahun_ajaran_id', $selectedTahunId) == $ta->id ? 'selected' : '' }}>
+                                {{ $ta->nama }} ({{ ucfirst($ta->semester) }}) {{ $ta->is_aktif ? '★ Aktif' : '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('tahun_ajaran_id')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                </div>
+
                 <div class="row g-3 mb-3">
                     <div class="col-md-4">
                         <label for="kode" class="form-label small fw-semibold">Kode Mapel <span class="text-danger">*</span></label>
-                        <input type="text" name="kode" id="kode" class="form-control text-uppercase @error('kode') is-invalid @enderror" value="{{ old('kode') }}" placeholder="Contoh: MAT, IPA" required autofocus>
+                        <input type="text" name="kode" id="kode" class="form-control text-uppercase @error('kode') is-invalid @enderror" value="{{ old('kode') }}" placeholder="Contoh: MAT, IPA" required>
                         @error('kode')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror

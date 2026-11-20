@@ -8,9 +8,9 @@
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div>
         <h4 class="fw-bold mb-1">Manajemen Mata Pelajaran</h4>
-        <p class="text-muted small mb-0">Kelola daftar kurikulum mata pelajaran institusi.</p>
+        <p class="text-muted small mb-0">Kelola daftar kurikulum mata pelajaran institusi per tahun ajaran.</p>
     </div>
-    <a href="{{ route('admin.mapel.create') }}" class="btn btn-primary btn-sm d-flex align-items-center gap-1">
+    <a href="{{ route('admin.mapel.create', ['tahun_ajaran_id' => $selectedTahunId]) }}" class="btn btn-primary btn-sm d-flex align-items-center gap-1">
         <i class="bi bi-plus-lg"></i> Tambah Mata Pelajaran
     </a>
 </div>
@@ -18,14 +18,35 @@
 <x-card>
     <div class="row g-2 mb-3">
         <div class="col-md-4">
+            <form method="GET" action="{{ route('admin.mapel.index') }}" id="filterTaForm">
+                @if ($search)
+                    <input type="hidden" name="search" value="{{ $search }}">
+                @endif
+                <div class="input-group input-group-sm">
+                    <label class="input-group-text bg-light text-muted" for="taSelect">Tahun Ajaran</label>
+                    <select name="tahun_ajaran_id" id="taSelect" class="form-select" onchange="document.getElementById('filterTaForm').submit()">
+                        <option value="">Semua Tahun Ajaran</option>
+                        @foreach ($tahunAjaranList as $ta)
+                            <option value="{{ $ta->id }}" {{ $selectedTahunId == $ta->id ? 'selected' : '' }}>
+                                {{ $ta->nama }} ({{ ucfirst($ta->semester) }}) {{ $ta->is_aktif ? '★ Aktif' : '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            </form>
+        </div>
+        <div class="col-md-4">
             <form method="GET" action="{{ route('admin.mapel.index') }}">
+                @if ($selectedTahunId)
+                    <input type="hidden" name="tahun_ajaran_id" value="{{ $selectedTahunId }}">
+                @endif
                 <div class="input-group input-group-sm">
                     <input type="text" name="search" class="form-control" placeholder="Cari kode atau nama..." value="{{ $search }}">
                     <button class="btn btn-outline-secondary" type="submit">
                         <i class="bi bi-search"></i>
                     </button>
                     @if ($search)
-                        <a href="{{ route('admin.mapel.index') }}" class="btn btn-outline-danger">
+                        <a href="{{ route('admin.mapel.index', ['tahun_ajaran_id' => $selectedTahunId]) }}" class="btn btn-outline-danger">
                             <i class="bi bi-x"></i>
                         </a>
                     @endif
@@ -41,6 +62,7 @@
                     <th style="width: 50px;">No</th>
                     <th style="width: 120px;">Kode</th>
                     <th>Nama Mata Pelajaran</th>
+                    <th>Tahun Ajaran</th>
                     <th>Deskripsi</th>
                     <th>Penugasan Guru</th>
                     <th style="width: 120px;" class="text-center">Aksi</th>
@@ -54,6 +76,15 @@
                             <span class="badge bg-primary px-2 py-1">{{ $m->kode }}</span>
                         </td>
                         <td class="fw-bold text-dark">{{ $m->nama }}</td>
+                        <td>
+                            @if ($m->tahunAjaran)
+                                <span class="badge {{ $m->tahunAjaran->is_aktif ? 'bg-success' : 'bg-secondary' }}">
+                                    {{ $m->tahunAjaran->nama }} ({{ ucfirst($m->tahunAjaran->semester) }})
+                                </span>
+                            @else
+                                <span class="text-muted">—</span>
+                            @endif
+                        </td>
                         <td class="small text-muted">{{ $m->deskripsi ?? '—' }}</td>
                         <td>
                             <span class="badge bg-light text-dark border">
@@ -88,7 +119,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="text-center py-4 text-muted">
+                        <td colspan="7" class="text-center py-4 text-muted">
                             <i class="bi bi-inbox fs-2 d-block mb-1"></i>
                             Belum ada data mata pelajaran.
                         </td>
