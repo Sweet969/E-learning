@@ -8,10 +8,13 @@ use App\Models\Pengajaran;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class TimezoneStatusJadwalTest extends TestCase
 {
+    use DatabaseTransactions;
+
     protected User $admin;
     protected User $guru1;
     protected User $guru2;

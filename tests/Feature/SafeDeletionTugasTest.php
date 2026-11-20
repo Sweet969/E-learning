@@ -7,10 +7,13 @@ use App\Models\PengumpulanTugas;
 use App\Models\Tugas;
 use App\Models\User;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class SafeDeletionTugasTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private User $guru1;
     private User $guru2;
     private User $siswa;

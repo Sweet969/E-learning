@@ -12,10 +12,13 @@ use App\Models\Tugas;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class FileStorageSecurityTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private User $admin;
     private User $guru1;
     private User $guru2;

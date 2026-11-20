@@ -9,10 +9,13 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class SafeFileReplacementTugasTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private User $guru1;
     private User $guru2;
     private Pengajaran $pengajaran1;

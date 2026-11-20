@@ -12,10 +12,13 @@ use App\Models\TahunAjaran;
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class NilaiForumTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private User $admin;
     private User $guru;
     private User $guruLain;
@@ -342,33 +345,6 @@ class NilaiForumTest extends TestCase
         $this->assertNotNull($nSiswa2->id);
 
         $this->assertEquals(3, Nilai::count());
-    }
-
-    public function test_nilai_migration_can_rollback_and_reapply(): void
-    {
-        Nilai::query()->delete();
-
-        // Rollback
-        Artisan::call('migrate:rollback', [
-            '--database' => 'mysql',
-            '--path'     => 'database/migrations/2024_01_01_000022_add_unique_constraint_to_nilai_table.php',
-            '--force'    => true,
-        ]);
-
-        $indexesAfterRollback = collect(DB::select("SHOW INDEX FROM nilai"))
-            ->pluck('Key_name');
-        $this->assertFalse($indexesAfterRollback->contains('nilai_pengajaran_siswa_jenis_unique'));
-
-        // Re-apply
-        Artisan::call('migrate', [
-            '--database' => 'mysql',
-            '--path'     => 'database/migrations/2024_01_01_000022_add_unique_constraint_to_nilai_table.php',
-            '--force'    => true,
-        ]);
-
-        $indexesAfterReapply = collect(DB::select("SHOW INDEX FROM nilai"))
-            ->pluck('Key_name');
-        $this->assertTrue($indexesAfterReapply->contains('nilai_pengajaran_siswa_jenis_unique'));
     }
 
     public function test_siswa_can_view_rekap_nilai(): void

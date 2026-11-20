@@ -14,10 +14,13 @@ use App\Models\Tugas;
 use App\Models\User;
 use App\Services\NilaiService;
 use App\Services\NotifikasiService;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class NotifikasiTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private User $admin;
     private User $guru;
     private User $siswa1;

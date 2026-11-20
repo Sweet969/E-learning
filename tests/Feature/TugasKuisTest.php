@@ -19,12 +19,15 @@ use App\Models\Tugas;
 use App\Models\User;
 use App\Services\KuisService;
 use App\Services\NilaiService;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class TugasKuisTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private User $guru;
     private User $guruLain;
     private User $siswa1;

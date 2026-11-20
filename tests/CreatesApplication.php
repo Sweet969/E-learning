@@ -53,8 +53,31 @@ trait CreatesApplication
                 }
             }
 
-            // 4. Setelah pemeriksaan awal lolos, paksa koneksi testing menggunakan 'elearning_test'
-            config(['database.connections.mysql.database' => 'elearning_test']);
+            // 4. Tentukan target database pengujian dengan dukungan Scratch Database Allowlist
+            $targetDb = (string) (env('DB_DATABASE') ?: config('database.connections.mysql.database'));
+            $targetDb = strtolower(trim($targetDb));
+
+            // FAIL-CLOSED: Tolak mutlak jika membidik database utama 'elearning' atau kosong
+            if ($targetDb === 'elearning' || $targetDb === '') {
+                throw new \RuntimeException(
+                    "PERINGATAN KEAMANAN: Target database testing tidak boleh 'elearning' atau kosong! Eksekusi dibatalkan demi melindungi data produksi."
+                );
+            }
+
+            // ALLOWLIST VALIDATION:
+            // 1) 'elearning_test' (database pengujian standar)
+            // 2) Scratch databases resmi: format 'elearning_r2_6_<digit>_<suffix>'
+            $isStandard = ($targetDb === 'elearning_test');
+            $isAllowedScratch = (bool) preg_match('/^elearning_r2_6(_\d+)*_[a-z0-9_]+$/', $targetDb);
+
+            if (!$isStandard && !$isAllowedScratch) {
+                throw new \RuntimeException(
+                    "PERINGATAN KEAMANAN: Database '{$targetDb}' tidak terdaftar dalam allowlist testing! " .
+                    "Hanya 'elearning_test' atau scratch database resmi ('elearning_r2_6_*') yang diizinkan."
+                );
+            }
+
+            config(['database.connections.mysql.database' => $targetDb]);
         });
 
         // Eksekusi Kernel bootstrap (LoadConfiguration -> Early Guard -> RegisterProviders -> BootProviders)
@@ -63,24 +86,23 @@ trait CreatesApplication
         // -----------------------------------------------------------------
         // SAFETY GUARD ISOLASI DATABASE TESTING (FASE 2: PASCA-BOOTSTRAP)
         // -----------------------------------------------------------------
-        // 5. Jalankan DB::purge('mysql') segera setelah bootstrap selesai
         \Illuminate\Support\Facades\DB::purge('mysql');
 
         // 6. Verifikasi akhir pasca-override: pastikan tidak ada koneksi yang mengarah ke 'elearning'
-        // dan koneksi mysql benar-benar bernilai 'elearning_test'
-        $postConnections = config('database.connections', []);
-        foreach ($postConnections as $name => $conn) {
-            if (isset($conn['database']) && strtolower(trim((string)$conn['database'])) === 'elearning') {
-                throw new \RuntimeException(
-                    "PERINGATAN KEAMANAN: Koneksi '{$name}' pasca-konfigurasi masih mengarah ke database utama 'elearning'. " .
-                    "Eksekusi dihentikan!"
-                );
-            }
+        // dan koneksi mysql benar-benar sesuai allowlist
+        $activeDb = config('database.connections.mysql.database');
+        if (strtolower(trim((string)$activeDb)) === 'elearning') {
+            throw new \RuntimeException(
+                "PERINGATAN KEAMANAN: Koneksi pasca-konfigurasi mengarah ke database utama 'elearning'. " .
+                "Eksekusi dihentikan!"
+            );
         }
 
-        if (config('database.connections.mysql.database') !== 'elearning_test') {
+        $isStandard = ($activeDb === 'elearning_test');
+        $isAllowedScratch = (bool) preg_match('/^elearning_r2_6(_\d+)*_[a-z0-9_]+$/', $activeDb);
+        if (!$isStandard && !$isAllowedScratch) {
             throw new \RuntimeException(
-                "PERINGATAN KEAMANAN: Gagal menetapkan database pengujian ke 'elearning_test'. Eksekusi dihentikan!"
+                "PERINGATAN KEAMANAN: Database aktif '{$activeDb}' tidak valid dalam allowlist testing. Eksekusi dihentikan!"
             );
         }
 

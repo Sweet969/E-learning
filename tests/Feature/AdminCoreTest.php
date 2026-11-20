@@ -8,11 +8,14 @@ use App\Models\Pengajaran;
 use App\Models\SiswaKelas;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AdminCoreTest extends TestCase
 {
+    use DatabaseTransactions;
+
     protected User $admin;
     protected User $guru1;
     protected User $guru2;
@@ -96,30 +99,32 @@ class AdminCoreTest extends TestCase
     {
         // Create
         $response = $this->actingAs($this->admin)->post(route('admin.mapel.store'), [
-            'kode'      => 'SBK',
-            'nama'      => 'Seni Budaya dan Keterampilan',
-            'deskripsi' => 'Pelajaran seni dan budaya',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'SBK',
+            'nama'            => 'Seni Budaya dan Keterampilan',
+            'deskripsi'       => 'Pelajaran seni dan budaya',
         ]);
 
-        $response->assertRedirect(route('admin.mapel.index'));
+        $response->assertRedirect(route('admin.mapel.index', ['tahun_ajaran_id' => $this->ta->id]));
         $mapel = MataPelajaran::where('kode', 'SBK')->first();
         $this->assertNotNull($mapel);
         $this->assertEquals('Seni Budaya dan Keterampilan', $mapel->nama);
 
         // Update
         $responseUpdate = $this->actingAs($this->admin)->put(route('admin.mapel.update', $mapel), [
-            'kode'      => 'SBK',
-            'nama'      => 'Seni Budaya & Prakarya',
-            'deskripsi' => 'Pembaruan deskripsi',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'SBK',
+            'nama'            => 'Seni Budaya & Prakarya',
+            'deskripsi'       => 'Pembaruan deskripsi',
         ]);
 
-        $responseUpdate->assertRedirect(route('admin.mapel.index'));
+        $responseUpdate->assertRedirect(route('admin.mapel.index', ['tahun_ajaran_id' => $this->ta->id]));
         $mapel->refresh();
         $this->assertEquals('Seni Budaya & Prakarya', $mapel->nama);
 
         // Delete
         $responseDelete = $this->actingAs($this->admin)->delete(route('admin.mapel.destroy', $mapel));
-        $responseDelete->assertRedirect(route('admin.mapel.index'));
+        $responseDelete->assertRedirect(route('admin.mapel.index', ['tahun_ajaran_id' => $this->ta->id]));
         $this->assertDatabaseMissing('mata_pelajaran', ['kode' => 'SBK']);
     }
 

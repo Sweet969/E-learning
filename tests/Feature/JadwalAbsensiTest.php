@@ -159,10 +159,10 @@ class JadwalAbsensiTest extends TestCase
 
     protected function withoutActiveTahunAjaran(callable $callback): void
     {
-        $this->savedTahunAjaranStatuses = TahunAjaran::pluck('is_aktif', 'id')->toArray();
+        $this->savedTahunAjaranStatuses = DB::table('tahun_ajaran')->select('id', 'is_aktif', 'updated_at')->get()->keyBy('id')->toArray();
 
         try {
-            TahunAjaran::query()->update(['is_aktif' => false]);
+            DB::table('tahun_ajaran')->update(['is_aktif' => 0]);
             $callback();
         } finally {
             $this->restoreTahunAjaranStatuses();
@@ -172,8 +172,13 @@ class JadwalAbsensiTest extends TestCase
     protected function restoreTahunAjaranStatuses(): void
     {
         if (!empty($this->savedTahunAjaranStatuses)) {
-            foreach ($this->savedTahunAjaranStatuses as $id => $isAktif) {
-                TahunAjaran::where('id', $id)->update(['is_aktif' => $isAktif]);
+            foreach ($this->savedTahunAjaranStatuses as $id => $row) {
+                $isAktif = is_object($row) ? $row->is_aktif : $row['is_aktif'];
+                $updatedAt = is_object($row) ? $row->updated_at : $row['updated_at'];
+                DB::table('tahun_ajaran')->where('id', $id)->update([
+                    'is_aktif' => $isAktif,
+                    'updated_at' => $updatedAt,
+                ]);
             }
             $this->savedTahunAjaranStatuses = [];
         }
@@ -214,6 +219,9 @@ class JadwalAbsensiTest extends TestCase
 
     public function test_admin_can_create_pola_and_generate_jadwal_mingguan(): void
     {
+        $existingPolaIds = PolaJadwal::pluck('id')->all();
+        $existingJadwalIds = JadwalPertemuan::pluck('id')->all();
+
         $response = $this->actingAs($this->admin)->post(route('admin.jadwal.pola.store'), [
             'pengajaran_id'   => $this->pengajaran1->id,
             'hari'            => 'senin',
@@ -230,18 +238,15 @@ class JadwalAbsensiTest extends TestCase
             'hari'          => 'senin',
         ]);
 
-        $pola = PolaJadwal::where('pengajaran_id', $this->pengajaran1->id)->where('hari', 'senin')->first();
-        if ($pola) {
+        $newPolas = PolaJadwal::whereNotIn('id', $existingPolaIds)->get();
+        foreach ($newPolas as $pola) {
             $this->trackPola($pola);
         }
 
         // Verifikasi jadwal pertemuan otomatis terbentuk
-        $generated = JadwalPertemuan::where('pengajaran_id', $this->pengajaran1->id)
-            ->where('is_generated', true)
-            ->get();
-
-        $this->assertGreaterThan(0, $generated->count());
-        foreach ($generated as $g) {
+        $newGenerated = JadwalPertemuan::whereNotIn('id', $existingJadwalIds)->get();
+        $this->assertGreaterThan(0, $newGenerated->count());
+        foreach ($newGenerated as $g) {
             $this->trackJadwal($g);
         }
     }
@@ -513,6 +518,7 @@ class JadwalAbsensiTest extends TestCase
         ]));
 
         $mapelLama = $this->trackMapel(MataPelajaran::create([
+            'tahun_ajaran_id' => $taLama->id,
             'kode' => 'MP_L_' . substr(uniqid(), -5),
             'nama' => 'Mata Pelajaran Tahun Lama',
         ]));
@@ -612,6 +618,7 @@ class JadwalAbsensiTest extends TestCase
         ]));
 
         $mapelLama = $this->trackMapel(MataPelajaran::create([
+            'tahun_ajaran_id' => $taLama->id,
             'kode' => 'MP_S_' . substr(uniqid(), -5),
             'nama' => 'Mapel Statistik Lama',
         ]));
@@ -1819,8 +1826,9 @@ class JadwalAbsensiTest extends TestCase
 
         if (!$pengajaranKelasSama) {
             $newMapel = MataPelajaran::create([
-                'kode_pelajaran' => 'MPL-T-' . rand(100, 999),
-                'nama_pelajaran' => 'Mapel Pengujian Unik',
+                'tahun_ajaran_id' => $this->ta->id,
+                'kode'            => 'MPL-T-' . rand(100, 999),
+                'nama'            => 'Mapel Pengujian Unik',
             ]);
             $this->createdMapelIds[] = $newMapel->id;
 
@@ -2138,7 +2146,7 @@ class JadwalAbsensiTest extends TestCase
 
         $host = config('database.connections.mysql.host', '127.0.0.1');
         $port = config('database.connections.mysql.port', '3306');
-        $database = 'elearning_test';
+        $database = config('database.connections.mysql.database', 'elearning_test');
         $username = config('database.connections.mysql.username', 'root');
         $password = config('database.connections.mysql.password', '');
 
@@ -2772,8 +2780,9 @@ class JadwalAbsensiTest extends TestCase
 
         // 2. Buat mapel tambahan untuk kelas ini
         $mapelB = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_B_' . substr(uniqid(), -4),
-            'nama' => 'Biologi Siswa Test',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'MP_B_' . substr(uniqid(), -4),
+            'nama'            => 'Biologi Siswa Test',
         ]));
 
         $pengajaranB = $this->trackPengajaran(Pengajaran::create([
@@ -2791,8 +2800,9 @@ class JadwalAbsensiTest extends TestCase
 
         if (!$pengajaranA) {
             $mapelA = $this->trackMapel(MataPelajaran::create([
-                'kode' => 'MP_A_' . substr(uniqid(), -4),
-                'nama' => 'Fisika Siswa Test',
+                'tahun_ajaran_id' => $this->ta->id,
+                'kode'            => 'MP_A_' . substr(uniqid(), -4),
+                'nama'            => 'Fisika Siswa Test',
             ]));
             $pengajaranA = $this->trackPengajaran(Pengajaran::create([
                 'tahun_ajaran_id'   => $this->ta->id,
@@ -3050,8 +3060,9 @@ class JadwalAbsensiTest extends TestCase
 
         // 1. Buat mapel kosong tanpa absensi untuk uji empty state per mapel
         $mapelKosong = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_K_' . substr(uniqid(), -4),
-            'nama' => 'Astronomi Kosong',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'MP_K_' . substr(uniqid(), -4),
+            'nama'            => 'Astronomi Kosong',
         ]));
         $this->trackPengajaran(Pengajaran::create([
             'tahun_ajaran_id'   => $this->ta->id,
@@ -3075,8 +3086,9 @@ class JadwalAbsensiTest extends TestCase
             'nama'            => 'KELAS_OTHER_' . substr(uniqid(), -4),
         ]));
         $mapelKelasLain = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_O_' . substr(uniqid(), -4),
-            'nama' => 'Mapel Khusus Kelas Lain',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'MP_O_' . substr(uniqid(), -4),
+            'nama'            => 'Mapel Khusus Kelas Lain',
         ]));
         $this->trackPengajaran(Pengajaran::create([
             'tahun_ajaran_id'   => $this->ta->id,
@@ -3161,8 +3173,9 @@ class JadwalAbsensiTest extends TestCase
     {
         // Setup: Guru A ($this->guru1) dan Guru B ($this->guru2) mengajar mapel yang sama di kelas yang sama
         $mapelBersama = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MAPEL_TEAM_' . substr(uniqid(), -4),
-            'nama' => 'Matematika Terpadu Team',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'MAPEL_TEAM_' . substr(uniqid(), -4),
+            'nama'            => 'Matematika Terpadu Team',
         ]));
 
         $kelasBersama = $this->trackKelas(Kelas::create([
@@ -3395,8 +3408,9 @@ class JadwalAbsensiTest extends TestCase
         ]));
 
         $mapelLampau = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_L_' . substr(uniqid(), -4),
-            'nama' => 'Sejarah Lampau',
+            'tahun_ajaran_id' => $taLampau->id,
+            'kode'            => 'MP_L_' . substr(uniqid(), -4),
+            'nama'            => 'Sejarah Lampau',
         ]));
 
         $this->trackPengajaran(Pengajaran::create([
@@ -3440,8 +3454,9 @@ class JadwalAbsensiTest extends TestCase
         ]));
 
         $mapelAsing = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_ASING_' . substr(uniqid(), -4),
-            'nama' => 'Ekonomi Asing',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'MP_ASING_' . substr(uniqid(), -4),
+            'nama'            => 'Ekonomi Asing',
         ]));
 
         $res = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
@@ -3484,8 +3499,9 @@ class JadwalAbsensiTest extends TestCase
         ]));
 
         $mapel = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_TGL_' . substr(uniqid(), -4),
-            'nama' => 'Matematika Tanggal',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'MP_TGL_' . substr(uniqid(), -4),
+            'nama'            => 'Matematika Tanggal',
         ]));
 
         $pengajaran = $this->trackPengajaran(Pengajaran::create([

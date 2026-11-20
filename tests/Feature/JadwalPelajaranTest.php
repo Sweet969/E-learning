@@ -12,10 +12,13 @@ use App\Models\SiswaKelas;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class JadwalPelajaranTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private User $admin;
     private User $guru1;
     private User $guru2;
@@ -262,8 +265,9 @@ class JadwalPelajaranTest extends TestCase
         ]));
 
         $mapelB = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_B_' . substr(uniqid(), -6),
-            'nama' => 'Mata Pelajaran Rahasia Kelas B',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'MP_B_' . substr(uniqid(), -6),
+            'nama'            => 'Mata Pelajaran Rahasia Kelas B',
         ]));
 
         $pengajaranB = $this->trackPengajaran(Pengajaran::create([
@@ -347,8 +351,9 @@ class JadwalPelajaranTest extends TestCase
 
         // Buat pengajaran khusus Guru 2
         $mapelGuru2 = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_G2_' . substr(uniqid(), -6),
-            'nama' => 'Mata Pelajaran Khusus Guru 2',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'MP_G2_' . substr(uniqid(), -6),
+            'nama'            => 'Mata Pelajaran Khusus Guru 2',
         ]));
 
         $pengajaranGuru2 = $this->trackPengajaran(Pengajaran::create([
@@ -426,8 +431,9 @@ class JadwalPelajaranTest extends TestCase
     {
         // 1. Jadwal Sedang Berlaku (tanggal_mulai <= today dan tanggal_selesai >= today)
         $mapelAktif = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_AKT_' . substr(uniqid(), -6),
-            'nama' => 'Pelajaran Aktif Periode Ini',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'MP_AKT_' . substr(uniqid(), -6),
+            'nama'            => 'Pelajaran Aktif Periode Ini',
         ]));
         $pengajaranAktif = $this->trackPengajaran(Pengajaran::create([
             'tahun_ajaran_id'   => $this->ta->id,
@@ -446,8 +452,9 @@ class JadwalPelajaranTest extends TestCase
 
         // 2. Jadwal Belum Mulai (tanggal_mulai > today)
         $mapelMasaDepan = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_FUT_' . substr(uniqid(), -6),
-            'nama' => 'Pelajaran Masa Depan Belum Mulai',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'MP_FUT_' . substr(uniqid(), -6),
+            'nama'            => 'Pelajaran Masa Depan Belum Mulai',
         ]));
         $pengajaranMasaDepan = $this->trackPengajaran(Pengajaran::create([
             'tahun_ajaran_id'   => $this->ta->id,
@@ -466,8 +473,9 @@ class JadwalPelajaranTest extends TestCase
 
         // 3. Jadwal Sudah Berakhir (tanggal_selesai < today)
         $mapelKadaluwarsa = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_PAS_' . substr(uniqid(), -6),
-            'nama' => 'Pelajaran Kadaluwarsa Sudah Selesai',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'MP_PAS_' . substr(uniqid(), -6),
+            'nama'            => 'Pelajaran Kadaluwarsa Sudah Selesai',
         ]));
         $pengajaranKadaluwarsa = $this->trackPengajaran(Pengajaran::create([
             'tahun_ajaran_id'   => $this->ta->id,
@@ -619,8 +627,9 @@ class JadwalPelajaranTest extends TestCase
     {
         // 1. Buat mapel unik & pola jadwal untuk Guru 1 di TA aktif
         $mapelGuruKhusus = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_GK_' . substr(uniqid(), -6),
-            'nama' => 'Pelajaran Khusus Guru Uji',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'MP_GK_' . substr(uniqid(), -6),
+            'nama'            => 'Pelajaran Khusus Guru Uji',
         ]));
 
         $pengajaranGuruKhusus = $this->trackPengajaran(Pengajaran::create([
@@ -677,8 +686,9 @@ class JadwalPelajaranTest extends TestCase
         ]));
 
         $mapelLama = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_OLD_' . substr(uniqid(), -6),
-            'nama' => 'Mapel Khusus TA Lama',
+            'tahun_ajaran_id' => $taLama->id,
+            'kode'            => 'MP_OLD_' . substr(uniqid(), -6),
+            'nama'            => 'Mapel Khusus TA Lama',
         ]));
 
         // Buat pengajaran di TA lama untuk Guru 1
@@ -725,8 +735,9 @@ class JadwalPelajaranTest extends TestCase
     {
         // 1. Buat mapel unik & pasang jadwal di kelas siswa pada TA aktif
         $mapelKhusus = $this->trackMapel(MataPelajaran::create([
-            'kode' => 'MP_SP_' . substr(uniqid(), -6),
-            'nama' => 'Pelajaran Khusus Siswa Uji',
+            'tahun_ajaran_id' => $this->ta->id,
+            'kode'            => 'MP_SP_' . substr(uniqid(), -6),
+            'nama'            => 'Pelajaran Khusus Siswa Uji',
         ]));
 
         $pengajaranKhusus = $this->trackPengajaran(Pengajaran::create([

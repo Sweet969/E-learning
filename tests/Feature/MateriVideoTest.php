@@ -10,12 +10,15 @@ use App\Models\SiswaKelas;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use App\Models\VideoPembelajaran;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MateriVideoTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private User $guru;
     private User $guruLain;
     private User $siswa;

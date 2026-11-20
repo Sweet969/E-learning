@@ -29,8 +29,8 @@ class ConcurrencyPenilaianTest extends TestCase
         parent::setUp();
 
         $dbName = config('database.connections.mysql.database');
-        if ($dbName !== 'elearning_test') {
-            $this->markTestSkipped("Pengujian multi-koneksi hanya boleh dijalankan pada 'elearning_test'. Database terdeteksi: {$dbName}");
+        if ($dbName !== 'elearning_test' && !preg_match('/^elearning_r2_6(_\d+)*_[a-z0-9_]+$/', (string)$dbName)) {
+            $this->markTestSkipped("Pengujian multi-koneksi hanya boleh dijalankan pada 'elearning_test' atau scratch database resmi. Database terdeteksi: {$dbName}");
         }
 
         $host = config('database.connections.mysql.host', '127.0.0.1');

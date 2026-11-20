@@ -10,10 +10,13 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class SafeFileReplacementSiswaTugasTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private User $guru;
     private User $siswa1;
     private User $siswa2;
