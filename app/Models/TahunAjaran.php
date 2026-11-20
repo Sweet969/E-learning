@@ -43,10 +43,16 @@ class TahunAjaran extends Model
     {
         return $this->kelas()->exists() ||
                $this->pengajaran()->exists() ||
-               $this->siswaKelas()->exists();
+               $this->siswaKelas()->exists() ||
+               $this->mataPelajaran()->exists();
     }
 
     // ===================== RELASI =====================
+
+    public function mataPelajaran()
+    {
+        return $this->hasMany(MataPelajaran::class);
+    }
 
     public function kelas()
     {
