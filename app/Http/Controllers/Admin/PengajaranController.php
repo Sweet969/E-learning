@@ -54,7 +54,7 @@ class PengajaranController extends Controller
         $tahunAjaranList = TahunAjaran::orderBy('id', 'desc')->get();
         $kelasList = Kelas::when($selectedTahunId, fn($q) => $q->where('tahun_ajaran_id', $selectedTahunId))->get();
         $guruList = User::guru()->aktif()->orderBy('name')->get();
-        $mapelList = MataPelajaran::orderBy('nama')->get();
+        $mapelList = MataPelajaran::when($selectedTahunId, fn($q) => $q->where('tahun_ajaran_id', $selectedTahunId))->orderBy('nama')->get();
 
         return view('admin.pengajaran.create', compact(
             'tahunAjaranList',
@@ -78,7 +78,7 @@ class PengajaranController extends Controller
         $tahunAjaranList = TahunAjaran::orderBy('id', 'desc')->get();
         $kelasList = Kelas::where('tahun_ajaran_id', $pengajaran->tahun_ajaran_id)->get();
         $guruList = User::guru()->aktif()->orderBy('name')->get();
-        $mapelList = MataPelajaran::orderBy('nama')->get();
+        $mapelList = MataPelajaran::where('tahun_ajaran_id', $pengajaran->tahun_ajaran_id)->orderBy('nama')->get();
 
         return view('admin.pengajaran.edit', compact(
             'pengajaran',

@@ -24,7 +24,7 @@ class DashboardController extends Controller
             'total_guru'     => User::guru()->count(),
             'total_siswa'    => User::siswa()->count(),
             'total_kelas'    => Kelas::when($tahunAjaranAktif, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranAktif->id))->count(),
-            'total_mapel'    => MataPelajaran::count(),
+            'total_mapel'    => MataPelajaran::when($tahunAjaranAktif, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranAktif->id))->count(),
             'jadwal_hari_ini'=> JadwalPertemuan::whereDate('tanggal', today())->count(),
         ];
 

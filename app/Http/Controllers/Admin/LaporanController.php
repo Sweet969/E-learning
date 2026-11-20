@@ -33,7 +33,7 @@ class LaporanController extends Controller
 
         $tahunAjaranList = TahunAjaran::orderBy('id', 'desc')->get();
         $kelasList = Kelas::when($selectedTahunId, fn($q) => $q->where('tahun_ajaran_id', $selectedTahunId))->get();
-        $mapelList = MataPelajaran::orderBy('nama')->get();
+        $mapelList = MataPelajaran::when($selectedTahunId, fn($q) => $q->where('tahun_ajaran_id', $selectedTahunId))->orderBy('nama')->get();
 
         $dataLaporan = ['total_pertemuan' => 0, 'rekap' => []];
 

@@ -26,14 +26,14 @@ class KoreksiNilaiController extends Controller
             $tab = 'tugas';
         }
 
-        $tahunAjaranList = TahunAjaran::orderBy('is_aktif', 'desc')->orderBy('nama', 'desc')->get();
-        $kelasList = Kelas::orderBy('nama', 'asc')->get();
-        $mapelList = MataPelajaran::orderBy('nama', 'asc')->get();
-
         $tahunAjaranId = $request->query('tahun_ajaran_id');
         $kelasId = $request->query('kelas_id');
         $mapelId = $request->query('mapel_id');
         $search = $request->query('q');
+
+        $tahunAjaranList = TahunAjaran::orderBy('is_aktif', 'desc')->orderBy('nama', 'desc')->get();
+        $kelasList = Kelas::when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))->orderBy('nama', 'asc')->get();
+        $mapelList = MataPelajaran::when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))->orderBy('nama', 'asc')->get();
 
         $tugasList = null;
         $kuisList = null;

@@ -22,14 +22,26 @@ class PengajaranRequest extends FormRequest
 
         return [
             'tahun_ajaran_id'   => ['required', 'exists:tahun_ajaran,id'],
-            'kelas_id'          => ['required', 'exists:kelas,id'],
+            'kelas_id'          => [
+                'required',
+                Rule::exists('kelas', 'id')->where(function ($q) use ($tahunAjaranId) {
+                    $q->whereNull('deleted_at');
+                    if ($tahunAjaranId) {
+                        $q->where('tahun_ajaran_id', $tahunAjaranId);
+                    }
+                }),
+            ],
             'guru_id'           => [
                 'required',
                 Rule::exists('users', 'id')->where(fn($q) => $q->where('role', 'guru')),
             ],
             'mata_pelajaran_id' => [
                 'required',
-                'exists:mata_pelajaran,id',
+                Rule::exists('mata_pelajaran', 'id')->where(function ($q) use ($tahunAjaranId) {
+                    if ($tahunAjaranId) {
+                        $q->where('tahun_ajaran_id', $tahunAjaranId);
+                    }
+                }),
                 Rule::unique('pengajaran', 'mata_pelajaran_id')
                     ->where(fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId)
                                         ->where('kelas_id', $kelasId)
@@ -44,9 +56,11 @@ class PengajaranRequest extends FormRequest
         return [
             'tahun_ajaran_id.required'   => 'Pilih tahun ajaran.',
             'kelas_id.required'          => 'Pilih rombel kelas.',
+            'kelas_id.exists'            => 'Kelas tidak valid atau tidak sesuai dengan tahun ajaran yang dipilih.',
             'guru_id.required'           => 'Pilih guru pengampu.',
             'guru_id.exists'             => 'Guru yang dipilih tidak valid.',
             'mata_pelajaran_id.required' => 'Pilih mata pelajaran.',
+            'mata_pelajaran_id.exists'   => 'Mata pelajaran tidak valid atau tidak sesuai dengan tahun ajaran yang dipilih.',
             'mata_pelajaran_id.unique'   => 'Penugasan mengajar untuk guru, kelas, dan mata pelajaran ini sudah ada.',
         ];
     }
