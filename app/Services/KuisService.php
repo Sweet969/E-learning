@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\HasilKuis;
 use App\Models\JawabanKuis;
+use App\Models\Kuis;
 use App\Models\RiwayatPenilaianKuisIsian;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -19,66 +20,78 @@ class KuisService
      */
     public function autoScore(HasilKuis $hasilKuis, array $jawabanInputs): HasilKuis
     {
-        $kuis = $hasilKuis->kuis;
-        $soalList = $kuis->soal()->with('pilihanJawaban')->get();
+        return DB::transaction(function () use ($hasilKuis, $jawabanInputs) {
+            $kuis = $hasilKuis->kuis;
 
-        foreach ($soalList as $soal) {
-            $input = $jawabanInputs[$soal->id] ?? null;
-
-            if ($soal->isPilihanGanda()) {
-                $pilihanId = is_numeric($input) ? (int) $input : null;
-                $isBenar = false;
-                $poinDiperoleh = 0;
-
-                if ($pilihanId) {
-                    $pilihan = $soal->pilihanJawaban->firstWhere('id', $pilihanId);
-                    if ($pilihan && $pilihan->is_benar) {
-                        $isBenar = true;
-                        $poinDiperoleh = (float) $soal->poin;
-                    }
-                }
-
-                JawabanKuis::updateOrCreate(
-                    [
-                        'hasil_kuis_id' => $hasilKuis->id,
-                        'soal_id'       => $soal->id,
-                    ],
-                    [
-                        'kuis_id'        => $kuis->id,
-                        'siswa_id'       => $hasilKuis->siswa_id,
-                        'pilihan_id'     => $pilihanId,
-                        'teks_jawaban'   => null,
-                        'is_benar'       => $isBenar,
-                        'poin_diperoleh' => $poinDiperoleh,
-                    ]
-                );
-            } elseif ($soal->isIsian()) {
-                $teksJawaban = is_string($input) ? trim($input) : null;
-
-                JawabanKuis::updateOrCreate(
-                    [
-                        'hasil_kuis_id' => $hasilKuis->id,
-                        'soal_id'       => $soal->id,
-                    ],
-                    [
-                        'kuis_id'        => $kuis->id,
-                        'siswa_id'       => $hasilKuis->siswa_id,
-                        'pilihan_id'     => null,
-                        'teks_jawaban'   => $teksJawaban,
-                        'is_benar'       => null,          // Menunggu koreksi guru (tetap NULL)
-                        'poin_diperoleh' => null,          // Menunggu koreksi guru
-                    ]
-                );
+            // LANGKAH 1 (Canonical Lock Hierarchy Level 1): Kunci Baris Induk kuis
+            if ($kuis) {
+                Kuis::where('id', $kuis->id)->lockForUpdate()->first();
             }
-        }
 
-        $hasilKuis->update([
-            'selesai_at' => now(),
-        ]);
+            // LANGKAH 2 (Canonical Lock Hierarchy Level 2): Kunci Baris Induk hasil_kuis
+            $lockedHasil = HasilKuis::where('id', $hasilKuis->id)->lockForUpdate()->firstOrFail();
 
-        $this->hitungNilaiAkhir($hasilKuis);
+            $soalList = $kuis->soal()->with('pilihanJawaban')->orderBy('id')->get();
 
-        return $hasilKuis->fresh();
+            // LANGKAH 3 (Canonical Lock Hierarchy Level 3): Simpan / kunci jawaban_kuis
+            foreach ($soalList as $soal) {
+                $input = $jawabanInputs[$soal->id] ?? null;
+
+                if ($soal->isPilihanGanda()) {
+                    $pilihanId = is_numeric($input) ? (int) $input : null;
+                    $isBenar = false;
+                    $poinDiperoleh = 0;
+
+                    if ($pilihanId) {
+                        $pilihan = $soal->pilihanJawaban->firstWhere('id', $pilihanId);
+                        if ($pilihan && $pilihan->is_benar) {
+                            $isBenar = true;
+                            $poinDiperoleh = (float) $soal->poin;
+                        }
+                    }
+
+                    JawabanKuis::updateOrCreate(
+                        [
+                            'hasil_kuis_id' => $lockedHasil->id,
+                            'soal_id'       => $soal->id,
+                        ],
+                        [
+                            'kuis_id'        => $kuis->id,
+                            'siswa_id'       => $lockedHasil->siswa_id,
+                            'pilihan_id'     => $pilihanId,
+                            'teks_jawaban'   => null,
+                            'is_benar'       => $isBenar,
+                            'poin_diperoleh' => $poinDiperoleh,
+                        ]
+                    );
+                } elseif ($soal->isIsian()) {
+                    $teksJawaban = is_string($input) ? trim($input) : null;
+
+                    JawabanKuis::updateOrCreate(
+                        [
+                            'hasil_kuis_id' => $lockedHasil->id,
+                            'soal_id'       => $soal->id,
+                        ],
+                        [
+                            'kuis_id'        => $kuis->id,
+                            'siswa_id'       => $lockedHasil->siswa_id,
+                            'pilihan_id'     => null,
+                            'teks_jawaban'   => $teksJawaban,
+                            'is_benar'       => null,          // Menunggu koreksi guru (tetap NULL)
+                            'poin_diperoleh' => null,          // Menunggu koreksi guru
+                        ]
+                    );
+                }
+            }
+
+            $lockedHasil->update([
+                'selesai_at' => now(),
+            ]);
+
+            $this->hitungNilaiAkhir($lockedHasil);
+
+            return $lockedHasil->fresh();
+        });
     }
 
     /**
@@ -184,11 +197,17 @@ class KuisService
                 $payloadHash,
                 $isGuru
             ) {
-                // LANGKAH 1 (Canonical Lock Order): Kunci Baris Induk hasil_kuis terlebih dahulu
+                // LANGKAH 1 (Canonical Lock Hierarchy Level 1): Kunci Baris Induk kuis terlebih dahulu
+                $kuisId = $jawaban->kuis_id;
+                if ($kuisId) {
+                    Kuis::where('id', $kuisId)->lockForUpdate()->first();
+                }
+
+                // LANGKAH 2 (Canonical Lock Hierarchy Level 2): Kunci Baris Induk hasil_kuis
                 $hasilKuisId = $jawaban->hasil_kuis_id;
                 $parentHasil = HasilKuis::where('id', $hasilKuisId)->lockForUpdate()->firstOrFail();
 
-                // LANGKAH 2: Kunci Baris Anak jawaban_kuis (terurut ID jika jamak)
+                // LANGKAH 3 (Canonical Lock Hierarchy Level 3): Kunci Baris Anak jawaban_kuis (terurut ID jika jamak)
                 $targetJawaban = JawabanKuis::where('id', $jawaban->id)->lockForUpdate()->firstOrFail();
 
                 // LANGKAH 3: Pemeriksaan Idempotency ulang di bawah row lock

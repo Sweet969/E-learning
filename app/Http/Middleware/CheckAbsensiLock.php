@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\JadwalPertemuan;
+use App\Models\Pengaturan;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -20,12 +21,13 @@ class CheckAbsensiLock
 
         if ($jadwal instanceof JadwalPertemuan) {
             if (!$jadwal->isAbsensiTerbuka()) {
-                $jamSelesaiStr = substr($jadwal->jam_selesai, 0, 5);
-                $tanggalStr    = $jadwal->tanggal->format('d/m/Y');
+                $deadline = $jadwal->getBatasAbsensi();
+                $toleransi = Pengaturan::getBatasEditAbsensiJam();
+                $deadlineStr = $deadline->format('d/m/Y') . ' pukul ' . $deadline->format('H:i') . ' WIB';
 
-                $pesan = "Jadwal pertemuan ini telah berakhir pada {$tanggalStr} pukul {$jamSelesaiStr}. Absensi telah terkunci dan tidak dapat diubah lagi.";
+                $pesan = "Batas waktu pengisian/pengubahan absensi untuk pertemuan ini telah berakhir pada {$deadlineStr} (toleransi {$toleransi} jam setelah jadwal selesai). Absensi telah terkunci.";
 
-                if ($request->expectsJson()) {
+                if ($request->expectsJson() || $request->wantsJson()) {
                     return response()->json(['message' => $pesan], 403);
                 }
 

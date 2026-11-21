@@ -17,7 +17,16 @@
             <div class="card bg-light border p-4 mb-4 text-center">
                 <div class="text-muted small text-uppercase fw-semibold mb-1">Hasil Nilai Kuis (Percobaan {{ $hasilKuis->percobaan_ke }} / {{ $kuis->max_percobaan }})</div>
 
-                @if ($adaIsianPending)
+                @if (!$kuis->is_nilai_published)
+                    <div class="my-3">
+                        <span class="badge bg-secondary text-white fs-6 py-2 px-3">
+                            <i class="bi bi-clock-history me-1"></i> Nilai Belum Dipublikasikan
+                        </span>
+                        <p class="text-muted small mt-2 mb-0">
+                            Pengerjaan kuis Anda telah tersimpan dengan aman. Nilai kuis akan ditampilkan setelah guru pengampu mempublikasikan hasil kuis.
+                        </p>
+                    </div>
+                @elseif ($adaIsianPending)
                     <div class="my-3">
                         <span class="badge bg-warning text-dark fs-6 py-2 px-3">
                             <i class="bi bi-clock-history me-1"></i> Menunggu Koreksi Guru

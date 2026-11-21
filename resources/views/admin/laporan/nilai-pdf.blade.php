@@ -84,6 +84,12 @@
             <td><strong>Jumlah Siswa</strong></td>
             <td>: {{ count($rekapData['rekap'] ?? []) }} Orang</td>
         </tr>
+        @if (isset($selectedSiswa) && $selectedSiswa)
+        <tr>
+            <td><strong>Filter Siswa</strong></td>
+            <td colspan="3">: {{ $selectedSiswa->nip_nis }} — {{ $selectedSiswa->name }} (Laporan Individual)</td>
+        </tr>
+        @endif
     </table>
 
     <table class="data-table">
@@ -93,7 +99,12 @@
                 <th rowspan="2" style="width: 75px;">NIS</th>
                 <th rowspan="2" style="width: 130px;">Nama Siswa</th>
                 @foreach ($rekapData['pengajaranList'] as $p)
-                    <th colspan="6">{{ $p->mataPelajaran->nama }}</th>
+                    <th colspan="6">
+                        <div>{{ $p->mataPelajaran->nama }}</div>
+                        <div style="font-weight: normal; font-size: 8px; color: #475569;">
+                            Guru: {{ $p->guru?->name ?? '-' }}
+                        </div>
+                    </th>
                 @endforeach
             </tr>
             <tr>
@@ -108,7 +119,7 @@
             </tr>
         </thead>
         <tbody>
-            @foreach ($rekapData['rekap'] as $r)
+            @forelse ($rekapData['rekap'] as $r)
                 <tr>
                     <td>{{ $loop->iteration }}</td>
                     <td>{{ $r['siswa']->nip_nis }}</td>
@@ -125,7 +136,13 @@
                         <td style="font-weight: bold; background-color: #f0fdf4;">{{ $score['akhir'] ?? '-' }}</td>
                     @endforeach
                 </tr>
-            @endforeach
+            @empty
+                <tr>
+                    <td colspan="{{ 3 + count($rekapData['pengajaranList']) * 6 }}" style="padding: 15px; color: #64748b;">
+                        Tidak ada data nilai siswa yang ditemukan untuk kriteria filter ini.
+                    </td>
+                </tr>
+            @endforelse
         </tbody>
     </table>
 

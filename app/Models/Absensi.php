@@ -43,4 +43,9 @@ class Absensi extends Model
     {
         return $this->belongsTo(User::class, 'siswa_id');
     }
+
+    public function riwayatKoreksi()
+    {
+        return $this->hasMany(RiwayatKoreksiAbsensi::class, 'absensi_id')->orderByDesc('id');
+    }
 }

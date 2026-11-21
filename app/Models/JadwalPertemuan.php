@@ -70,13 +70,26 @@ class JadwalPertemuan extends Model
     }
 
     /**
-     * Cek apakah absensi masih bisa diisi/diedit (belum lewat jam_selesai).
+     * Dapatkan batas akhir toleransi pengisian/pengubahan absensi oleh guru.
+     * Dihitung dari waktu selesai jadwal ditambah toleransi dinamis dari Pengaturan (default 12 jam WIB).
+     */
+    public function getBatasAbsensi(): Carbon
+    {
+        $toleransiJam = Pengaturan::getBatasEditAbsensiJam();
+        $tanggalStr = $this->tanggal instanceof Carbon ? $this->tanggal->format('Y-m-d') : (string) $this->tanggal;
+        $jamSelesaiStr = (string) $this->jam_selesai;
+
+        $selesai = Carbon::parse($tanggalStr . ' ' . $jamSelesaiStr, 'Asia/Jakarta');
+        return $selesai->addHours($toleransiJam);
+    }
+
+    /**
+     * Cek apakah absensi masih bisa diisi/diedit (belum lewat batas toleransi absensi).
      */
     public function isAbsensiTerbuka(): bool
     {
-        $sekarang = now();
-        $selesai  = Carbon::parse($this->tanggal->format('Y-m-d') . ' ' . $this->jam_selesai);
-        return $sekarang->lessThanOrEqualTo($selesai);
+        $sekarang = now('Asia/Jakarta');
+        return $sekarang->lessThanOrEqualTo($this->getBatasAbsensi());
     }
 
     /**
@@ -120,5 +133,10 @@ class JadwalPertemuan extends Model
     public function absensi()
     {
         return $this->hasMany(Absensi::class);
+    }
+
+    public function riwayatKoreksiAbsensi()
+    {
+        return $this->hasMany(RiwayatKoreksiAbsensi::class, 'jadwal_pertemuan_id')->orderByDesc('id');
     }
 }

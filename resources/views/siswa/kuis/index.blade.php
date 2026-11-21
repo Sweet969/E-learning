@@ -108,14 +108,22 @@
                                 </span>
                             </td>
                             <td>
-                                @if ($bestScore !== null)
-                                    <span class="badge bg-success fs-6 py-1 px-2 d-inline-flex align-items-center gap-1">
-                                        <i class="bi bi-award"></i> {{ $bestScore }}
-                                    </span>
-                                @elseif ($attemptCount > 0)
-                                    <span class="badge bg-warning text-dark">Menunggu Nilai</span>
+                                @if ($k->is_nilai_published)
+                                    @if ($bestScore !== null)
+                                        <span class="badge bg-success fs-6 py-1 px-2 d-inline-flex align-items-center gap-1">
+                                            <i class="bi bi-award"></i> {{ $bestScore }}
+                                        </span>
+                                    @elseif ($attemptCount > 0)
+                                        <span class="badge bg-warning text-dark">Menunggu Nilai</span>
+                                    @else
+                                        <span class="text-muted small">-</span>
+                                    @endif
                                 @else
-                                    <span class="text-muted small">-</span>
+                                    @if ($attemptCount > 0)
+                                        <span class="badge bg-secondary text-white">Belum Dipublikasikan</span>
+                                    @else
+                                        <span class="text-muted small">-</span>
+                                    @endif
                                 @endif
                             </td>
                             <td class="text-center">

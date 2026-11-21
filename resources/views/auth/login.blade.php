@@ -17,6 +17,13 @@
             <div class="card-body p-4">
                 <h5 class="card-title fw-bold mb-3 text-center">Masuk ke Akun Anda</h5>
 
+                @if (request()->query('expired'))
+                    <div class="alert alert-warning alert-dismissible fade show py-2 small" role="alert">
+                        <i class="bi bi-clock-history me-1"></i> Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali.
+                        <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                @endif
+
                 @if (session('success'))
                     <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
                         <i class="bi bi-check-circle-fill me-1"></i> {{ session('success') }}

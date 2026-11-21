@@ -99,6 +99,9 @@
     <!-- Footer -->
     @include('layouts._footer')
 
+    <!-- Idle Warning Modal (R10) -->
+    @include('layouts._idle-modal')
+
     @stack('scripts')
 </body>
 </html>

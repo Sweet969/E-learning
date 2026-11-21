@@ -24,7 +24,7 @@
 
 <x-card class="mb-4">
     <form method="GET" action="{{ route('admin.laporan.nilai') }}" class="row g-2">
-        <div class="col-md-4">
+        <div class="col-md-3">
             <label class="form-label small fw-semibold">Tahun Ajaran <span class="text-danger">*</span></label>
             <select name="tahun_ajaran_id" class="form-select form-select-sm" required onchange="this.form.submit()">
                 @foreach ($tahunAjaranList as $ta)
@@ -35,7 +35,7 @@
             </select>
         </div>
 
-        <div class="col-md-4">
+        <div class="col-md-3">
             <label class="form-label small fw-semibold">Rombel Kelas <span class="text-danger">*</span></label>
             <select name="kelas_id" class="form-select form-select-sm" required onchange="this.form.submit()">
                 @foreach ($kelasList as $k)
@@ -46,7 +46,7 @@
             </select>
         </div>
 
-        <div class="col-md-4">
+        <div class="col-md-3">
             <label class="form-label small fw-semibold">Mata Pelajaran (Opsional)</label>
             <select name="pengajaran_id" class="form-select form-select-sm" onchange="this.form.submit()">
                 <option value="">Semua Mata Pelajaran</option>
@@ -57,11 +57,34 @@
                 @endforeach
             </select>
         </div>
+
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Siswa (Opsional)</label>
+            <select name="siswa_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">Semua Siswa</option>
+                @foreach ($siswaFilterList as $s)
+                    <option value="{{ $s->id }}" {{ $selectedSiswaId == $s->id ? 'selected' : '' }}>
+                        {{ $s->nip_nis }} - {{ $s->name }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
     </form>
 </x-card>
 
 <x-card>
     @if ($activeKelasId && isset($rekapData['rekap']) && count($rekapData['rekap']) > 0)
+        @if ($selectedSiswa)
+            <div class="alert alert-info py-2 px-3 small d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <i class="bi bi-person-badge me-1"></i> Menampilkan laporan nilai individual untuk siswa:
+                    <strong>{{ $selectedSiswa->nip_nis }} — {{ $selectedSiswa->name }}</strong>
+                </div>
+                <a href="{{ route('admin.laporan.nilai', request()->except('siswa_id')) }}" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 11px;">
+                    <i class="bi bi-x-circle me-1"></i> Reset Filter Siswa
+                </a>
+            </div>
+        @endif
         <div class="table-responsive">
             <table class="table table-bordered table-hover align-middle mb-0">
                 <thead class="table-light text-center">
@@ -70,7 +93,12 @@
                         <th rowspan="2" style="width: 120px;">NIS</th>
                         <th rowspan="2">Nama Siswa</th>
                         @foreach ($rekapData['pengajaranList'] as $p)
-                            <th colspan="6">{{ $p->mataPelajaran->nama }}</th>
+                            <th colspan="6">
+                                <div>{{ $p->mataPelajaran->nama }}</div>
+                                <div class="text-muted fw-normal" style="font-size: 11px;">
+                                    Guru: {{ $p->guru?->name ?? '-' }}
+                                </div>
+                            </th>
                         @endforeach
                     </tr>
                     <tr style="font-size: 11px;">
@@ -113,7 +141,11 @@
     @else
         <div class="text-center py-5 text-muted">
             <i class="bi bi-file-earmark-bar-graph fs-1 d-block mb-2 text-secondary"></i>
-            Silakan pilih tahun ajaran dan kelas untuk melihat laporan rekap nilai.
+            @if ($activeKelasId)
+                Tidak ada data nilai siswa yang ditemukan untuk kriteria filter yang dipilih.
+            @else
+                Silakan pilih tahun ajaran dan kelas untuk melihat laporan rekap nilai.
+            @endif
         </div>
     @endif
 </x-card>

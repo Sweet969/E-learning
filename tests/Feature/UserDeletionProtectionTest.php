@@ -287,6 +287,32 @@ class UserDeletionProtectionTest extends TestCase
         ]);
 
         $jadwal = JadwalPertemuan::first();
+        $createdJadwal = false;
+
+        if (!$jadwal) {
+            $ta = TahunAjaran::where('is_aktif', true)->first() ?? TahunAjaran::first();
+            $guru = User::where('role', 'guru')->first();
+            $kelas = Kelas::first();
+            $mapel = MataPelajaran::first();
+
+            $pengajaran = Pengajaran::firstOrCreate([
+                'guru_id'           => $guru->id,
+                'kelas_id'          => $kelas->id,
+                'mata_pelajaran_id' => $mapel->id,
+                'tahun_ajaran_id'   => $ta->id,
+            ]);
+
+            $jadwal = JadwalPertemuan::create([
+                'pengajaran_id'     => $pengajaran->id,
+                'pertemuan_ke'      => 1,
+                'tanggal'           => now()->toDateString(),
+                'jam_mulai'         => '08:00',
+                'jam_selesai'       => '09:30',
+                'topik'             => 'Topik Uji Deletion',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+            ]);
+            $createdJadwal = true;
+        }
 
         $absensi = Absensi::create([
             'jadwal_pertemuan_id' => $jadwal->id,
@@ -303,6 +329,9 @@ class UserDeletionProtectionTest extends TestCase
             $this->assertDatabaseHas('users', ['id' => $siswa->id, 'deleted_at' => null]);
         } finally {
             $absensi->forceDelete();
+            if ($createdJadwal && $jadwal) {
+                $jadwal->forceDelete();
+            }
         }
     }
 

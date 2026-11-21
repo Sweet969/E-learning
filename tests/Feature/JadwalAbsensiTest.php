@@ -133,10 +133,38 @@ class JadwalAbsensiTest extends TestCase
         return $k;
     }
 
+    protected function getOrCreateKelasLain(int $excludeKelasId): Kelas
+    {
+        $kelas = Kelas::where('id', '!=', $excludeKelasId)->first();
+        if (!$kelas) {
+            $kelas = $this->trackKelas(Kelas::create([
+                'tahun_ajaran_id' => $this->ta->id,
+                'jenjang'         => 'SMP',
+                'tingkat'         => 'VIII',
+                'nama'            => 'B',
+                'wali_kelas_id'   => null,
+            ]));
+        }
+        return $kelas;
+    }
+
     protected function trackMapel(MataPelajaran $m): MataPelajaran
     {
         $this->createdMapelIds[] = $m->id;
         return $m;
+    }
+
+    protected function getOrCreateMapelLain(int $excludeMapelId): MataPelajaran
+    {
+        $mapel = MataPelajaran::where('id', '!=', $excludeMapelId)->first();
+        if (!$mapel) {
+            $mapel = $this->trackMapel(MataPelajaran::create([
+                'kode'      => 'MAPEL_TEST_2',
+                'nama'      => 'Mapel Test 2',
+                'deskripsi' => 'Deskripsi Mapel Test 2',
+            ]));
+        }
+        return $mapel;
     }
 
     protected function trackPengajaran(Pengajaran $p): Pengajaran
@@ -1786,7 +1814,7 @@ class JadwalAbsensiTest extends TestCase
             'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
         ]));
 
-        $kelasLain = Kelas::where('id', '!=', $this->pengajaran1->kelas_id)->first();
+        $kelasLain = $this->getOrCreateKelasLain($this->pengajaran1->kelas_id);
         $pengajaranLain = Pengajaran::create([
             'guru_id'           => $this->guru1->id,
             'kelas_id'          => $kelasLain->id,
@@ -1865,8 +1893,8 @@ class JadwalAbsensiTest extends TestCase
             'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
         ]));
 
-        $kelasLain = Kelas::where('id', '!=', $this->pengajaran1->kelas_id)->first();
-        $mapelLain = MataPelajaran::where('id', '!=', $this->pengajaran1->mata_pelajaran_id)->first();
+        $kelasLain = $this->getOrCreateKelasLain($this->pengajaran1->kelas_id);
+        $mapelLain = $this->getOrCreateMapelLain($this->pengajaran1->mata_pelajaran_id);
         $pengajaranBeda = Pengajaran::create([
             'guru_id'           => $this->guru2->id,
             'kelas_id'          => $kelasLain->id,
@@ -2195,9 +2223,9 @@ class JadwalAbsensiTest extends TestCase
     {
         $validTanggal = Carbon::parse($this->ta->tanggal_mulai)->addDays(40)->format('Y-m-d');
 
-        $kelasLain = Kelas::where('id', '!=', $this->pengajaran1->kelas_id)->first();
+        $kelasLain = $this->getOrCreateKelasLain($this->pengajaran1->kelas_id);
         $guruLain = User::where('role', 'guru')->where('id', '!=', $this->pengajaran1->guru_id)->first();
-        $mapelLain = MataPelajaran::where('id', '!=', $this->pengajaran1->mata_pelajaran_id)->first();
+        $mapelLain = $this->getOrCreateMapelLain($this->pengajaran1->mata_pelajaran_id);
 
         $pengajaranLain = Pengajaran::firstOrCreate([
             'guru_id'           => $guruLain->id,
@@ -2236,9 +2264,9 @@ class JadwalAbsensiTest extends TestCase
     {
         $validTanggal = Carbon::now()->addDays(5)->format('Y-m-d');
 
-        $kelasLain = Kelas::where('id', '!=', $this->pengajaran1->kelas_id)->first();
+        $kelasLain = $this->getOrCreateKelasLain($this->pengajaran1->kelas_id);
         $guruLain = User::where('role', 'guru')->where('id', '!=', $this->pengajaran1->guru_id)->first();
-        $mapelLain = MataPelajaran::where('id', '!=', $this->pengajaran1->mata_pelajaran_id)->first();
+        $mapelLain = $this->getOrCreateMapelLain($this->pengajaran1->mata_pelajaran_id);
 
         $pengajaranLain = Pengajaran::firstOrCreate([
             'guru_id'           => $guruLain->id,
@@ -2286,9 +2314,9 @@ class JadwalAbsensiTest extends TestCase
     {
         $validTanggal = Carbon::parse($this->ta->tanggal_mulai)->addDays(41)->format('Y-m-d');
 
-        $kelasLain = Kelas::where('id', '!=', $this->pengajaran1->kelas_id)->first();
+        $kelasLain = $this->getOrCreateKelasLain($this->pengajaran1->kelas_id);
         $guruLain = User::where('role', 'guru')->where('id', '!=', $this->pengajaran1->guru_id)->first();
-        $mapelLain = MataPelajaran::where('id', '!=', $this->pengajaran1->mata_pelajaran_id)->first();
+        $mapelLain = $this->getOrCreateMapelLain($this->pengajaran1->mata_pelajaran_id);
 
         $pengajaranLain = Pengajaran::firstOrCreate([
             'guru_id'           => $guruLain->id,
@@ -2325,9 +2353,9 @@ class JadwalAbsensiTest extends TestCase
     {
         $validTanggal = Carbon::parse($this->ta->tanggal_mulai)->addDays(42)->format('Y-m-d');
 
-        $kelasLain = Kelas::where('id', '!=', $this->pengajaran1->kelas_id)->first();
+        $kelasLain = $this->getOrCreateKelasLain($this->pengajaran1->kelas_id);
         $guruLain = User::where('role', 'guru')->where('id', '!=', $this->pengajaran1->guru_id)->first();
-        $mapelLain = MataPelajaran::where('id', '!=', $this->pengajaran1->mata_pelajaran_id)->first();
+        $mapelLain = $this->getOrCreateMapelLain($this->pengajaran1->mata_pelajaran_id);
 
         $pengajaran3 = Pengajaran::firstOrCreate([
             'guru_id'           => $guruLain->id,
@@ -2713,8 +2741,8 @@ class JadwalAbsensiTest extends TestCase
         $mapelId = (int) $pengajaran->mata_pelajaran_id;
 
         $otherGuru = $this->guru2;
-        $otherKelas = Kelas::where('id', '!=', $kelasId)->firstOrFail();
-        $otherMapel = MataPelajaran::where('id', '!=', $mapelId)->firstOrFail();
+        $otherKelas = $this->getOrCreateKelasLain($kelasId);
+        $otherMapel = $this->getOrCreateMapelLain($mapelId);
         $otherTa = $this->trackTahunAjaran(TahunAjaran::create([
             'nama' => '2025/2026',
             'semester' => 'ganjil',

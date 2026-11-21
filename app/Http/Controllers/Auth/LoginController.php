@@ -16,7 +16,16 @@ class LoginController extends Controller
     public function showLoginForm(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return match (Auth::user()->role) {
+            $user = Auth::user();
+            if (!$user->is_active) {
+                Auth::logout();
+                request()->session()->invalidate();
+                request()->session()->regenerateToken();
+
+                return view('auth.login')->with('error', 'Akun Anda dinonaktifkan. Silakan hubungi Administrator sekolah.');
+            }
+
+            return match ($user->role) {
                 'admin' => redirect()->route('admin.dashboard'),
                 'guru'  => redirect()->route('guru.dashboard'),
                 'siswa' => redirect()->route('siswa.dashboard'),
@@ -57,6 +66,7 @@ class LoginController extends Controller
             }
 
             $request->session()->regenerate();
+            $request->session()->put('last_activity', now()->timestamp);
 
             return match ($user->role) {
                 'admin' => redirect()->intended(route('admin.dashboard')),

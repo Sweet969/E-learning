@@ -19,14 +19,21 @@ class Kuis extends Model
         'max_percobaan',
         'waktu_mulai',
         'waktu_selesai',
+        'is_nilai_published',
     ];
 
     protected $casts = [
-        'durasi_menit'  => 'integer',
-        'max_percobaan' => 'integer',
-        'waktu_mulai'   => 'datetime',
-        'waktu_selesai' => 'datetime',
+        'durasi_menit'       => 'integer',
+        'max_percobaan'      => 'integer',
+        'waktu_mulai'        => 'datetime',
+        'waktu_selesai'      => 'datetime',
+        'is_nilai_published' => 'boolean',
     ];
+
+    public function isNilaiPublished(): bool
+    {
+        return (bool) $this->is_nilai_published;
+    }
 
     public function isAktif(): bool
     {

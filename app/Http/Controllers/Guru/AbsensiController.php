@@ -305,14 +305,27 @@ class AbsensiController extends Controller
     }
 
     /**
-     * Simpan absensi siswa (diproteksi oleh CheckAbsensiLock).
+     * Simpan absensi siswa (diproteksi oleh CheckAbsensiLock dan pengecekan ganda controller).
      */
-    public function simpan(Request $request, JadwalPertemuan $jadwal): RedirectResponse
+    public function simpan(Request $request, JadwalPertemuan $jadwal): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $guru = Auth::user();
 
         if ($jadwal->pengajaran->guru_id !== $guru->id) {
             abort(403, 'Anda tidak memiliki hak akses untuk mengelola absensi jadwal ini.');
+        }
+
+        if (!$jadwal->isAbsensiTerbuka()) {
+            $deadline = $jadwal->getBatasAbsensi();
+            $toleransi = \App\Models\Pengaturan::getBatasEditAbsensiJam();
+            $deadlineStr = $deadline->format('d/m/Y') . ' pukul ' . $deadline->format('H:i') . ' WIB';
+            $pesan = "Batas waktu pengisian/pengubahan absensi untuk pertemuan ini telah berakhir pada {$deadlineStr} (toleransi {$toleransi} jam setelah jadwal selesai). Absensi telah terkunci.";
+
+            if ($request->expectsJson() || $request->wantsJson()) {
+                return response()->json(['message' => $pesan], 403);
+            }
+
+            return back()->with('error', $pesan);
         }
 
         $tahunAjaranAktif = TahunAjaran::where('is_aktif', true)->first();

@@ -134,10 +134,18 @@ class TimezoneStatusJadwalTest extends TestCase
         $this->assertTrue($jadwal->isAbsensiTerbuka(), 'Pada 14:00:00 absensi masih terbuka dengan toleransi lessThanOrEqualTo');
 
         // Titik 6: 14:00:01 WIB (1 detik setelah jam selesai)
-        // Status jadwal: 'selesai' | Absensi: Tertutup (terkunci ketat)
+        // Status jadwal: 'selesai' | Absensi: Tetap terbuka dalam batas toleransi 12 jam (R1)
         Carbon::setTestNow(Carbon::parse("{$testDate} 14:00:01", 'Asia/Jakarta'));
         $this->assertSame('selesai', $jadwal->status, 'Pada 14:00:01 status jadwal harus selesai');
-        $this->assertFalse($jadwal->isAbsensiTerbuka(), 'Pada 14:00:01 absensi harus tertutup (terkunci)');
+        $this->assertTrue($jadwal->isAbsensiTerbuka(), 'Pada 14:00:01 absensi masih terbuka dalam toleransi 12 jam');
+
+        // Titik 7: 02:00:00 WIB hari berikutnya (Tepat 12 jam toleransi batas akhir)
+        Carbon::setTestNow(Carbon::parse("2026-11-13 02:00:00", 'Asia/Jakarta'));
+        $this->assertTrue($jadwal->isAbsensiTerbuka(), 'Pada batas toleransi 12 jam (02:00:00) absensi masih terbuka');
+
+        // Titik 8: 02:00:01 WIB hari berikutnya (1 detik setelah batas toleransi 12 jam berakhir)
+        Carbon::setTestNow(Carbon::parse("2026-11-13 02:00:01", 'Asia/Jakarta'));
+        $this->assertFalse($jadwal->isAbsensiTerbuka(), 'Pada 02:00:01 absensi harus tertutup (terkunci)');
     }
 
     /**
@@ -240,14 +248,28 @@ class TimezoneStatusJadwalTest extends TestCase
             'status'              => 'hadir',
         ]);
 
-        // 2. Pada 14:00:01 (1 detik setelah jam selesai), pengiriman absensi dicegat oleh CheckAbsensiLock
+        // 2. Pada 14:00:01 (1 detik setelah jam selesai), pengiriman absensi masih diperbolehkan (toleransi 12 jam R1)
         Carbon::setTestNow(Carbon::parse("{$testDate} 14:00:01", 'Asia/Jakarta'));
+
+        $responseWithinTolerance = $this->actingAs($this->guru1)->post(route('guru.absensi.simpan', $jadwal), [
+            'absensi' => [
+                $this->siswa1->id => [
+                    'status'     => 'hadir',
+                    'keterangan' => 'Hadir dalam masa toleransi 12 jam',
+                ],
+            ],
+        ]);
+        $responseWithinTolerance->assertRedirect(route('guru.absensi.index', ['pengajaran_id' => $jadwal->pengajaran_id]));
+        $responseWithinTolerance->assertSessionHas('success');
+
+        // 3. Pada 02:00:01 WIB hari berikutnya (1 detik setelah 12 jam toleransi berakhir), dicegat CheckAbsensiLock
+        Carbon::setTestNow(Carbon::parse("2026-11-13 02:00:01", 'Asia/Jakarta'));
 
         $responseLocked = $this->actingAs($this->guru1)->post(route('guru.absensi.simpan', $jadwal), [
             'absensi' => [
                 $this->siswa1->id => [
                     'status'     => 'izin',
-                    'keterangan' => 'Mencoba ubah setelah terkunci 14:00:01',
+                    'keterangan' => 'Mencoba ubah setelah terkunci 02:00:01',
                 ],
             ],
         ]);

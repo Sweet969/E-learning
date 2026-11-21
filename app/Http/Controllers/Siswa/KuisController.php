@@ -61,39 +61,52 @@ class KuisController extends Controller
             abort(403, 'Anda tidak terdaftar di kelas untuk kuis ini.');
         }
 
-        // 1. Prioritaskan pengecekan sesi kuis yang sedang berjalan dan belum selesai
-        $existingSession = HasilKuis::where('kuis_id', $kuis->id)
-            ->where('siswa_id', $user->id)
-            ->whereNull('selesai_at')
-            ->first();
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($kuis, $user) {
+            // Level 1 Lock: Kuis (menjaga serialisasi terhadap publikasi dan perubahan kuis)
+            $lockedKuis = Kuis::where('id', $kuis->id)->lockForUpdate()->firstOrFail();
 
-        if ($existingSession) {
-            // Cek apakah waktu sudah kedaluwarsa
-            $deadline = $existingSession->mulai_at->copy()->addMinutes($kuis->durasi_menit);
-            if (now()->greaterThan($deadline)) {
-                $existingSession->update(['selesai_at' => now()]);
-                app(KuisService::class)->hitungNilaiAkhir($existingSession);
-            } else {
-                // Lanjutkan sesi aktif yang masih berjalan
-                return redirect()->route('siswa.kuis.kerjakan', [$kuis, $existingSession]);
+            // 1. Prioritaskan pengecekan sesi kuis yang sedang berjalan dan belum selesai (Level 2 Lock)
+            $existingSession = HasilKuis::where('kuis_id', $lockedKuis->id)
+                ->where('siswa_id', $user->id)
+                ->whereNull('selesai_at')
+                ->lockForUpdate()
+                ->first();
+
+            if ($existingSession) {
+                // Cek apakah waktu sudah kedaluwarsa
+                $deadline = $existingSession->mulai_at->copy()->addMinutes($lockedKuis->durasi_menit);
+                if (now()->greaterThan($deadline)) {
+                    $existingSession->update(['selesai_at' => now()]);
+                    app(KuisService::class)->hitungNilaiAkhir($existingSession);
+                } else {
+                    // Lanjutkan sesi aktif yang masih berjalan
+                    return redirect()->route('siswa.kuis.kerjakan', [$lockedKuis, $existingSession]);
+                }
             }
-        }
 
-        // 2. Jika tidak ada sesi aktif, baru validasi kelayakan membuat percobaan baru
-        if (!$kuis->canAttempt($user->id)) {
-            return back()->with('error', 'Anda tidak dapat memulai kuis ini (periode kuis belum/sudah berakhir atau batas percobaan telah habis).');
-        }
+            // Validasi apakah kuis sudah dipublikasikan (tidak boleh memulai attempt baru setelah publikasi)
+            if ($lockedKuis->is_nilai_published) {
+                return redirect()->route('siswa.kuis.index')
+                    ->with('error', 'Kuis ini telah selesai dan nilainya telah dipublikasikan.');
+            }
 
-        $attemptNumber = $kuis->getJumlahPercobaanSiswa($user->id) + 1;
+            // 2. Jika tidak ada sesi aktif, baru validasi kelayakan membuat percobaan baru
+            if (!$lockedKuis->canAttempt($user->id)) {
+                return redirect()->route('siswa.kuis.index')
+                    ->with('error', 'Anda tidak dapat memulai kuis ini (periode kuis belum/sudah berakhir atau batas percobaan telah habis).');
+            }
 
-        $hasilKuis = HasilKuis::create([
-            'kuis_id' => $kuis->id,
-            'siswa_id' => $user->id,
-            'percobaan_ke' => $attemptNumber,
-            'mulai_at' => now(),
-        ]);
+            $attemptNumber = $lockedKuis->getJumlahPercobaanSiswa($user->id) + 1;
 
-        return redirect()->route('siswa.kuis.kerjakan', [$kuis, $hasilKuis]);
+            $hasilKuis = HasilKuis::create([
+                'kuis_id'      => $lockedKuis->id,
+                'siswa_id'     => $user->id,
+                'percobaan_ke' => $attemptNumber,
+                'mulai_at'     => now(),
+            ]);
+
+            return redirect()->route('siswa.kuis.kerjakan', [$lockedKuis, $hasilKuis]);
+        });
     }
 
     public function kerjakan(Kuis $kuis, HasilKuis $hasilKuis)

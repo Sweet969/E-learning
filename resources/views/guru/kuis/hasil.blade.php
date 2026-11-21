@@ -22,6 +22,67 @@
     </div>
 </div>
 
+<div class="card border-0 shadow-sm mb-4 {{ $kuis->is_nilai_published ? 'border-start border-success border-4' : 'border-start border-warning border-4' }}">
+    <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3 p-3">
+        <div class="d-flex align-items-center gap-3">
+            @if ($kuis->is_nilai_published)
+                <div class="rounded-circle bg-success-subtle text-success p-2 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                    <i class="bi bi-check-circle fs-4"></i>
+                </div>
+                <div>
+                    <div class="fw-bold text-success d-flex align-items-center gap-2">
+                        <span>Nilai Kuis Sudah Dipublikasikan</span>
+                        <span class="badge bg-success">Publik</span>
+                    </div>
+                    <div class="text-muted small">Nilai kuis saat ini sudah dapat dilihat oleh siswa pada rekapitulasi nilai dan rapor.</div>
+                </div>
+            @else
+                <div class="rounded-circle bg-warning-subtle text-warning p-2 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                    <i class="bi bi-eye-slash fs-4"></i>
+                </div>
+                <div>
+                    <div class="fw-bold text-dark d-flex align-items-center gap-2">
+                        <span>Nilai Kuis Belum Dipublikasikan</span>
+                        <span class="badge bg-secondary">Draft</span>
+                    </div>
+                    <div class="text-muted small">
+                        @if ($canPublish)
+                            Semua jawaban telah dinilai. Klik tombol publikasikan agar nilai tampil pada rekap nilai siswa.
+                        @elseif ($totalPeserta === 0)
+                            Belum ada siswa yang mengerjakan kuis ini.
+                        @else
+                            Masih ada butir isian yang perlu dikoreksi sebelum nilai dapat dipublikasikan.
+                        @endif
+                    </div>
+                </div>
+            @endif
+        </div>
+        <div>
+            @if ($kuis->is_nilai_published)
+                <form method="POST" action="{{ route('guru.kuis.unpublish', $kuis) }}" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan publikasi nilai kuis ini? Nilai tidak akan tampil pada rekap nilai siswa.')">
+                    @csrf
+                    <button type="submit" class="btn btn-outline-danger btn-sm px-3">
+                        <i class="bi bi-eye-slash me-1"></i> Batalkan Publikasi
+                    </button>
+                </form>
+            @else
+                @if ($canPublish)
+                    <form method="POST" action="{{ route('guru.kuis.publish', $kuis) }}" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin mempublikasikan nilai kuis ini kepada siswa?')">
+                        @csrf
+                        <button type="submit" class="btn btn-success btn-sm px-3">
+                            <i class="bi bi-check-circle me-1"></i> Publikasikan Nilai Kuis
+                        </button>
+                    </form>
+                @else
+                    <button type="button" class="btn btn-secondary btn-sm px-3" disabled title="{{ $totalPeserta === 0 ? 'Belum ada peserta yang mengerjakan' : 'Masih ada jawaban isian yang belum dinilai' }}">
+                        <i class="bi bi-check-circle me-1"></i> Publikasikan Nilai Kuis
+                    </button>
+                @endif
+            @endif
+        </div>
+    </div>
+</div>
+
 <div class="row g-3 mb-4">
     <div class="col-md-3">
         <div class="card border p-3 bg-white h-100">

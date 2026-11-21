@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\KoreksiNilaiController as AdminKoreksiNilaiContro
 use App\Http\Controllers\Admin\LaporanController as AdminLaporanController;
 use App\Http\Controllers\Admin\MataPelajaranController;
 use App\Http\Controllers\Admin\PengajaranController;
+use App\Http\Controllers\Admin\PengaturanController as AdminPengaturanController;
 use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\TahunAjaranController;
 use App\Http\Controllers\Auth\LoginController;
@@ -42,7 +43,15 @@ use Illuminate\Support\Facades\Route;
 // Root redirect
 Route::get('/', function () {
     if (Auth::check()) {
-        return match (Auth::user()->role) {
+        $user = Auth::user();
+        if (!$user->is_active) {
+            Auth::logout();
+            request()->session()->invalidate();
+            request()->session()->regenerateToken();
+            return redirect()->route('login')->with('error', 'Akun Anda dinonaktifkan. Silakan hubungi Administrator sekolah.');
+        }
+
+        return match ($user->role) {
             'admin' => redirect()->route('admin.dashboard'),
             'guru'  => redirect()->route('guru.dashboard'),
             'siswa' => redirect()->route('siswa.dashboard'),
@@ -104,10 +113,13 @@ Route::middleware(['auth', 'role:admin'])
         Route::post('jadwal/{jadwal}/batalkan', [JadwalPertemuanController::class, 'batalkan'])->name('jadwal.batalkan');
         Route::resource('jadwal', JadwalPertemuanController::class)->parameters(['jadwal' => 'jadwal'])->except(['show']);
 
-        // 7. Laporan Absensi
+        // 7. Laporan Absensi & Koreksi Presensi Admin (R7)
         Route::get('laporan/absensi', [AdminLaporanController::class, 'absensi'])->name('laporan.absensi');
         Route::get('laporan/absensi/pdf', [AdminLaporanController::class, 'exportAbsensiPdf'])->name('laporan.absensi.pdf');
         Route::get('laporan/absensi/excel', [AdminLaporanController::class, 'exportAbsensiExcel'])->name('laporan.absensi.excel');
+        Route::put('laporan/absensi/{jadwal}/koreksi', [AdminLaporanController::class, 'koreksiAbsensi'])->name('laporan.absensi.koreksi');
+        Route::post('laporan/absensi/{jadwal}/koreksi', [AdminLaporanController::class, 'koreksiAbsensi'])->name('laporan.absensi.koreksi.post');
+        Route::get('laporan/absensi/{jadwal}/riwayat', [AdminLaporanController::class, 'riwayatAbsensi'])->name('laporan.absensi.riwayat');
 
         // 8. Laporan Nilai
         Route::get('laporan/nilai', [AdminLaporanController::class, 'nilai'])->name('laporan.nilai');
@@ -121,6 +133,13 @@ Route::middleware(['auth', 'role:admin'])
             Route::post('tugas/{pengumpulan}', [AdminKoreksiNilaiController::class, 'koreksiTugas'])->name('tugas.update');
             Route::get('kuis/{jawaban}/riwayat', [AdminKoreksiNilaiController::class, 'riwayatKuis'])->name('kuis.riwayat');
             Route::post('kuis/{jawaban}', [AdminKoreksiNilaiController::class, 'koreksiKuis'])->name('kuis.update');
+        });
+
+        // 9. Pengaturan Sistem (R1)
+        Route::prefix('pengaturan')->name('pengaturan.')->group(function () {
+            Route::get('absensi', [AdminPengaturanController::class, 'absensi'])->name('absensi');
+            Route::put('absensi', [AdminPengaturanController::class, 'updateAbsensi'])->name('absensi.update');
+            Route::post('absensi', [AdminPengaturanController::class, 'updateAbsensi'])->name('absensi.store');
         });
     });
 
@@ -169,6 +188,8 @@ Route::middleware(['auth', 'role:guru'])
         Route::get('kuis/{kuis}/hasil/{hasilKuis}', [GuruKuisController::class, 'detailHasil'])->name('kuis.hasil.detail');
         Route::post('kuis/{kuis}/hasil/nilai/{jawaban}', [GuruKuisController::class, 'nilaiIsian'])->name('kuis.nilai.isian');
         Route::get('kuis/{kuis}/jawaban/{jawaban}/riwayat', [GuruKuisController::class, 'riwayatNilai'])->name('kuis.riwayat-nilai');
+        Route::post('kuis/{kuis}/publish', [GuruKuisController::class, 'publish'])->name('kuis.publish');
+        Route::post('kuis/{kuis}/unpublish', [GuruKuisController::class, 'unpublish'])->name('kuis.unpublish');
         Route::resource('kuis', GuruKuisController::class)->parameters(['kuis' => 'kuis'])->except(['show']);
 
         // Nilai Guru
@@ -236,7 +257,7 @@ Route::middleware(['auth', 'role:siswa'])
 // ==========================================
 // SHARED AUTHENTICATED ROUTES
 // ==========================================
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'role:admin,guru,siswa'])->group(function () {
     // Profil Pengguna & Ganti Password Mandiri (Revisi R9)
     Route::get('profil', [ProfileController::class, 'show'])->name('profil.show');
     Route::put('profil', [ProfileController::class, 'updateProfile'])->name('profil.update');
@@ -246,4 +267,12 @@ Route::middleware('auth')->group(function () {
     Route::get('notifikasi', [NotifikasiController::class, 'index'])->name('notifikasi.index');
     Route::get('notifikasi/{notifikasi}/baca', [NotifikasiController::class, 'baca'])->name('notifikasi.baca');
     Route::post('notifikasi/tandai-semua', [NotifikasiController::class, 'tandaiSemuaDibaca'])->name('notifikasi.tandai-semua');
+
+    // Session Management & Keep-Alive (R10)
+    Route::post('session/refresh', [App\Http\Controllers\Auth\SessionController::class, 'refresh'])
+        ->middleware('throttle:60,1')
+        ->name('session.refresh');
+    Route::get('session/check', [App\Http\Controllers\Auth\SessionController::class, 'check'])
+        ->middleware('throttle:60,1')
+        ->name('session.check');
 });

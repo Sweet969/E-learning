@@ -13,6 +13,7 @@ use App\Models\Pengajaran;
 use App\Models\PilihanJawaban;
 use App\Models\SoalKuis;
 use App\Services\KuisService;
+use App\Services\NilaiService;
 use Illuminate\Http\Request;
 
 class KuisController extends Controller
@@ -175,9 +176,9 @@ class KuisController extends Controller
             ->with('success', 'Butir soal kuis berhasil dihapus.');
     }
 
-    public function hasil(Kuis $kuis)
+    public function hasil(Kuis $kuis, NilaiService $nilaiService)
     {
-        if ($kuis->pengajaran->guru_id !== auth()->id()) {
+        if (!$kuis->pengajaran || (int) $kuis->pengajaran->guru_id !== (int) auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
         }
 
@@ -191,6 +192,7 @@ class KuisController extends Controller
         $nilaiRataRata = $kuis->hasilKuis()->whereNotNull('nilai')->avg('nilai');
         $nilaiTertinggi = $kuis->hasilKuis()->whereNotNull('nilai')->max('nilai');
         $nilaiTerendah = $kuis->hasilKuis()->whereNotNull('nilai')->min('nilai');
+        $canPublish = $nilaiService->canPublishNilaiKuis($kuis);
 
         return view('guru.kuis.hasil', compact(
             'kuis',
@@ -198,8 +200,45 @@ class KuisController extends Controller
             'totalPeserta',
             'nilaiRataRata',
             'nilaiTertinggi',
-            'nilaiTerendah'
+            'nilaiTerendah',
+            'canPublish'
         ));
+    }
+
+    public function publish(Request $request, Kuis $kuis, NilaiService $nilaiService)
+    {
+        if (!$kuis->pengajaran || (int) $kuis->pengajaran->guru_id !== (int) auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mempublikasikan kuis ini.');
+        }
+
+        if (!$nilaiService->canPublishNilaiKuis($kuis)) {
+            $finishedCount = $kuis->hasilKuis()->whereNotNull('selesai_at')->count();
+            if ($finishedCount === 0) {
+                $message = 'Nilai kuis belum dapat dipublikasikan karena belum ada siswa yang menyelesaikan pengerjaan kuis.';
+            } else {
+                $message = 'Nilai kuis belum dapat dipublikasikan. Pastikan seluruh soal isian pada seluruh pengerjaan siswa telah dinilai dan diverifikasi secara lengkap.';
+            }
+
+            return back()->with('error', $message);
+        }
+
+        $published = $nilaiService->publishNilaiKuis($kuis);
+        if (!$published) {
+            return back()->with('error', 'Gagal mempublikasikan nilai kuis. Kuis tidak lagi berada pada kondisi yang memenuhi syarat publikasi.');
+        }
+
+        return back()->with('success', 'Nilai kuis berhasil dipublikasikan kepada siswa.');
+    }
+
+    public function unpublish(Request $request, Kuis $kuis, NilaiService $nilaiService)
+    {
+        if (!$kuis->pengajaran || (int) $kuis->pengajaran->guru_id !== (int) auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk membatalkan publikasi kuis ini.');
+        }
+
+        $nilaiService->unpublishNilaiKuis($kuis);
+
+        return back()->with('success', 'Publikasi nilai kuis berhasil dibatalkan.');
     }
 
     public function detailHasil(Kuis $kuis, HasilKuis $hasilKuis)

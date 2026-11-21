@@ -15,6 +15,7 @@ use App\Models\SiswaKelas;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Schema;
 
 class LaporanService
 {
@@ -246,8 +247,9 @@ class LaporanService
 
     /**
      * Ambil data rekapitulasi nilai per siswa dalam satu kelas (tugas, kuis, harian, uts, uas, akhir).
+     * Mendukung penyaringan per siswa (siswa_id) dan memfilter hanya tugas/kuis yang sudah dipublikasikan.
      */
-    public function getRekapNilaiKelas(int $tahunAjaranId, int $kelasId, ?int $pengajaranId = null): array
+    public function getRekapNilaiKelas(int $tahunAjaranId, int $kelasId, ?int $pengajaranId = null, ?int $siswaId = null): array
     {
         $kelas = Kelas::with(['tahunAjaran', 'waliKelas'])->find($kelasId);
         if (!$kelas) {
@@ -264,24 +266,35 @@ class LaporanService
 
         $pengajaranList = $pengajaranQuery->get();
 
-        $siswaList = User::siswa()->whereHas('siswaKelas', function ($q) use ($tahunAjaranId, $kelasId) {
+        $siswaQuery = User::siswa()->whereHas('siswaKelas', function ($q) use ($tahunAjaranId, $kelasId) {
             $q->where('tahun_ajaran_id', $tahunAjaranId)
               ->where('kelas_id', $kelasId);
-        })->orderBy('name')->orderBy('nip_nis')->orderBy('id')->get();
+        });
+
+        if ($siswaId !== null) {
+            $siswaQuery->where('id', $siswaId);
+        }
+
+        $siswaList = $siswaQuery->orderBy('name')->orderBy('nip_nis')->orderBy('id')->get();
 
         $rekap = [];
         foreach ($siswaList as $siswa) {
             $mapelScores = [];
 
             foreach ($pengajaranList as $pengajaran) {
-                // Rata-rata Tugas (yang sudah dipublish)
+                // Rata-rata Tugas (hanya yang sudah dipublish dan dinilai)
                 $avgTugas = PengumpulanTugas::where('siswa_id', $siswa->id)
                     ->whereHas('tugas', fn($q) => $q->where('pengajaran_id', $pengajaran->id)->where('is_nilai_published', true))
                     ->whereNotNull('nilai')
                     ->avg('nilai');
 
-                // Rata-rata Kuis (nilai attempt terbaik per kuis)
-                $kuisIds = Kuis::where('pengajaran_id', $pengajaran->id)->pluck('id');
+                // Rata-rata Kuis (hanya kuis yang sudah dipublish dan nilai attempt terbaik per kuis)
+                $kuisQuery = Kuis::where('pengajaran_id', $pengajaran->id);
+                if (Schema::hasColumn('kuis', 'is_nilai_published')) {
+                    $kuisQuery->where('is_nilai_published', true);
+                }
+                $kuisIds = $kuisQuery->pluck('id');
+
                 $kuisScores = [];
                 foreach ($kuisIds as $kId) {
                     $maxAttempt = HasilKuis::where('kuis_id', $kId)
@@ -289,7 +302,7 @@ class LaporanService
                         ->whereNotNull('nilai')
                         ->max('nilai');
                     if ($maxAttempt !== null) {
-                        $kuisScores[] = $maxAttempt;
+                        $kuisScores[] = (float) $maxAttempt;
                     }
                 }
                 $avgKuis = count($kuisScores) > 0 ? (array_sum($kuisScores) / count($kuisScores)) : null;
@@ -315,6 +328,7 @@ class LaporanService
                 $mapelScores[$pengajaran->id] = [
                     'pengajaran'  => $pengajaran,
                     'mapel_nama'  => $pengajaran->mataPelajaran->nama,
+                    'guru_nama'   => $pengajaran->guru?->name ?? '-',
                     'avg_tugas'   => $avgTugas !== null ? round((float) $avgTugas, 2) : null,
                     'avg_kuis'    => $avgKuis !== null ? round((float) $avgKuis, 2) : null,
                     'harian'      => $nilaiHarian !== null ? (float) $nilaiHarian : null,

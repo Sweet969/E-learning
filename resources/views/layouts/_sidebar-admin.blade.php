@@ -64,4 +64,13 @@
             </a>
         </li>
     </ul>
+
+    <div class="text-uppercase text-muted fw-bold mb-2 ps-2" style="font-size: 11px; letter-spacing: 0.05em;">Pengaturan Sistem</div>
+    <ul class="nav flex-column mb-3">
+        <li class="nav-item">
+            <a class="nav-link {{ request()->routeIs('admin.pengaturan.absensi*') ? 'active' : '' }}" href="{{ route('admin.pengaturan.absensi') }}">
+                <i class="bi bi-gear-fill"></i> Batas Waktu Absensi
+            </a>
+        </li>
+    </ul>
 </div>
