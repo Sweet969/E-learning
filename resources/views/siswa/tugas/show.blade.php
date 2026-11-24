@@ -49,7 +49,7 @@
                     <h6 class="fw-semibold text-dark mb-2">Lampiran Berkas Soal:</h6>
                     <a href="{{ route('siswa.tugas.download-soal', $tugas) }}" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-2">
                         <i class="bi bi-download"></i>
-                        <span>Unduh Lembar Soal ({{ basename($tugas->file_soal) }})</span>
+                        <span>Unduh Lembar Soal ({{ $tugas->file_soal_name }})</span>
                     </a>
                 </div>
             @endif
@@ -96,7 +96,7 @@
                     <label class="form-label fw-semibold text-muted small">Berkas / Jawaban Terkirim:</label>
                     @if ($tugas->tipe_pengumpulan === 'file' && $pengumpulan->file_jawaban)
                         <div class="p-2 border rounded bg-light d-flex align-items-center justify-content-between">
-                            <span class="small text-truncate"><i class="bi bi-file-earmark-check me-1"></i> {{ basename($pengumpulan->file_jawaban) }}</span>
+                            <span class="small text-truncate" title="{{ $pengumpulan->file_jawaban_name }}"><i class="bi bi-file-earmark-check me-1"></i> {{ $pengumpulan->file_jawaban_name }}</span>
                             <a href="{{ route('siswa.tugas.download-jawaban', $tugas) }}" class="btn btn-sm btn-outline-primary">
                                 <i class="bi bi-download"></i> Unduh
                             </a>

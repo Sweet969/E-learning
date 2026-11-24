@@ -80,8 +80,8 @@
                                     </a>
                                 </div>
                                 @if ($t->file_soal)
-                                    <span class="badge bg-light text-muted border mt-1" style="font-size: 10px;">
-                                        <i class="bi bi-paperclip"></i> Ada Berkas Soal
+                                    <span class="badge bg-light text-muted border mt-1 text-truncate" style="font-size: 10px; max-width: 250px;" title="{{ $t->file_soal_name }}">
+                                        <i class="bi bi-paperclip"></i> {{ $t->file_soal_name ?: 'Ada Berkas Soal' }}
                                     </span>
                                 @endif
                             </td>

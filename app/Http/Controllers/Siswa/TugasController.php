@@ -7,6 +7,7 @@ use App\Http\Requests\Siswa\SubmitTugasRequest;
 use App\Models\Pengajaran;
 use App\Models\PengumpulanTugas;
 use App\Models\Tugas;
+use App\Services\FileStorageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -92,15 +93,18 @@ class TugasController extends Controller
         }
 
         $newFilePath = null;
+        $newOriginalName = null;
         if ($tugas->tipe_pengumpulan === 'file' && $request->hasFile('file_jawaban')) {
-            $newFilePath = $request->file('file_jawaban')->store('tugas/jawaban', 'private');
+            $uploaded = FileStorageService::storePrivate($request->file('file_jawaban'), 'tugas/jawaban');
+            $newFilePath = $uploaded['path'];
+            $newOriginalName = $uploaded['original_name'] ?? $uploaded['original_filename'];
         }
 
         $oldFilePath = null;
         $pengumpulanId = $pengumpulan?->id;
 
         try {
-            DB::transaction(function () use ($request, $tugas, $user, $newFilePath, &$oldFilePath, &$pengumpulanId) {
+            DB::transaction(function () use ($request, $tugas, $user, $newFilePath, $newOriginalName, &$oldFilePath, &$pengumpulanId) {
                 // Kunci parent Tugas untuk validasi batas waktu dan status
                 $lockedTugas = Tugas::where('id', $tugas->id)->lockForUpdate()->first();
                 if (!$lockedTugas) {
@@ -130,8 +134,10 @@ class TugasController extends Controller
                 if ($lockedTugas->tipe_pengumpulan === 'file') {
                     if ($newFilePath) {
                         $data['file_jawaban'] = $newFilePath;
+                        $data['file_jawaban_original_name'] = $newOriginalName;
                     } elseif ($lockedPengumpulan) {
                         $data['file_jawaban'] = $lockedPengumpulan->file_jawaban;
+                        $data['file_jawaban_original_name'] = $lockedPengumpulan->file_jawaban_original_name;
                     }
                 } elseif ($lockedTugas->tipe_pengumpulan === 'teks') {
                     $data['teks_jawaban'] = $request->input('teks_jawaban');
@@ -239,12 +245,14 @@ class TugasController extends Controller
             return back()->with('error', 'Berkas soal tidak ditemukan pada server.');
         }
 
+        $downloadName = $tugas->file_soal_original_name ?: basename($tugas->file_soal);
+
         if (Storage::disk('private')->exists($tugas->file_soal)) {
-            return Storage::disk('private')->download($tugas->file_soal, basename($tugas->file_soal));
+            return Storage::disk('private')->download($tugas->file_soal, $downloadName);
         }
 
         if (Storage::disk('public')->exists($tugas->file_soal)) {
-            return Storage::disk('public')->download($tugas->file_soal, basename($tugas->file_soal));
+            return Storage::disk('public')->download($tugas->file_soal, $downloadName);
         }
 
         return back()->with('error', 'Berkas soal tidak ditemukan pada server.');
@@ -267,12 +275,14 @@ class TugasController extends Controller
             return back()->with('error', 'Berkas jawaban tidak ditemukan pada server.');
         }
 
+        $downloadName = $pengumpulan->file_jawaban_original_name ?: basename($pengumpulan->file_jawaban);
+
         if (Storage::disk('private')->exists($pengumpulan->file_jawaban)) {
-            return Storage::disk('private')->download($pengumpulan->file_jawaban, basename($pengumpulan->file_jawaban));
+            return Storage::disk('private')->download($pengumpulan->file_jawaban, $downloadName);
         }
 
         if (Storage::disk('public')->exists($pengumpulan->file_jawaban)) {
-            return Storage::disk('public')->download($pengumpulan->file_jawaban, basename($pengumpulan->file_jawaban));
+            return Storage::disk('public')->download($pengumpulan->file_jawaban, $downloadName);
         }
 
         return back()->with('error', 'Berkas jawaban tidak ditemukan pada server.');

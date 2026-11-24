@@ -16,6 +16,7 @@ class Tugas extends Model
         'judul',
         'deskripsi',
         'file_soal',
+        'file_soal_original_name',
         'tipe_pengumpulan',
         'batas_pengumpulan',
         'is_nilai_published',
@@ -46,6 +47,20 @@ class Tugas extends Model
             ->whereNull('nilai')
             ->whereNotNull('submitted_at')
             ->doesntExist();
+    }
+
+    public function getFileSoalNameAttribute(): ?string
+    {
+        if (!empty($this->file_soal_original_name)) {
+            return $this->file_soal_original_name;
+        }
+
+        return $this->file_soal ? basename($this->file_soal) : null;
+    }
+
+    public function getOriginalFilenameAttribute(): ?string
+    {
+        return $this->file_soal_name;
     }
 
     public function getFileSoalUrlAttribute(): ?string

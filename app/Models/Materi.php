@@ -13,6 +13,7 @@ class Materi extends Model
         'judul',
         'deskripsi',
         'file_path',
+        'original_filename',
         'urutan',
     ];
 
@@ -48,15 +49,20 @@ class Materi extends Model
 
     public function getFileNameAttribute(): ?string
     {
+        if (!empty($this->original_filename)) {
+            return $this->original_filename;
+        }
+
         return $this->file_path ? basename($this->file_path) : null;
     }
 
     public function getFileExtensionAttribute(): string
     {
-        if (!$this->file_path) {
+        $name = $this->original_filename ?: $this->file_path;
+        if (!$name) {
             return '';
         }
-        return strtolower(pathinfo($this->file_path, PATHINFO_EXTENSION));
+        return strtolower(pathinfo($name, PATHINFO_EXTENSION));
     }
 
     public function getFileIconAttribute(): string

@@ -72,11 +72,12 @@
                         </td>
                         <td>
                             @if ($m->file_path)
-                                <a href="{{ route('guru.materi.download', $m) }}" class="btn btn-sm btn-outline-secondary py-1 px-2 d-inline-flex align-items-center gap-1">
+                                <a href="{{ route('guru.materi.download', $m) }}" class="btn btn-sm btn-outline-secondary py-1 px-2 d-inline-flex align-items-center gap-1" title="{{ $m->file_name }}">
                                     <i class="bi {{ $m->file_icon }}"></i>
                                     <span class="small text-uppercase">{{ $m->file_extension ?: 'FILE' }}</span>
                                     <i class="bi bi-download ms-1"></i>
                                 </a>
+                                <div class="small text-muted text-truncate mt-1" style="max-width: 150px;" title="{{ $m->file_name }}">{{ $m->file_name }}</div>
                             @else
                                 <span class="badge bg-light text-muted">Tidak ada file</span>
                             @endif

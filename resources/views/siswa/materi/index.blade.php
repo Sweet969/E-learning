@@ -81,6 +81,11 @@
                         @endif
 
                         <div class="border-top pt-3 mt-auto">
+                            @if ($m->file_path)
+                                <div class="small text-truncate text-muted mb-2" title="{{ $m->file_name }}">
+                                    <i class="bi bi-paperclip me-1"></i>{{ $m->file_name }}
+                                </div>
+                            @endif
                             <div class="d-flex align-items-center justify-content-between">
                                 <div class="d-flex align-items-center gap-1 text-muted small">
                                     <i class="bi {{ $m->file_icon }} fs-5"></i>
@@ -88,7 +93,7 @@
                                 </div>
 
                                 @if ($m->file_path)
-                                    <a href="{{ route('siswa.materi.download', $m) }}" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1">
+                                    <a href="{{ route('siswa.materi.download', $m) }}" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" title="{{ $m->file_name }}">
                                         <i class="bi bi-download"></i> Unduh Berkas
                                     </a>
                                 @else

@@ -59,12 +59,14 @@ class MateriController extends Controller
             return back()->with('error', 'Berkas materi tidak ditemukan pada server.');
         }
 
+        $downloadFilename = $materi->original_filename ?: basename($materi->file_path);
+
         if (Storage::disk('private')->exists($materi->file_path)) {
-            return Storage::disk('private')->download($materi->file_path, basename($materi->file_path));
+            return Storage::disk('private')->download($materi->file_path, $downloadFilename);
         }
 
         if (Storage::disk('public')->exists($materi->file_path)) {
-            return Storage::disk('public')->download($materi->file_path, basename($materi->file_path));
+            return Storage::disk('public')->download($materi->file_path, $downloadFilename);
         }
 
         return back()->with('error', 'Berkas materi tidak ditemukan pada server.');

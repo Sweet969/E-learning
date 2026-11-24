@@ -54,16 +54,20 @@ class MateriController extends Controller
     public function store(MateriRequest $request)
     {
         $filePath = null;
+        $originalFilename = null;
         if ($request->hasFile('file_materi')) {
-            $filePath = $request->file('file_materi')->store('materi', 'private');
+            $uploadData = \App\Services\FileStorageService::storePrivate($request->file('file_materi'), 'materi');
+            $filePath = $uploadData['path'];
+            $originalFilename = $uploadData['original_name'];
         }
 
         Materi::create([
-            'pengajaran_id' => $request->pengajaran_id,
-            'judul' => $request->judul,
-            'deskripsi' => $request->deskripsi,
-            'file_path' => $filePath,
-            'urutan' => $request->input('urutan', 0) ?? 0,
+            'pengajaran_id'     => $request->pengajaran_id,
+            'judul'             => $request->judul,
+            'deskripsi'         => $request->deskripsi,
+            'file_path'         => $filePath,
+            'original_filename' => $originalFilename,
+            'urutan'            => $request->input('urutan', 0) ?? 0,
         ]);
 
         return redirect()->route('guru.materi.index', ['pengajaran_id' => $request->pengajaran_id])
@@ -92,14 +96,17 @@ class MateriController extends Controller
         }
 
         $newFilePath = null;
+        $newOriginalFilename = null;
         if ($request->hasFile('file_materi')) {
-            $newFilePath = $request->file('file_materi')->store('materi', 'private');
+            $uploadData = \App\Services\FileStorageService::storePrivate($request->file('file_materi'), 'materi');
+            $newFilePath = $uploadData['path'];
+            $newOriginalFilename = $uploadData['original_name'];
         }
 
         $oldFilePath = null;
 
         try {
-            DB::transaction(function () use ($request, $materi, $newFilePath, &$oldFilePath) {
+            DB::transaction(function () use ($request, $materi, $newFilePath, $newOriginalFilename, &$oldFilePath) {
                 $lockedMateri = Materi::where('id', $materi->id)->lockForUpdate()->first();
                 if (!$lockedMateri) {
                     abort(404, 'Materi pembelajaran tidak ditemukan.');
@@ -120,6 +127,7 @@ class MateriController extends Controller
 
                 if ($newFilePath) {
                     $data['file_path'] = $newFilePath;
+                    $data['original_filename'] = $newOriginalFilename;
                 }
 
                 $lockedMateri->update($data);
@@ -265,12 +273,14 @@ class MateriController extends Controller
             return back()->with('error', 'Berkas materi tidak ditemukan pada server.');
         }
 
+        $downloadFilename = $materi->original_filename ?: basename($materi->file_path);
+
         if (Storage::disk('private')->exists($materi->file_path)) {
-            return Storage::disk('private')->download($materi->file_path, basename($materi->file_path));
+            return Storage::disk('private')->download($materi->file_path, $downloadFilename);
         }
 
         if (Storage::disk('public')->exists($materi->file_path)) {
-            return Storage::disk('public')->download($materi->file_path, basename($materi->file_path));
+            return Storage::disk('public')->download($materi->file_path, $downloadFilename);
         }
 
         return back()->with('error', 'Berkas materi tidak ditemukan pada server.');

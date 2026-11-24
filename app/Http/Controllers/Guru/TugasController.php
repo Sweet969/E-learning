@@ -58,18 +58,22 @@ class TugasController extends Controller
     public function store(TugasRequest $request)
     {
         $fileSoalPath = null;
+        $fileSoalOriginalName = null;
         if ($request->hasFile('file_soal')) {
-            $fileSoalPath = $request->file('file_soal')->store('tugas', 'private');
+            $uploadData = \App\Services\FileStorageService::storePrivate($request->file('file_soal'), 'tugas');
+            $fileSoalPath = $uploadData['path'];
+            $fileSoalOriginalName = $uploadData['original_name'];
         }
 
         $tugas = Tugas::create([
-            'pengajaran_id' => $request->pengajaran_id,
-            'judul' => $request->judul,
-            'deskripsi' => $request->deskripsi,
-            'file_soal' => $fileSoalPath,
-            'tipe_pengumpulan' => $request->tipe_pengumpulan,
-            'batas_pengumpulan' => $request->batas_pengumpulan,
-            'is_nilai_published' => false,
+            'pengajaran_id'           => $request->pengajaran_id,
+            'judul'                   => $request->judul,
+            'deskripsi'               => $request->deskripsi,
+            'file_soal'               => $fileSoalPath,
+            'file_soal_original_name' => $fileSoalOriginalName,
+            'tipe_pengumpulan'        => $request->tipe_pengumpulan,
+            'batas_pengumpulan'       => $request->batas_pengumpulan,
+            'is_nilai_published'      => false,
         ]);
 
         return redirect()->route('guru.tugas.index', ['pengajaran_id' => $tugas->pengajaran_id])
@@ -98,14 +102,17 @@ class TugasController extends Controller
         }
 
         $newFilePath = null;
+        $newOriginalName = null;
         if ($request->hasFile('file_soal')) {
-            $newFilePath = $request->file('file_soal')->store('tugas', 'private');
+            $uploadData = \App\Services\FileStorageService::storePrivate($request->file('file_soal'), 'tugas');
+            $newFilePath = $uploadData['path'];
+            $newOriginalName = $uploadData['original_name'];
         }
 
         $oldFilePath = null;
 
         try {
-            DB::transaction(function () use ($request, $tugas, $newFilePath, &$oldFilePath) {
+            DB::transaction(function () use ($request, $tugas, $newFilePath, $newOriginalName, &$oldFilePath) {
                 $lockedTugas = Tugas::where('id', $tugas->id)->lockForUpdate()->first();
                 if (!$lockedTugas) {
                     abort(404, 'Data tugas tidak ditemukan.');
@@ -127,6 +134,7 @@ class TugasController extends Controller
 
                 if ($newFilePath) {
                     $data['file_soal'] = $newFilePath;
+                    $data['file_soal_original_name'] = $newOriginalName;
                 }
 
                 $lockedTugas->update($data);
@@ -218,12 +226,14 @@ class TugasController extends Controller
             return back()->with('error', 'Berkas soal tidak ditemukan pada server.');
         }
 
+        $downloadName = $tugas->file_soal_original_name ?: basename($tugas->file_soal);
+
         if (Storage::disk('private')->exists($tugas->file_soal)) {
-            return Storage::disk('private')->download($tugas->file_soal, basename($tugas->file_soal));
+            return Storage::disk('private')->download($tugas->file_soal, $downloadName);
         }
 
         if (Storage::disk('public')->exists($tugas->file_soal)) {
-            return Storage::disk('public')->download($tugas->file_soal, basename($tugas->file_soal));
+            return Storage::disk('public')->download($tugas->file_soal, $downloadName);
         }
 
         return back()->with('error', 'Berkas soal tidak ditemukan pada server.');
@@ -239,12 +249,14 @@ class TugasController extends Controller
             return back()->with('error', 'Berkas jawaban tidak ditemukan pada server.');
         }
 
+        $downloadName = $pengumpulan->file_jawaban_original_name ?: basename($pengumpulan->file_jawaban);
+
         if (Storage::disk('private')->exists($pengumpulan->file_jawaban)) {
-            return Storage::disk('private')->download($pengumpulan->file_jawaban, basename($pengumpulan->file_jawaban));
+            return Storage::disk('private')->download($pengumpulan->file_jawaban, $downloadName);
         }
 
         if (Storage::disk('public')->exists($pengumpulan->file_jawaban)) {
-            return Storage::disk('public')->download($pengumpulan->file_jawaban, basename($pengumpulan->file_jawaban));
+            return Storage::disk('public')->download($pengumpulan->file_jawaban, $downloadName);
         }
 
         return back()->with('error', 'Berkas jawaban tidak ditemukan pada server.');

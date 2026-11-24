@@ -59,8 +59,8 @@
                         <td>
                             <div class="fw-semibold text-dark">{{ $t->judul }}</div>
                             @if ($t->file_soal)
-                                <a href="{{ route('guru.tugas.download-soal', $t) }}" class="small text-muted d-inline-flex align-items-center gap-1 mt-1">
-                                    <i class="bi bi-paperclip"></i> Lampiran Soal
+                                <a href="{{ route('guru.tugas.download-soal', $t) }}" class="small text-muted d-inline-flex align-items-center gap-1 mt-1 text-truncate" style="max-width: 250px;" title="{{ $t->file_soal_name }}">
+                                    <i class="bi bi-paperclip"></i> {{ $t->file_soal_name ?: 'Lampiran Soal' }}
                                 </a>
                             @endif
                         </td>

@@ -12,6 +12,7 @@ class PengumpulanTugas extends Model
         'tugas_id',
         'siswa_id',
         'file_jawaban',
+        'file_jawaban_original_name',
         'teks_jawaban',
         'link_youtube',
         'nilai',
@@ -41,6 +42,20 @@ class PengumpulanTugas extends Model
     public function latestRiwayat()
     {
         return $this->hasOne(RiwayatPenilaianTugas::class, 'pengumpulan_tugas_id')->latestOfMany('revisi_ke');
+    }
+
+    public function getFileJawabanNameAttribute(): ?string
+    {
+        if (!empty($this->file_jawaban_original_name)) {
+            return $this->file_jawaban_original_name;
+        }
+
+        return $this->file_jawaban ? basename($this->file_jawaban) : null;
+    }
+
+    public function getOriginalFilenameAttribute(): ?string
+    {
+        return $this->file_jawaban_name;
     }
 
     public function sudahDikumpulkan(): bool
