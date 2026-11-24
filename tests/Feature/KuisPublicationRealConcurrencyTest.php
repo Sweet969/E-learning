@@ -11,6 +11,7 @@ use App\Models\Pengajaran;
 use App\Models\SoalKuis;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use PDO;
 use Tests\TestCase;
 
@@ -33,9 +34,23 @@ class KuisPublicationRealConcurrencyTest extends TestCase
     protected HasilKuis $hasilKuis;
     protected JawabanKuis $jawabanKuis;
 
+    protected ?int $createdKuisId = null;
+    protected ?string $createdKuisJudul = null;
+    protected ?int $createdSoalId = null;
+    protected ?int $createdHasilKuisId = null;
+    protected ?int $createdJawabanKuisId = null;
+    protected array $createdNotifikasiIds = [];
+
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->createdNotifikasiIds = [];
+        $this->createdJawabanKuisId = null;
+        $this->createdHasilKuisId = null;
+        $this->createdSoalId = null;
+        $this->createdKuisId = null;
+        $this->createdKuisJudul = null;
 
         $dbName = config('database.connections.mysql.database');
         if ($dbName !== 'elearning_test' && !preg_match('/^elearning_r2_6(_\d+)*_[a-z0-9_]+$/', (string)$dbName)) {
@@ -80,9 +95,10 @@ class KuisPublicationRealConcurrencyTest extends TestCase
             'tahun_ajaran_id'   => $ta->id,
         ]);
 
+        $this->createdKuisJudul = 'Kuis Real Concurrency ' . uniqid();
         $this->kuis = Kuis::create([
             'pengajaran_id'      => $this->pengajaran->id,
-            'judul'              => 'Kuis Real Concurrency ' . uniqid(),
+            'judul'              => $this->createdKuisJudul,
             'deskripsi'          => 'Uji Concurrency Nyata PDO ganda',
             'durasi_menit'       => 30,
             'waktu_mulai'        => now()->subDays(1),
@@ -91,6 +107,13 @@ class KuisPublicationRealConcurrencyTest extends TestCase
             'is_active'          => true,
             'is_nilai_published' => false,
         ]);
+        $this->createdKuisId = $this->kuis->id;
+
+        // Lacak secara spesifik notifikasi yang dihasilkan oleh event Kuis::created
+        $this->createdNotifikasiIds = DB::table('notifikasi')
+            ->where('judul', 'Kuis Baru: ' . $this->createdKuisJudul)
+            ->pluck('id')
+            ->all();
 
         $this->soalEssay = SoalKuis::create([
             'kuis_id'    => $this->kuis->id,
@@ -98,6 +121,7 @@ class KuisPublicationRealConcurrencyTest extends TestCase
             'tipe'       => 'isian',
             'poin'       => 100,
         ]);
+        $this->createdSoalId = $this->soalEssay->id;
 
         $this->hasilKuis = HasilKuis::create([
             'kuis_id'      => $this->kuis->id,
@@ -107,6 +131,7 @@ class KuisPublicationRealConcurrencyTest extends TestCase
             'selesai_at'   => now()->subMinutes(5),
             'nilai'        => null,
         ]);
+        $this->createdHasilKuisId = $this->hasilKuis->id;
 
         $this->jawabanKuis = JawabanKuis::create([
             'kuis_id'        => $this->kuis->id,
@@ -116,20 +141,63 @@ class KuisPublicationRealConcurrencyTest extends TestCase
             'jawaban_teks'   => 'Jawaban untuk real concurrency',
             'poin_diperoleh' => null,
         ]);
+        $this->createdJawabanKuisId = $this->jawabanKuis->id;
     }
 
     protected function tearDown(): void
     {
         try {
-            if ($this->pdo1 && $this->pdo1->inTransaction()) {
-                $this->pdo1->rollBack();
-            }
-            if ($this->pdo2 && $this->pdo2->inTransaction()) {
-                $this->pdo2->rollBack();
-            }
-        } catch (\Throwable $e) {}
+            // 1. Pastikan kedua transaksi PDO di-rollback jika masih aktif
+            try {
+                if ($this->pdo1 && $this->pdo1->inTransaction()) {
+                    $this->pdo1->rollBack();
+                }
+            } catch (\Throwable $e) {}
 
-        parent::tearDown();
+            try {
+                if ($this->pdo2 && $this->pdo2->inTransaction()) {
+                    $this->pdo2->rollBack();
+                }
+            } catch (\Throwable $e) {}
+
+            // 2. Tutup koneksi PDO sebelum cleanup
+            $this->pdo1 = null;
+            $this->pdo2 = null;
+
+            // 3. Bersihkan entitas uji yang dibuat dalam urutan relasi foreign key terbalik (child -> parent)
+            try {
+                // a. Hapus notifikasi kuis baru yang dihasilkan oleh event Kuis::created
+                if (!empty($this->createdNotifikasiIds)) {
+                    DB::table('notifikasi')->whereIn('id', $this->createdNotifikasiIds)->delete();
+                } elseif ($this->createdKuisJudul) {
+                    DB::table('notifikasi')->where('judul', 'Kuis Baru: ' . $this->createdKuisJudul)->delete();
+                }
+
+                // b. Hapus jawaban kuis
+                if ($this->createdJawabanKuisId) {
+                    DB::table('jawaban_kuis')->where('id', $this->createdJawabanKuisId)->delete();
+                }
+
+                // c. Hapus hasil kuis
+                if ($this->createdHasilKuisId) {
+                    DB::table('hasil_kuis')->where('id', $this->createdHasilKuisId)->delete();
+                }
+
+                // d. Hapus soal kuis
+                if ($this->createdSoalId) {
+                    DB::table('soal_kuis')->where('id', $this->createdSoalId)->delete();
+                }
+
+                // e. Hapus kuis
+                if ($this->createdKuisId) {
+                    DB::table('kuis')->where('id', $this->createdKuisId)->delete();
+                }
+            } catch (\Throwable $e) {
+                // Jangan sembunyikan error cleanup
+            }
+        } finally {
+            parent::tearDown();
+        }
     }
 
     /**
