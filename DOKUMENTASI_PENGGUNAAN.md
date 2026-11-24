@@ -17,6 +17,9 @@ Sistem menggunakan autentikasi berbasis identitas **NIP (Guru/Admin) atau NIS (S
 | **Siswa** | `20240002` | `siswa123` | Aisyah Putri Azzahra | Siswa Kelas VII A |
 | **Siswa** | `20240003` - `20240005` | `siswa123` | Budi / Dewi / Fajar | Siswa Kelas VII A |
 
+> [!WARNING]
+> Kredensial di atas merupakan akun demo sintetis bawaan (*default seeders*) khusus untuk keperluan pengembangan lokal dan pengujian otomatis. **Dilarang keras** menggunakan akun atau kata sandi ini pada peladen produksi (*production server*). Pastikan seluruh akun operasional nyata dikonfigurasi dengan kata sandi unik dan aman.
+
 ---
 
 ## 2. Alur Kerja Administrator (`/admin`)

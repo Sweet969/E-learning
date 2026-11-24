@@ -1,66 +1,170 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# E-Learning MH YASIN
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Sistem Manajemen Pembelajaran Daring (*Learning Management System*) untuk lingkungan sekolah madrasah / SMP, dibangun dengan arsitektur **Laravel 10**, **MySQL 8.0**, **Bootstrap 5**, dan **Vite**.
 
-## About Laravel
+Sistem dirancang untuk mendukung tata kelola akademik berbasis tahun ajaran, pembelajaran terstruktur, absensi tatap muka berbatas waktu dengan audit trail, serta evaluasi kuis dan tugas dengan kontrol publikasi nilai terpadu.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## 1. Stack Teknologi & Versi Runtime
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- **Backend Framework:** [Laravel 10.x](https://laravel.com/)
+- **Bahasa Pemrograman:** PHP `^8.1` (Direkomendasikan PHP 8.1.x atau 8.2.x)
+- **Basis Data:** MySQL `8.0+` / MariaDB `10.4+` (Engine InnoDB, Charset `utf8mb4_unicode_ci`)
+- **Frontend & Styling:** Bootstrap `5.3`, Bootstrap Icons, Sass, SweetAlert2
+- **Build Tool:** Vite `^5.0`, Laravel Vite Plugin `^1.0`
+- **Pustaka Dokumen & Ekspor:** Barryvdh Laravel DomPDF `^3.1`, Maatwebsite Laravel Excel `^3.1`
+- **Manajemen Ketergantungan:** Composer `2.x`, Node.js `^18.0` & NPM `^9.0`
+- **Zona Waktu Aplikasi:** `Asia/Jakarta` (WIB)
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## 2. Fitur Utama & Modul Sistem
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+Sistem mendukung tiga peran pengguna (*Role-Based Access Control*):
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### A. Administrator Sekolah (`/admin`)
+- **Master Data Akademik:** Pengelolaan Tahun Ajaran & Semester (dengan kontrol tahun aktif tunggal), Rombongan Belajar (Kelas), dan Mata Pelajaran per tahun ajaran.
+- **Penugasan Mengajar (Pengajaran):** Pemetaan guru pengampu, kelas, mata pelajaran, dan tahun ajaran secara terikat (*academic year scoping / Strategy A1*).
+- **Manajemen Pengguna:** Pendaftaran dan reset password akun Admin, Guru, dan Siswa.
+- **Koreksi Absensi & Audit History:** Fasilitas perbaikan status kehadiran siswa oleh admin disertai kewajiban pengisian alasan koreksi dan pencatatan riwayat audit *append-only* (`ON DELETE RESTRICT`).
+- **Laporan & Rekapitulasi Ekspor:** Laporan kehadiran dan nilai siswa terformat dalam format **PDF** dan **Excel (.xlsx)**.
 
-## Laravel Sponsors
+### B. Guru Pengampu (`/guru`)
+- **Jadwal Mengajar:** Kalender pertemuan dan monitoring jadwal tatap muka.
+- **Absensi Siswa Otomatis Terkunci:** Pengisian kehadiran dengan toleransi waktu otomatis (*attendance lock middleware*).
+- **Materi & Video Pembelajaran:** Unggah dokumen pembelajaran pada *private storage* (PDF, DOCX, ZIP s.d. 10MB) serta integrasi video pembelajaran YouTube.
+- **Tugas Siswa:** Pembuatan tugas dengan pilihan pengumpulan berkas, teks langsung, atau tautan video, disertai penilaian terstruktur.
+- **Kuis Daring Terpadu:** Kuis berbatas waktu dengan dukungan bank soal Pilihan Ganda (*auto-scoring*) dan Isian Singkat (*manual grading*), dilengkapi tombol *Publikasikan Nilai* yang aman dari *race condition*.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+### C. Siswa (`/siswa`)
+- **Dashboard Siswa:** Ringkasan jadwal harian, pengumuman, dan tugas aktif semester berjalan.
+- **Pengerjaan Kuis Interaktif:** Timer hitungan mundur otomatis (*live countdown*) dan *auto-submit* saat durasi berakhir.
+- **Pemberitahuan Nilai Terproteksi:** Nilai kuis dan evaluasi tugas hanya dapat dilihat setelah resmi dipublikasikan oleh guru pengampu.
+- **Notifikasi In-App:** Lonceng notifikasi navbar untuk tugas baru, materi baru, dan pembukaan kuis.
+- **Forum Diskusi:** Ruang tanya-jawab terisolasi per mata pelajaran dan kelas.
 
-### Premium Partners
+---
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+## 3. Persyaratan Lingkungan & Instalasi
 
-## Contributing
+### 3.1 Prasyarat Sistem
+Pastikan perangkat Anda telah terpasang:
+- PHP `>= 8.1.0` dengan ekstensi aktif: `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `bcmath`, `fileinfo`, `gd`, `zip`.
+- MySQL Server `>= 8.0` (tersedia secara lokal melalui Laragon, XAMPP, atau Docker).
+- Composer `>= 2.2`.
+- Node.js `>= 18.x` dan NPM.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 3.2 Langkah Instalasi Repositori Bersih (*Fresh Clone*)
 
-## Code of Conduct
+1. **Clone Repositori:**
+   ```bash
+   git clone https://github.com/mhyasin/e-learning.git
+   cd e-learning
+   ```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+2. **Instal Dependensi Backend (PHP):**
+   ```bash
+   composer install
+   ```
 
-## Security Vulnerabilities
+3. **Instal Dependensi Frontend (Node):**
+   ```bash
+   npm install
+   ```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+4. **Konfigurasi Environment:**
+   Salin file konfigurasi contoh ke `.env`:
+   ```bash
+   cp .env.example .env
+   ```
+   Buka file `.env` dan sesuaikan koneksi database lokal Anda:
+   ```ini
+   APP_NAME="E-Learning MH YASIN"
+   APP_ENV=local
+   APP_DEBUG=true
+   APP_URL=http://localhost:8000
+   APP_TIMEZONE=Asia/Jakarta
 
-## License
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=elearning
+   DB_USERNAME=root
+   DB_PASSWORD=
+   ```
+   > **PERINGATAN KEAMANAN:** Jangan pernah mengarahkan konfigurasi `.env` lokal ke basis data produksi.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+5. **Generate Kunci Aplikasi (App Key):**
+   ```bash
+   php artisan key:generate
+   ```
+
+6. **Persiapan Basis Data Lokal:**
+   Buat basis data baru pada MySQL:
+   ```sql
+   CREATE DATABASE `elearning` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
+
+7. **Jalankan Migration & Seeder Bawaan:**
+   ```bash
+   php artisan migrate --seed
+   ```
+
+8. **Buat Tautan Symbolic Storage:**
+   ```bash
+   php artisan storage:link
+   ```
+
+9. **Kompilasi Aset Frontend:**
+   ```bash
+   npm run build
+   ```
+   *(Gunakan `npm run dev` untuk lingkungan pengembangan dengan hot-reload).*
+
+10. **Jalankan Server Lokal:**
+    ```bash
+    php artisan serve
+    ```
+    Aplikasi dapat diakses melalui browser pada `http://localhost:8000`.
+
+---
+
+## 4. Pengujian Otomatis (*Automated Testing*)
+
+Proyek ini dilengkapi rangkaian pengujian otomatis komprehensif mencakup *Unit Tests*, *Feature Tests*, dan *Concurrency Isolation Tests*.
+
+### Basis Data Pengujian Terpisah
+Sistem secara mutlak memisahkan lingkungan pengujian dari basis data utama aplikasi melalui konfigurasi `phpunit.xml`:
+- **Database Test:** `elearning_test`
+- Sebelum menjalankan pengujian untuk pertama kali, pastikan database pengujian telah dibuat:
+  ```sql
+  CREATE DATABASE `elearning_test` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+  ```
+
+### Menjalankan Seluruh Test Suite
+```bash
+php artisan test
+```
+*Catatan:* Jangan menggunakan opsi `--parallel` karena modul *real concurrency test* memanfaatkan *table locking* nyata pada koneksi PDO ganda MySQL.
+
+---
+
+## 5. Keamanan & Penyimpanan Berkas
+
+- **Penyimpanan Berkas Privat:** Berkas materi pembelajaran dan tugas siswa disimpan pada disk terproteksi (`storage/app/private`) dan tidak dapat diakses langsung melalui URL publik. Seluruh proses unduh divalidasi oleh *authorization gates* berdasarkan kelas dan hak akses siswa/guru.
+- **Audit Trail Immutability:** Tabel `riwayat_koreksi_absensi` dilindungi oleh foreign key constraint berstatus `ON DELETE RESTRICT` pada basis data untuk menjamin akuntabilitas data riwayat kehadiran.
+- **Sesi & Idle Timeout:** Sesi pengguna memiliki masa aktif idle selama 120 menit dengan penegakan *server-side timeout* dan pencabutan *remember token* saat terjadi *auto-logout idle*.
+
+---
+
+## 6. Kredensial Akun Bawaan (Pengembangan Lokal)
+
+Untuk panduan alur kerja pengguna secara terperinci dan daftar akun pengujian bawaan (*local demo accounts*), silakan merujuk pada:
+👉 [DOKUMENTASI_PENGGUNAAN.md](file:///R:/laragon/www/E-Learning/DOKUMENTASI_PENGGUNAAN.md)
+
+---
+
+## 7. Lisensi
+
+Status lisensi perangkat lunak saat ini tercatat pada `composer.json` (`MIT`). Penetapan lisensi publik resmi repositori tunduk pada keputusan akhir pemilik proyek E-Learning MH Yasin.
