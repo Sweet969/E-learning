@@ -18,18 +18,20 @@
         'berlangsung'  => ['class' => 'bg-warning text-dark', 'label' => 'Berlangsung'],
         'terjadwal'    => ['class' => 'bg-secondary text-white', 'label' => 'Akan Datang'],
         'akan_datang'  => ['class' => 'bg-secondary text-white', 'label' => 'Akan Datang'],
+        'akan datang'  => ['class' => 'bg-secondary text-white', 'label' => 'Akan Datang'],
+        'belum_mulai'  => ['class' => 'bg-secondary text-white', 'label' => 'Akan Datang'],
         'published'    => ['class' => 'bg-success-lt text-success', 'label' => 'Dipublikasikan'],
         'unpublished'  => ['class' => 'bg-secondary-lt text-secondary', 'label' => 'Belum Dipublikasikan'],
         'dinilai'      => ['class' => 'bg-success-lt text-success', 'label' => 'Sudah Dinilai'],
         'belum_dinilai'=> ['class' => 'bg-warning-lt text-warning', 'label' => 'Menunggu Penilaian'],
         'terkumpul'    => ['class' => 'bg-primary-lt text-primary', 'label' => 'Sudah Dikumpulkan'],
         'belum_kumpul' => ['class' => 'bg-secondary-lt text-secondary', 'label' => 'Belum Dikumpulkan'],
-        'terlambat'    => ['class' => 'bg-danger-lt text-danger', 'label' => 'Terlambat'],
+        'terlambat'    => ['class' => 'bg-danger text-white', 'label' => 'Terlambat'],
     ];
 
     $cfg = $map[$normalized] ?? [
-        'class' => $type ? "bg-{$type}-lt text-{$type}" : 'bg-secondary-lt text-secondary',
-        'label' => $label ?? ucfirst(str_replace('_', ' ', (string) $status)),
+        'class' => $type ? "bg-{$type}-lt text-{$type}" : 'bg-secondary text-white',
+        'label' => $label ?? ($normalized !== '' ? ucfirst(str_replace('_', ' ', (string) $status)) : 'Terjadwal'),
     ];
 
     $badgeClass = $type ? "bg-{$type}-lt text-{$type}" : $cfg['class'];

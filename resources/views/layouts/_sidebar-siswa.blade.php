@@ -1,17 +1,15 @@
-<ul class="navbar-nav pt-lg-3">
-    <li class="nav-section-title">Utama</li>
+<ul class="navbar-nav pt-lg-3 mhy-siswa-nav">
+    <li class="nav-section-title">Menu Utama</li>
     <li class="nav-item {{ request()->routeIs('siswa.dashboard') ? 'active' : '' }}">
         <a class="nav-link" href="{{ route('siswa.dashboard') }}">
             <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-house-door"></i></span>
             <span class="nav-link-title">Beranda</span>
         </a>
     </li>
-
-    <li class="nav-section-title">Kegiatan Belajar</li>
     <li class="nav-item {{ request()->routeIs('siswa.jadwal.*') ? 'active' : '' }}">
         <a class="nav-link" href="{{ route('siswa.jadwal.index') }}">
             <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-calendar-event"></i></span>
-            <span class="nav-link-title">Jadwal Pelajaran</span>
+            <span class="nav-link-title">Jadwal</span>
         </a>
     </li>
     <li class="nav-item {{ request()->routeIs('siswa.materi.*') ? 'active' : '' }}">
