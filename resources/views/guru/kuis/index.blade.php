@@ -2,141 +2,134 @@
 
 @section('title', 'Kuis Online')
 
-@section('content')
-<x-breadcrumb :items="[['label' => 'Kuis Online', 'url' => '']]" />
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div>
-        <h4 class="fw-bold mb-1">Manajemen Kuis Online</h4>
-        <p class="text-muted small mb-0">Kelola kuis online, butir soal pilihan ganda & isian, serta pantau hasil nilai pengerjaan siswa.</p>
-    </div>
-    <div>
-        <a href="{{ route('guru.kuis.create', ['pengajaran_id' => $selectedPengajaranId]) }}" class="btn btn-primary">
+@section('page-header')
+<x-page-header
+    title="Manajemen Kuis Online"
+    subtitle="Kelola kuis online, bank soal pilihan ganda & isian, serta hasil pengerjaan siswa."
+    :breadcrumbs="[['label' => 'Kuis Online', 'url' => '']]"
+>
+    <x-slot:actions>
+        <a href="{{ route('guru.kuis.create', ['pengajaran_id' => $selectedPengajaranId]) }}" class="btn btn-primary btn-sm">
             <i class="bi bi-plus-circle me-1"></i> Buat Kuis Baru
         </a>
+    </x-slot:actions>
+</x-page-header>
+@endsection
+
+@section('content')
+<x-toolbar :action="route('guru.kuis.index')">
+    <div class="col-md-5">
+        <label class="form-label small text-secondary mb-1">Kelas &amp; Mata Pelajaran</label>
+        <select name="pengajaran_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">Semua Rombel &amp; Mata Pelajaran</option>
+            @foreach ($pengajaranList as $p)
+                <option value="{{ $p->id }}" {{ $selectedPengajaranId == $p->id ? 'selected' : '' }}>
+                    Kelas {{ $p->kelas->jenjang }} {{ $p->kelas->tingkat }} - {{ $p->kelas->nama }} | {{ $p->mataPelajaran->nama }}
+                </option>
+            @endforeach
+        </select>
     </div>
-</div>
-
-<x-card>
-    <form method="GET" action="{{ route('guru.kuis.index') }}" class="row g-2 mb-3">
-        <div class="col-md-5">
-            <select name="pengajaran_id" class="form-select form-select-sm" onchange="this.form.submit()">
-                <option value="">Semua Rombel & Mata Pelajaran</option>
-                @foreach ($pengajaranList as $p)
-                    <option value="{{ $p->id }}" {{ $selectedPengajaranId == $p->id ? 'selected' : '' }}>
-                        Kelas {{ $p->kelas->jenjang }} {{ $p->kelas->tingkat }} - {{ $p->kelas->nama }} | {{ $p->mataPelajaran->nama }}
-                    </option>
-                @endforeach
-            </select>
+    @if ($selectedPengajaranId)
+        <div class="col-auto">
+            <a href="{{ route('guru.kuis.index') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-x-circle me-1"></i> Reset Filter
+            </a>
         </div>
-        <div class="col-md-3">
-            @if ($selectedPengajaranId)
-                <a href="{{ route('guru.kuis.index') }}" class="btn btn-outline-danger btn-sm">
-                    <i class="bi bi-x-circle me-1"></i> Reset Filter
-                </a>
-            @endif
-        </div>
-    </form>
+    @endif
+</x-toolbar>
 
+<div class="card">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+        <table class="table table-vcenter card-table table-hover">
+            <thead>
                 <tr>
                     <th style="width: 50px;">No</th>
                     <th>Judul Kuis</th>
-                    <th>Kelas & Mapel</th>
-                    <th>Durasi & Limit</th>
+                    <th>Kelas &amp; Mapel</th>
+                    <th>Durasi &amp; Limit</th>
                     <th>Rentang Waktu</th>
                     <th>Bank Soal</th>
                     <th>Peserta</th>
-                    <th style="width: 170px;" class="text-center">Aksi</th>
+                    <th class="text-end" style="width: 170px;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse ($kuisList as $k)
                     <tr>
-                        <td class="text-center">{{ $loop->iteration + ($kuisList->currentPage() - 1) * $kuisList->perPage() }}</td>
+                        <td class="text-secondary">{{ $loop->iteration + ($kuisList->currentPage() - 1) * $kuisList->perPage() }}</td>
                         <td>
-                            <div class="fw-semibold text-dark">{{ $k->judul }}</div>
+                            <div class="fw-semibold text-body">{{ $k->judul }}</div>
                             @if ($k->deskripsi)
-                                <div class="small text-muted text-truncate" style="max-width: 250px;">
+                                <div class="small text-secondary text-truncate" style="max-width: 240px;">
                                     {{ Str::limit($k->deskripsi, 60) }}
                                 </div>
                             @endif
                         </td>
                         <td>
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                                {{ $k->pengajaran->kelas->nama_lengkap }}
-                            </span>
-                            <div class="small text-muted mt-1">{{ $k->pengajaran->mataPelajaran->nama }}</div>
+                            <span class="badge bg-primary-lt text-primary">{{ $k->pengajaran->kelas->nama_lengkap }}</span>
+                            <div class="small text-secondary mt-1">{{ $k->pengajaran->mataPelajaran->nama }}</div>
                         </td>
-                        <td>
-                            <div class="small fw-semibold text-dark">
-                                <i class="bi bi-clock me-1"></i> {{ $k->durasi_menit }} Menit
-                            </div>
-                            <div class="small text-muted" style="font-size: 11px;">Maks. {{ $k->max_percobaan }}x Percobaan</div>
+                        <td class="text-nowrap">
+                            <div class="small fw-semibold text-body">{{ $k->durasi_menit }} Menit</div>
+                            <div class="small text-secondary">Maks. {{ $k->max_percobaan }}x</div>
                         </td>
-                        <td>
-                            <div class="small">{{ $k->waktu_mulai->format('d M, H:i') }} - {{ $k->waktu_selesai->format('d M, H:i') }}</div>
+                        <td class="text-nowrap">
+                            <div class="small">{{ $k->waktu_mulai->locale('id')->translatedFormat('d M, H:i') }} - {{ $k->waktu_selesai->locale('id')->translatedFormat('d M, H:i') }}</div>
                             <div class="mt-1">
                                 @if (now()->lessThan($k->waktu_mulai))
-                                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size: 10px;">Belum Dimulai</span>
+                                    <span class="badge bg-secondary-lt text-secondary">Belum Dimulai</span>
                                 @elseif (now()->greaterThan($k->waktu_selesai))
-                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 10px;">Selesai</span>
+                                    <span class="badge bg-danger-lt text-danger">Selesai</span>
                                 @else
-                                    <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 10px;">Sedang Berlangsung</span>
+                                    <span class="badge bg-success-lt text-success">Sedang Berlangsung</span>
                                 @endif
                             </div>
                         </td>
                         <td>
-                            <a href="{{ route('guru.kuis.soal', $k) }}" class="btn btn-sm btn-outline-primary py-1 px-2 d-inline-flex align-items-center gap-1">
-                                <i class="bi bi-question-circle"></i>
-                                <span>{{ $k->soal_count }} Butir Soal</span>
+                            <a href="{{ route('guru.kuis.soal', $k) }}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-question-circle me-1"></i>{{ $k->soal_count }} Soal
                             </a>
                         </td>
                         <td>
-                            <a href="{{ route('guru.kuis.hasil', $k) }}" class="btn btn-sm btn-outline-success py-1 px-2 d-inline-flex align-items-center gap-1">
-                                <i class="bi bi-trophy"></i>
-                                <span>{{ $k->hasil_kuis_count }} Rekap</span>
+                            <a href="{{ route('guru.kuis.hasil', $k) }}" class="btn btn-sm btn-outline-success">
+                                <i class="bi bi-trophy me-1"></i>{{ $k->hasil_kuis_count }} Rekap
                             </a>
                         </td>
-                        <td class="text-center">
-                            <div class="btn-group btn-group-sm">
-                                <a href="{{ route('guru.kuis.soal', $k) }}" class="btn btn-outline-primary" title="Kelola Soal">
+                        <td>
+                            <x-action-buttons>
+                                <a href="{{ route('guru.kuis.soal', $k) }}" class="btn btn-sm btn-outline-primary" title="Kelola Soal">
                                     <i class="bi bi-list-task"></i>
                                 </a>
-                                <a href="{{ route('guru.kuis.hasil', $k) }}" class="btn btn-outline-success" title="Rekap Hasil">
+                                <a href="{{ route('guru.kuis.hasil', $k) }}" class="btn btn-sm btn-outline-success" title="Rekap Hasil">
                                     <i class="bi bi-bar-chart"></i>
                                 </a>
-                                <a href="{{ route('guru.kuis.edit', $k) }}" class="btn btn-outline-warning" title="Edit Kuis">
+                                <a href="{{ route('guru.kuis.edit', $k) }}" class="btn btn-sm btn-outline-secondary" title="Edit Kuis">
                                     <i class="bi bi-pencil"></i>
                                 </a>
-                                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteKuis{{ $k->id }}" title="Hapus Kuis">
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteKuis{{ $k->id }}" title="Hapus Kuis">
                                     <i class="bi bi-trash"></i>
                                 </button>
-                            </div>
+                            </x-action-buttons>
 
                             <x-modal-confirm
                                 id="deleteKuis{{ $k->id }}"
                                 title="Hapus Kuis Online"
                                 message="Apakah Anda yakin ingin menghapus kuis '{{ $k->judul }}'? Seluruh bank soal dan riwayat hasil pengerjaan siswa akan ikut terhapus."
-                                :action="route('guru.kuis.destroy', $k)"
-                                method="DELETE"
+                                :formAction="route('guru.kuis.destroy', $k)"
+                                formMethod="DELETE"
                                 confirmText="Ya, Hapus"
-                                btnColor="danger"
+                                confirmClass="btn-danger"
                             />
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" class="text-center py-5 text-muted">
-                            <i class="bi bi-patch-question fs-1 d-block mb-2 text-secondary"></i>
-                            Belum ada kuis online yang dibuat.
-                            <div class="mt-2">
+                        <td colspan="8">
+                            <x-empty-state icon="bi-patch-question" title="Belum ada kuis online yang dibuat.">
                                 <a href="{{ route('guru.kuis.create') }}" class="btn btn-sm btn-primary">
                                     <i class="bi bi-plus-circle me-1"></i> Buat Kuis Pertama
                                 </a>
-                            </div>
+                            </x-empty-state>
                         </td>
                     </tr>
                 @endforelse
@@ -145,9 +138,9 @@
     </div>
 
     @if ($kuisList->hasPages())
-        <div class="mt-3">
-            {{ $kuisList->links() }}
+        <div class="card-footer">
+            <x-pagination :paginator="$kuisList" />
         </div>
     @endif
-</x-card>
+</div>
 @endsection

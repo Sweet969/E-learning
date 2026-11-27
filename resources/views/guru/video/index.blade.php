@@ -2,52 +2,53 @@
 
 @section('title', 'Video Pembelajaran')
 
-@section('content')
-<x-breadcrumb :items="[['label' => 'Video Pembelajaran', 'url' => '']]" />
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div>
-        <h4 class="fw-bold mb-1">Video Pembelajaran</h4>
-        <p class="text-muted small mb-0">Kelola materi dalam bentuk video (YouTube atau link eksternal) untuk kelas yang Anda ampu.</p>
-    </div>
-    <div>
-        <a href="{{ route('guru.video.create', ['pengajaran_id' => $selectedPengajaranId]) }}" class="btn btn-primary">
+@section('page-header')
+<x-page-header
+    title="Video Pembelajaran"
+    subtitle="Kelola materi video YouTube untuk kelas yang Anda ampu."
+    :breadcrumbs="[['label' => 'Video Pembelajaran', 'url' => '']]"
+>
+    <x-slot:actions>
+        <a href="{{ route('guru.video.create', ['pengajaran_id' => $selectedPengajaranId]) }}" class="btn btn-primary btn-sm">
             <i class="bi bi-play-btn me-1"></i> Tambah Video Baru
         </a>
+    </x-slot:actions>
+</x-page-header>
+@endsection
+
+@section('content')
+<x-toolbar :action="route('guru.video.index')">
+    <div class="col-md-5">
+        <label class="form-label small text-secondary mb-1">Kelas &amp; Mata Pelajaran</label>
+        <select name="pengajaran_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">Semua Rombel &amp; Mata Pelajaran</option>
+            @foreach ($pengajaranList as $p)
+                <option value="{{ $p->id }}" {{ $selectedPengajaranId == $p->id ? 'selected' : '' }}>
+                    Kelas {{ $p->kelas->jenjang }} {{ $p->kelas->tingkat }} - {{ $p->kelas->nama }} | {{ $p->mataPelajaran->nama }}
+                </option>
+            @endforeach
+        </select>
     </div>
-</div>
-
-<x-card>
-    <form method="GET" action="{{ route('guru.video.index') }}" class="row g-2 mb-3">
-        <div class="col-md-5">
-            <select name="pengajaran_id" class="form-select form-select-sm" onchange="this.form.submit()">
-                <option value="">Semua Rombel & Mata Pelajaran</option>
-                @foreach ($pengajaranList as $p)
-                    <option value="{{ $p->id }}" {{ $selectedPengajaranId == $p->id ? 'selected' : '' }}>
-                        Kelas {{ $p->kelas->jenjang }} {{ $p->kelas->tingkat }} - {{ $p->kelas->nama }} | {{ $p->mataPelajaran->nama }}
-                    </option>
-                @endforeach
-            </select>
+    @if ($selectedPengajaranId)
+        <div class="col-auto">
+            <a href="{{ route('guru.video.index') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-x-circle me-1"></i> Reset Filter
+            </a>
         </div>
-        <div class="col-md-3">
-            @if ($selectedPengajaranId)
-                <a href="{{ route('guru.video.index') }}" class="btn btn-outline-danger btn-sm">
-                    <i class="bi bi-x-circle me-1"></i> Reset Filter
-                </a>
-            @endif
-        </div>
-    </form>
+    @endif
+</x-toolbar>
 
+<div class="card">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+        <table class="table table-vcenter card-table table-hover">
+            <thead>
                 <tr>
-                    <th style="width: 50px;">Urutan</th>
+                    <th style="width: 60px;">Urutan</th>
                     <th style="width: 120px;">Preview</th>
-                    <th>Judul & Deskripsi</th>
-                    <th>Kelas & Mata Pelajaran</th>
+                    <th>Judul &amp; Deskripsi</th>
+                    <th>Kelas &amp; Mata Pelajaran</th>
                     <th>Tautan Video</th>
-                    <th style="width: 140px;" class="text-center">Aksi</th>
+                    <th class="text-end" style="width: 140px;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -58,57 +59,54 @@
                         </td>
                         <td>
                             @if ($v->thumbnail_url)
-                                <a href="javascript:void(0)" data-bs-toggle="modal" data-bs-target="#previewVideo{{ $v->id }}" class="position-relative d-inline-block rounded overflow-hidden shadow-sm" style="width: 100px; height: 56px;">
+                                <a href="javascript:void(0)" data-bs-toggle="modal" data-bs-target="#previewVideo{{ $v->id }}" class="position-relative d-inline-block rounded overflow-hidden border" style="width: 100px; height: 56px;">
                                     <img src="{{ $v->thumbnail_url }}" alt="{{ $v->judul }}" class="w-100 h-100 object-fit-cover">
-                                    <div class="position-absolute top-50 start-50 translate-middle bg-dark bg-opacity-75 rounded-circle p-1 text-white d-flex align-items-center justify-content-center" style="width: 24px; height: 24px;">
-                                        <i class="bi bi-play-fill" style="font-size: 14px;"></i>
-                                    </div>
+                                    <span class="position-absolute top-50 start-50 translate-middle bg-dark bg-opacity-75 rounded-circle text-white d-flex align-items-center justify-content-center" style="width: 24px; height: 24px;">
+                                        <i class="bi bi-play-fill"></i>
+                                    </span>
                                 </a>
                             @else
-                                <div class="bg-secondary bg-opacity-10 rounded d-flex align-items-center justify-content-center text-secondary" style="width: 100px; height: 56px;">
+                                <div class="bg-light border rounded d-flex align-items-center justify-content-center text-secondary" style="width: 100px; height: 56px;">
                                     <i class="bi bi-camera-video fs-4"></i>
                                 </div>
                             @endif
                         </td>
                         <td>
-                            <div class="fw-semibold text-dark">{{ $v->judul }}</div>
+                            <div class="fw-semibold text-body">{{ $v->judul }}</div>
                             @if ($v->deskripsi)
-                                <div class="text-muted small mt-1 text-truncate" style="max-width: 320px;">
+                                <div class="text-secondary small text-truncate" style="max-width: 300px;">
                                     {{ Str::limit($v->deskripsi, 90) }}
                                 </div>
                             @endif
                         </td>
                         <td>
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                                {{ $v->pengajaran->kelas->nama_lengkap }}
-                            </span>
-                            <div class="small text-muted mt-1">{{ $v->pengajaran->mataPelajaran->nama }}</div>
+                            <span class="badge bg-primary-lt text-primary">{{ $v->pengajaran->kelas->nama_lengkap }}</span>
+                            <div class="small text-secondary mt-1">{{ $v->pengajaran->mataPelajaran->nama }}</div>
                         </td>
                         <td>
-                            <a href="{{ $v->url_video }}" target="_blank" rel="noopener noreferrer" class="small text-truncate d-inline-block" style="max-width: 200px;">
+                            <a href="{{ $v->url_video }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">
                                 <i class="bi bi-box-arrow-up-right me-1"></i> Buka Tautan
                             </a>
                         </td>
-                        <td class="text-center">
-                            <div class="btn-group btn-group-sm">
-                                <button type="button" class="btn btn-outline-info" data-bs-toggle="modal" data-bs-target="#previewVideo{{ $v->id }}" title="Putar Video">
+                        <td>
+                            <x-action-buttons>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#previewVideo{{ $v->id }}" title="Putar Video">
                                     <i class="bi bi-play-fill"></i>
                                 </button>
-                                <a href="{{ route('guru.video.edit', $v) }}" class="btn btn-outline-warning" title="Edit Video">
+                                <a href="{{ route('guru.video.edit', $v) }}" class="btn btn-sm btn-outline-secondary" title="Edit Video">
                                     <i class="bi bi-pencil"></i>
                                 </a>
-                                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteVideo{{ $v->id }}" title="Hapus Video">
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteVideo{{ $v->id }}" title="Hapus Video">
                                     <i class="bi bi-trash"></i>
                                 </button>
-                            </div>
+                            </x-action-buttons>
 
-                            <!-- Modal Preview Video -->
                             <div class="modal fade" id="previewVideo{{ $v->id }}" tabindex="-1" aria-hidden="true">
                                 <div class="modal-dialog modal-lg modal-dialog-centered">
                                     <div class="modal-content">
                                         <div class="modal-header">
-                                            <h5 class="modal-title">{{ $v->judul }}</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                            <h5 class="modal-title fw-bold">{{ $v->judul }}</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                                         </div>
                                         <div class="modal-body p-0">
                                             <div class="ratio ratio-16x9">
@@ -116,8 +114,8 @@
                                             </div>
                                             @if ($v->deskripsi)
                                                 <div class="p-3 text-start">
-                                                    <h6 class="fw-semibold mb-1">Deskripsi:</h6>
-                                                    <p class="text-muted small mb-0">{{ $v->deskripsi }}</p>
+                                                    <div class="fw-semibold mb-1">Deskripsi:</div>
+                                                    <p class="text-secondary small mb-0">{{ $v->deskripsi }}</p>
                                                 </div>
                                             @endif
                                         </div>
@@ -125,28 +123,25 @@
                                 </div>
                             </div>
 
-                            <!-- Modal Delete -->
                             <x-modal-confirm
                                 id="deleteVideo{{ $v->id }}"
                                 title="Hapus Video Pembelajaran"
                                 message="Apakah Anda yakin ingin menghapus video '{{ $v->judul }}'?"
-                                :action="route('guru.video.destroy', $v)"
-                                method="DELETE"
+                                :formAction="route('guru.video.destroy', $v)"
+                                formMethod="DELETE"
                                 confirmText="Ya, Hapus"
-                                btnColor="danger"
+                                confirmClass="btn-danger"
                             />
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="text-center py-5 text-muted">
-                            <i class="bi bi-play-btn fs-1 d-block mb-2 text-secondary"></i>
-                            Belum ada video pembelajaran yang ditambahkan.
-                            <div class="mt-2">
+                        <td colspan="6">
+                            <x-empty-state icon="bi-play-btn" title="Belum ada video pembelajaran yang ditambahkan.">
                                 <a href="{{ route('guru.video.create') }}" class="btn btn-sm btn-primary">
                                     <i class="bi bi-plus-circle me-1"></i> Tambah Video Pertama
                                 </a>
-                            </div>
+                            </x-empty-state>
                         </td>
                     </tr>
                 @endforelse
@@ -155,9 +150,9 @@
     </div>
 
     @if ($videoList->hasPages())
-        <div class="mt-3">
-            {{ $videoList->links() }}
+        <div class="card-footer">
+            <x-pagination :paginator="$videoList" />
         </div>
     @endif
-</x-card>
+</div>
 @endsection

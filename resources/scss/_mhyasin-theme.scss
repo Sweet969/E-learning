@@ -1,0 +1,119 @@
+// ==========================================================================
+// E-LEARNING MH YASIN — TABLER THEME OVERRIDES
+// ==========================================================================
+// Menyelaraskan token Tabler 1.7.5 dengan palet resmi MH YASIN:
+// Navy #193B70 | Dark Navy #122C53 | Green #198754 | Gold #D6AD32
+// Background #F4F6F8 | Surface #FFFFFF | Text #263445
+
+:root,
+[data-bs-theme='light'] {
+    --mhy-navy: #193B70;
+    --mhy-dark-navy: #122C53;
+    --mhy-green: #198754;
+    --mhy-gold: #D6AD32;
+    --mhy-bg: #F4F6F8;
+    --mhy-surface: #FFFFFF;
+    --mhy-text: #263445;
+
+    --sidebar-width: 14.25rem;
+
+    --body-bg: #F4F6F8;
+    --bs-body-bg: #F4F6F8;
+    --body-color: #263445;
+    --bs-body-color: #263445;
+    --bg-surface: #FFFFFF;
+    --bg-surface-primary: #FFFFFF;
+}
+
+// Sidebar Vertikal MH YASIN (Dark Navy #122C53 + Highlight Halus + Aksen Gold Tipis)
+.navbar-vertical[data-bs-theme='dark'],
+aside.navbar-vertical.mhy-sidebar {
+    --navbar-bg: #122C53;
+    --bs-navbar-bg: #122C53;
+    --navbar-border-color: rgba(255, 255, 255, 0.08);
+    --navbar-active-bg: rgba(25, 135, 84, 0.22);
+    --navbar-color: rgba(255, 255, 255, 0.85);
+    background-color: #122C53 !important;
+
+    .nav-section-title {
+        color: rgba(255, 255, 255, 0.52) !important;
+        font-weight: 600;
+        font-size: 0.6875rem;
+        letter-spacing: 0.05em;
+        margin-top: 0.5rem;
+    }
+
+    .nav-link {
+        padding-top: 0.45rem;
+        padding-bottom: 0.45rem;
+        font-size: 0.875rem;
+        border-radius: 0.375rem;
+        margin-inline: 0.375rem;
+    }
+
+    .nav-item.active > .nav-link {
+        background-color: rgba(25, 135, 84, 0.24) !important;
+        color: #FFFFFF !important;
+        font-weight: 600;
+        border-inline-start: 3px solid #D6AD32;
+    }
+
+    .nav-link:hover {
+        background-color: rgba(255, 255, 255, 0.08);
+        color: #FFFFFF;
+    }
+}
+
+// Aksen Gold Tipis pada Header Autentikasi & Brand
+.mhy-gold-divider {
+    border-top: 3px solid #D6AD32;
+}
+
+// Pastikan logo gabungan bulat tampil bersih tanpa sudut latar hitam
+.mhy-logo-seal {
+    object-fit: cover;
+    border-radius: 50%;
+    background-color: #FFFFFF;
+}
+
+// Strip Ringkasan Operasional Horizontal
+.mhy-summary-strip {
+    background-color: #FFFFFF;
+    border: 1px solid rgba(25, 59, 112, 0.1);
+    border-radius: var(--bs-border-radius, 0.375rem);
+}
+
+.mhy-summary-item + .mhy-summary-item {
+    border-inline-start: 1px solid rgba(25, 59, 112, 0.1);
+}
+
+@media (max-width: 767.98px) {
+    .mhy-summary-item + .mhy-summary-item {
+        border-inline-start: 0;
+    }
+}
+
+// Halaman Login Ringkas & Seimbang
+.mhy-auth-page {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-block: 1.5rem;
+    overflow-x: hidden;
+}
+
+// Kompaksi tabel agar aman di desktop & kompatibel dengan Bootstrap Icons
+.table thead th {
+    white-space: normal;
+    vertical-align: middle;
+}
+
+// Kompatibilitas badge-subtle dari modul operasional yang belum dikonversi (Tahap 2/3)
+.bg-primary-subtle { background-color: rgba(25, 59, 112, 0.1) !important; }
+.text-primary-emphasis { color: #193B70 !important; }
+.bg-success-subtle { background-color: rgba(25, 135, 84, 0.12) !important; }
+.bg-warning-subtle { background-color: rgba(214, 173, 50, 0.15) !important; }
+.bg-danger-subtle { background-color: rgba(201, 54, 54, 0.12) !important; }
+.bg-info-subtle { background-color: rgba(2, 132, 199, 0.12) !important; }
+.bg-secondary-subtle { background-color: rgba(113, 128, 150, 0.12) !important; }

@@ -2,202 +2,220 @@
 
 @section('title', 'Dashboard Guru')
 
+@section('page-header')
+<div class="row g-2 align-items-center">
+    <div class="col-12 col-md">
+        <div class="page-pretitle">{{ \Carbon\Carbon::now()->locale('id')->translatedFormat('l, d F Y') }}</div>
+        <h2 class="page-title">Dashboard Guru</h2>
+        <div class="text-secondary small mt-1">
+            Selamat datang, <strong>{{ $guru->name }}</strong> (NIP: {{ $guru->nip_nis }}).
+        </div>
+    </div>
+    <div class="col-12 col-md-auto ms-md-auto d-print-none">
+        <div class="btn-list">
+            <a href="{{ route('guru.absensi.index') }}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-card-checklist me-1"></i> Absensi
+            </a>
+            <a href="{{ route('guru.materi.create') }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-cloud-arrow-up me-1"></i> Unggah Materi
+            </a>
+            <a href="{{ route('guru.tugas.create') }}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-plus-circle me-1"></i> Buat Tugas
+            </a>
+        </div>
+    </div>
+</div>
+@endsection
+
 @section('content')
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div>
-        <h3 class="fw-bold mb-1">Dashboard Guru</h3>
-        <p class="text-muted small mb-0">Selamat datang, <span class="fw-semibold text-dark">{{ $guru->name }}</span> (NIP: {{ $guru->nip_nis }}).</p>
-    </div>
-    @if ($tahunAjaranAktif)
-        <div class="badge bg-primary fs-6 py-2 px-3">
-            <i class="bi bi-calendar-check me-1"></i> TA {{ $tahunAjaranAktif->nama }} — Semester {{ ucfirst($tahunAjaranAktif->semester) }}
-        </div>
-    @endif
-</div>
-
-<!-- Stat Cards -->
-<div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-body d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Kelas Diampu</div>
-                    <h3 class="fw-bold mb-0 text-primary mt-1">{{ $stats['total_kelas_diajar'] }}</h3>
-                    <div class="text-muted small mt-1">Rombongan Belajar</div>
-                </div>
-                <div class="rounded-3 bg-primary bg-opacity-10 text-primary p-3">
-                    <i class="bi bi-diagram-3 fs-2"></i>
-                </div>
+<!-- Strip Ringkasan Mengajar -->
+<div class="mhy-summary-strip px-3 py-2 mb-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+        <div class="d-flex flex-wrap align-items-center">
+            <div class="mhy-summary-item pe-3 py-1">
+                <span class="text-secondary">Kelas Diampu:</span>
+                <strong class="text-body ms-1">{{ $stats['total_kelas_diajar'] }}</strong>
+            </div>
+            <div class="mhy-summary-item px-md-3 pe-3 py-1">
+                <span class="text-secondary">Mata Pelajaran:</span>
+                <strong class="text-body ms-1">{{ $stats['total_mapel_diajar'] }}</strong>
+            </div>
+            <div class="mhy-summary-item px-md-3 pe-3 py-1">
+                <span class="text-secondary">Materi:</span>
+                <strong class="text-body ms-1">{{ $stats['total_materi'] }}</strong>
+            </div>
+            <div class="mhy-summary-item px-md-3 pe-3 py-1">
+                <span class="text-secondary">Tugas:</span>
+                <strong class="text-body ms-1">{{ $stats['total_tugas'] }}</strong>
+            </div>
+            <div class="mhy-summary-item px-md-3 py-1">
+                <span class="text-secondary">Kuis:</span>
+                <strong class="text-body ms-1">{{ $stats['total_kuis'] }}</strong>
             </div>
         </div>
-    </div>
-
-    <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-body d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Materi Dibuat</div>
-                    <h3 class="fw-bold mb-0 text-success mt-1">{{ $stats['total_materi'] }}</h3>
-                    <div class="text-muted small mt-1">Modul / Dokumen</div>
-                </div>
-                <div class="rounded-3 bg-success bg-opacity-10 text-success p-3">
-                    <i class="bi bi-file-earmark-text fs-2"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-body d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Tugas Siswa</div>
-                    <h3 class="fw-bold mb-0 text-info mt-1">{{ $stats['total_tugas'] }}</h3>
-                    <div class="text-muted small mt-1">Penugasan Aktif</div>
-                </div>
-                <div class="rounded-3 bg-info bg-opacity-10 text-info p-3">
-                    <i class="bi bi-clipboard2-check fs-2"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-body d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Kuis Online</div>
-                    <h3 class="fw-bold mb-0 text-warning mt-1">{{ $stats['total_kuis'] }}</h3>
-                    <div class="text-muted small mt-1">Ujian & Latihan</div>
-                </div>
-                <div class="rounded-3 bg-warning bg-opacity-10 text-warning p-3">
-                    <i class="bi bi-patch-question fs-2"></i>
-                </div>
-            </div>
+        <div class="text-secondary">
+            @if ($tahunAjaranAktif)
+                Semester {{ ucfirst($tahunAjaranAktif->semester) }} &bull; {{ $tahunAjaranAktif->nama }}
+            @endif
         </div>
     </div>
 </div>
 
-<div class="row g-4">
-    <!-- Jadwal Mengajar Guru (R3 - Card Layout) -->
+<div class="row row-cards">
+    <!-- Jadwal Mengajar & Tugas Menunggu Penilaian -->
     <div class="col-lg-7">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                <h6 class="card-title fw-bold mb-0 d-flex align-items-center gap-2">
-                    <i class="bi bi-calendar-week text-primary"></i>
-                    Jadwal Mengajar Anda
-                </h6>
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center py-2">
+                <h3 class="card-title mb-0">
+                    {{ $jadwalHariIni->isNotEmpty() ? 'Jadwal Mengajar Hari Ini' : 'Jadwal Mengajar Terdekat' }}
+                </h3>
                 @php
                     $jadwalItems = isset($jadwalList) && $jadwalList->isNotEmpty() ? $jadwalList : $jadwalHariIni;
                 @endphp
                 @if ($jadwalItems->isNotEmpty())
-                    <span class="badge bg-primary-subtle text-primary">{{ $jadwalItems->count() }} Pertemuan</span>
+                    <span class="badge bg-primary-lt text-primary">{{ $jadwalItems->count() }} Pertemuan</span>
                 @endif
             </div>
-            <div class="card-body p-3">
-                @if ($jadwalItems->isEmpty())
-                    <div class="text-center py-5">
-                        <i class="bi bi-calendar-check text-muted fs-1 d-block mb-2"></i>
-                        <p class="text-muted mb-0">Belum ada jadwal pertemuan mengajar untuk Anda.</p>
-                    </div>
-                @else
-                    <div class="row g-3">
-                        @foreach ($jadwalItems as $j)
-                            <div class="col-12">
-                                <div class="card border rounded-3 p-3 shadow-none bg-light bg-opacity-50">
-                                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-                                        <div>
-                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                                                <i class="bi bi-book me-1"></i> {{ $j->pengajaran?->mataPelajaran?->nama }}
-                                            </span>
-                                            @if ($j->pengajaran?->mataPelajaran?->kode)
-                                                <span class="badge bg-light text-secondary border">
-                                                    {{ $j->pengajaran?->mataPelajaran?->kode }}
-                                                </span>
-                                            @endif
-                                            @if ($j->pertemuan_ke)
-                                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
-                                                    Pertemuan ke-{{ $j->pertemuan_ke }}
-                                                </span>
-                                            @endif
-                                        </div>
-                                        <div>
-                                            @if ($j->status === 'selesai')
-                                                <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                                    <i class="bi bi-check-circle me-1"></i>Selesai
-                                                </span>
-                                            @elseif ($j->status === 'berlangsung')
-                                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
-                                                    <i class="bi bi-play-circle me-1"></i>Berlangsung
-                                                </span>
-                                            @else
-                                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
-                                                    <i class="bi bi-clock me-1"></i>Akan Datang
-                                                </span>
-                                            @endif
-                                        </div>
-                                    </div>
-
-                                    <h6 class="fw-bold text-dark mb-2">
-                                        <i class="bi bi-door-open text-primary me-1"></i>
-                                        Kelas {{ $j->pengajaran?->kelas?->jenjang }} {{ $j->pengajaran?->kelas?->tingkat }} - {{ $j->pengajaran?->kelas?->nama }}
-                                    </h6>
-
-                                    <div class="d-flex flex-wrap align-items-center gap-3 text-muted small pt-2 border-top">
-                                        <div class="d-flex align-items-center gap-1">
-                                            <i class="bi bi-calendar-event text-primary"></i>
-                                            <span class="fw-medium text-dark">{{ \Carbon\Carbon::parse($j->tanggal)->translatedFormat('l, d F Y') }}</span>
-                                        </div>
-                                        <div class="d-flex align-items-center gap-1">
-                                            <i class="bi bi-clock text-primary"></i>
-                                            <span class="fw-medium text-dark">{{ substr($j->jam_mulai, 0, 5) }} - {{ substr($j->jam_selesai, 0, 5) }} WIB</span>
-                                        </div>
-                                        @if ($j->topik)
-                                            <div class="d-flex align-items-center gap-1 text-truncate" title="{{ $j->topik }}">
-                                                <i class="bi bi-chat-left-text text-secondary"></i>
-                                                <span class="text-secondary">{{ Str::limit($j->topik, 35) }}</span>
-                                            </div>
+            @if ($jadwalItems->isEmpty())
+                <div class="card-body py-3 text-secondary small">
+                    <i class="bi bi-calendar2-check me-2"></i>
+                    Belum ada jadwal mengajar yang terkonfirmasi.
+                </div>
+            @else
+                <div class="table-responsive">
+                    <table class="table table-vcenter card-table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Mata Pelajaran & Kelas</th>
+                                <th>Waktu</th>
+                                <th>Status</th>
+                                <th class="text-end">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($jadwalItems as $j)
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">{{ $j->pengajaran?->mataPelajaran?->nama }}</div>
+                                        <div class="small text-secondary">{{ $j->pengajaran?->kelas?->nama_lengkap }}</div>
+                                    </td>
+                                    <td>
+                                        <div class="small fw-medium">{{ \Carbon\Carbon::parse($j->tanggal)->locale('id')->translatedFormat('d M Y') }}</div>
+                                        <div class="small text-secondary">{{ substr($j->jam_mulai, 0, 5) }} - {{ substr($j->jam_selesai, 0, 5) }} WIB</div>
+                                    </td>
+                                    <td>
+                                        @if ($j->status === 'selesai')
+                                            <span class="badge bg-success">Selesai</span>
+                                        @elseif ($j->status === 'berlangsung')
+                                            <span class="badge bg-warning-subtle text-warning">Berlangsung</span>
+                                        @else
+                                            <span class="badge bg-secondary">Akan Datang</span>
                                         @endif
-                                    </div>
-                                </div>
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <a href="{{ route('guru.absensi.isi', $j) }}" class="btn btn-sm btn-primary">Isi Absensi</a>
+                                        <a href="{{ route('guru.materi.index', ['pengajaran_id' => $j->pengajaran_id]) }}" class="btn btn-sm btn-outline-secondary">Materi</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center py-2">
+                <h3 class="card-title mb-0">Tugas Menunggu Penilaian</h3>
+                <a href="{{ route('guru.tugas.index') }}" class="btn btn-sm btn-outline-primary">Semua Tugas</a>
+            </div>
+            <div class="list-group list-group-flush">
+                @forelse ($tugasMenungguPenilaian as $t)
+                    <a href="{{ route('guru.tugas.penilaian', $t) }}" class="list-group-item list-group-item-action py-2 d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold text-body">{{ $t->judul }}</div>
+                            <div class="small text-secondary">
+                                {{ $t->pengajaran?->mataPelajaran?->nama }} &bull; {{ $t->pengajaran?->kelas?->nama_lengkap }}
                             </div>
-                        @endforeach
+                        </div>
+                        <span class="badge bg-warning-lt text-warning">{{ $t->belum_dinilai_count }} belum dinilai</span>
+                    </a>
+                @empty
+                    <div class="list-group-item text-secondary py-3 small">
+                        Tidak ada pengumpulan tugas yang menunggu penilaian.
                     </div>
-                @endif
+                @endforelse
             </div>
         </div>
     </div>
 
-    <!-- Kelas & Mapel yang Diampu -->
+    <!-- Kelas & Mapel Diampu + Materi & Kuis -->
     <div class="col-lg-5">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-white py-3">
-                <h6 class="card-title fw-bold mb-0 d-flex align-items-center gap-2">
-                    <i class="bi bi-person-workspace text-primary"></i>
-                    Penugasan Mengajar Anda
-                </h6>
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center py-2">
+                <h3 class="card-title mb-0">Kelas & Mata Pelajaran Diampu</h3>
+                <span class="badge bg-secondary-lt text-secondary">{{ $pengajaran->count() }}</span>
             </div>
-            <div class="card-body p-0">
-                @if ($pengajaran->isEmpty())
-                    <div class="text-center py-5">
-                        <p class="text-muted mb-0">Belum ada penugasan kelas untuk tahun ajaran aktif.</p>
-                    </div>
-                @else
-                    <ul class="list-group list-group-flush">
-                        @foreach ($pengajaran as $p)
-                            <li class="list-group-item d-flex justify-content-between align-items-center py-3">
-                                <div>
-                                    <div class="fw-semibold text-dark">{{ $p->mataPelajaran->nama }}</div>
-                                    <div class="small text-muted">
-                                        Kelas {{ $p->kelas->jenjang }} {{ $p->kelas->tingkat }} - {{ $p->kelas->nama }}
-                                    </div>
+            <div class="list-group list-group-flush">
+                @forelse ($pengajaran as $p)
+                    <div class="list-group-item py-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-semibold">{{ $p->mataPelajaran->nama }}</div>
+                                <div class="small text-secondary">
+                                    {{ $p->kelas->nama_lengkap }} &bull; {{ $p->jadwal_pertemuan_count ?? 0 }} Pertemuan
                                 </div>
-                                <span class="badge bg-light text-primary border">
-                                    {{ $p->mataPelajaran->kode }}
-                                </span>
-                            </li>
-                        @endforeach
-                    </ul>
+                            </div>
+                            <div class="btn-list">
+                                <a href="{{ route('guru.materi.index', ['pengajaran_id' => $p->id]) }}" class="btn btn-sm btn-outline-secondary">Materi</a>
+                                <a href="{{ route('guru.tugas.index', ['pengajaran_id' => $p->id]) }}" class="btn btn-sm btn-outline-secondary">Tugas</a>
+                                <a href="{{ route('guru.nilai.index', ['pengajaran_id' => $p->id]) }}" class="btn btn-sm btn-outline-primary">Nilai</a>
+                            </div>
+                        </div>
+                    </div>
+                @empty
+                    <div class="list-group-item text-secondary py-3 small">
+                        Belum ada penugasan kelas pada semester ini.
+                    </div>
+                @endforelse
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center py-2">
+                <h3 class="card-title mb-0">Materi & Kuis Terbaru</h3>
+                <div class="btn-list">
+                    <a href="{{ route('guru.materi.index') }}" class="btn btn-sm btn-outline-secondary">Materi</a>
+                    <a href="{{ route('guru.kuis.index') }}" class="btn btn-sm btn-outline-secondary">Kuis</a>
+                </div>
+            </div>
+            <div class="list-group list-group-flush">
+                @foreach ($materiTerbaru as $m)
+                    <a href="{{ route('guru.materi.index', ['pengajaran_id' => $m->pengajaran_id]) }}" class="list-group-item list-group-item-action py-2 d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-medium text-body">{{ $m->judul }}</div>
+                            <div class="small text-secondary">{{ $m->pengajaran?->mataPelajaran?->nama }} &bull; {{ $m->pengajaran?->kelas?->nama_lengkap }}</div>
+                        </div>
+                        <span class="badge bg-primary-lt text-primary">Materi</span>
+                    </a>
+                @endforeach
+
+                @foreach ($kuisAktif as $k)
+                    <a href="{{ route('guru.kuis.index', ['pengajaran_id' => $k->pengajaran_id]) }}" class="list-group-item list-group-item-action py-2 d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-medium text-body">{{ $k->judul }}</div>
+                            <div class="small text-secondary">
+                                {{ $k->pengajaran?->mataPelajaran?->nama }} &bull; s/d {{ $k->waktu_selesai->locale('id')->translatedFormat('d M, H:i') }}
+                            </div>
+                        </div>
+                        <span class="badge bg-success-lt text-success">Kuis</span>
+                    </a>
+                @endforeach
+
+                @if ($materiTerbaru->isEmpty() && $kuisAktif->isEmpty())
+                    <div class="list-group-item text-secondary py-3 small">
+                        Belum ada materi terbaru atau kuis aktif.
+                    </div>
                 @endif
             </div>
         </div>

@@ -1,11 +1,14 @@
-<footer class="bg-white border-top py-3 mt-auto">
-    <div class="container-fluid px-4">
-        <div class="d-flex flex-column flex-sm-row align-items-center justify-content-between small text-muted">
-            <div>
-                &copy; {{ date('Y') }} <span class="fw-semibold text-primary">E-Learning MH YASIN</span>. Seluruh Hak Cipta Dilindungi.
+<footer class="footer footer-transparent d-print-none py-3">
+    <div class="container-xl">
+        <div class="row text-center align-items-center flex-row-reverse">
+            <div class="col-lg-auto ms-lg-auto">
+                <span class="text-secondary small">{{ config('branding.subtitle') }}</span>
             </div>
-            <div class="mt-2 mt-sm-0">
-                <span>Versi 1.0.0</span>
+            <div class="col-12 col-lg-auto mt-2 mt-lg-0">
+                <div class="d-inline-flex align-items-center gap-2 text-secondary small">
+                    <img src="{{ asset(config('branding.logo')) }}" alt="Logo {{ config('branding.name') }}" class="mhy-logo-seal" style="width: 18px; height: 18px;">
+                    <span>{{ config('branding.footer') }}</span>
+                </div>
             </div>
         </div>
     </div>

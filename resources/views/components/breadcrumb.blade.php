@@ -2,10 +2,10 @@
     'items' => [],
 ])
 
-<nav aria-label="breadcrumb" class="mb-3">
-    <ol class="breadcrumb bg-white p-2 rounded-2 border shadow-sm small mb-0">
+<nav aria-label="breadcrumbs" class="mb-2">
+    <ol class="breadcrumb breadcrumb-arrows">
         <li class="breadcrumb-item">
-            <a href="{{ url('/') }}" class="text-decoration-none">
+            <a href="{{ url('/') }}" title="Beranda">
                 <i class="bi bi-house-door-fill"></i>
             </a>
         </li>
@@ -14,7 +14,7 @@
                 <li class="breadcrumb-item active" aria-current="page">{{ $item['label'] }}</li>
             @else
                 <li class="breadcrumb-item">
-                    <a href="{{ $item['url'] }}" class="text-decoration-none">{{ $item['label'] }}</a>
+                    <a href="{{ $item['url'] }}">{{ $item['label'] }}</a>
                 </li>
             @endif
         @endforeach

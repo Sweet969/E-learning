@@ -2,33 +2,35 @@
 
 @section('title', 'Rekap Nilai Saya')
 
-@section('content')
-<x-breadcrumb :items="[['label' => 'Nilai Saya', 'url' => '']]" />
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div>
-        <h4 class="fw-bold mb-1">Rekapitulasi Nilai Akademik</h4>
-        <p class="text-muted small mb-0">Pantau akumulasi nilai tugas, kuis online, dan nilai akhir per mata pelajaran pada semester aktif.</p>
-    </div>
+@section('page-header')
+<x-page-header
+    title="Rekapitulasi Nilai Akademik"
+    subtitle="Pantau akumulasi nilai tugas, kuis online, dan nilai akhir per mata pelajaran pada semester aktif."
+    :breadcrumbs="[['label' => 'Nilai Saya', 'url' => '']]"
+>
     @if ($kelas)
-        <div class="badge bg-primary fs-6 py-2 px-3">
-            <i class="bi bi-mortarboard me-1"></i> Kelas {{ $kelas->nama_lengkap }} (TA {{ $kelas->tahunAjaran->nama }})
-        </div>
+        <x-slot:actions>
+            <span class="badge bg-primary-lt text-primary py-2 px-3">
+                <i class="bi bi-mortarboard me-1"></i> Kelas {{ $kelas->nama_lengkap }} (TA {{ $kelas->tahunAjaran->nama }})
+            </span>
+        </x-slot:actions>
     @endif
-</div>
+</x-page-header>
+@endsection
 
+@section('content')
 @if (!$kelas)
-    <div class="alert alert-warning d-flex align-items-center gap-2">
-        <i class="bi bi-exclamation-triangle-fill fs-4"></i>
-        <div>
-            <strong>Anda belum ditempatkan pada kelas aktif!</strong>
+    <div class="alert alert-warning">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-exclamation-triangle-fill me-2 fs-4"></i>
+            <div><strong>Anda belum ditempatkan pada kelas aktif.</strong></div>
         </div>
     </div>
 @else
-    <x-card>
+    <div class="card">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+            <table class="table table-vcenter card-table table-hover">
+                <thead>
                     <tr>
                         <th style="width: 50px;">No</th>
                         <th>Mata Pelajaran</th>
@@ -55,25 +57,21 @@
                             }
                         @endphp
                         <tr>
-                            <td class="text-center">{{ $loop->iteration }}</td>
-                            <td>
-                                <div class="fw-semibold text-dark">{{ $ms['mapel_nama'] }}</div>
-                            </td>
-                            <td>
-                                <div class="text-muted small">{{ $ms['pengajaran']->guru->name }}</div>
-                            </td>
+                            <td class="text-secondary">{{ $loop->iteration }}</td>
+                            <td class="fw-semibold text-body">{{ $ms['mapel_nama'] }}</td>
+                            <td class="text-secondary small">{{ $ms['pengajaran']->guru->name }}</td>
                             <td class="text-center">
                                 @if ($ms['avg_tugas'] !== null)
                                     <span class="badge bg-light text-dark border">{{ $ms['avg_tugas'] }}</span>
                                 @else
-                                    <span class="text-muted small">-</span>
+                                    <span class="text-secondary small">-</span>
                                 @endif
                             </td>
                             <td class="text-center">
                                 @if ($ms['avg_kuis'] !== null)
                                     <span class="badge bg-light text-dark border">{{ $ms['avg_kuis'] }}</span>
                                 @else
-                                    <span class="text-muted small">-</span>
+                                    <span class="text-secondary small">-</span>
                                 @endif
                             </td>
                             <td class="text-center">{{ $ms['harian'] ?? '-' }}</td>
@@ -81,36 +79,35 @@
                             <td class="text-center">{{ $ms['uas'] ?? '-' }}</td>
                             <td class="text-center">
                                 @if ($akhir !== null)
-                                    <span class="badge bg-success fs-6 py-1 px-2">{{ $akhir }}</span>
+                                    <span class="badge bg-success text-white fw-semibold px-2">{{ $akhir }}</span>
                                 @else
-                                    <span class="text-muted small">-</span>
+                                    <span class="text-secondary small">-</span>
                                 @endif
                             </td>
                             <td class="text-center">
                                 @if ($predikat === 'A')
-                                    <span class="badge bg-success">{{ $predikat }}</span>
+                                    <span class="badge bg-success-lt text-success fw-bold">{{ $predikat }}</span>
                                 @elseif ($predikat === 'B')
-                                    <span class="badge bg-primary">{{ $predikat }}</span>
+                                    <span class="badge bg-primary-lt text-primary fw-bold">{{ $predikat }}</span>
                                 @elseif ($predikat === 'C')
-                                    <span class="badge bg-warning text-dark">{{ $predikat }}</span>
+                                    <span class="badge bg-warning-lt text-warning fw-bold">{{ $predikat }}</span>
                                 @elseif ($predikat === 'D')
-                                    <span class="badge bg-danger">{{ $predikat }}</span>
+                                    <span class="badge bg-danger-lt text-danger fw-bold">{{ $predikat }}</span>
                                 @else
-                                    <span class="text-muted">-</span>
+                                    <span class="text-secondary">-</span>
                                 @endif
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="text-center py-5 text-muted">
-                                <i class="bi bi-award fs-1 d-block mb-2 text-secondary"></i>
-                                Belum ada mata pelajaran terdaftar untuk kelas Anda.
+                            <td colspan="10">
+                                <x-empty-state icon="bi-award" title="Belum ada mata pelajaran terdaftar untuk kelas Anda." />
                             </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-    </x-card>
+    </div>
 @endif
 @endsection

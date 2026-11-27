@@ -6,24 +6,24 @@
     'footer' => null,
 ])
 
-<div {{ $attributes->merge(['class' => 'card shadow-sm border-0']) }}>
+<div {{ $attributes->merge(['class' => 'card']) }}>
     @if ($title || $headerAction)
-        <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
+        <div class="card-header d-flex align-items-center justify-content-between">
             <div>
                 @if ($title)
-                    <h6 class="card-title mb-0 fw-bold d-flex align-items-center gap-2">
+                    <h3 class="card-title d-flex align-items-center gap-2 mb-0">
                         @if ($icon)
                             <i class="bi {{ $icon }} text-primary"></i>
                         @endif
                         {{ $title }}
-                    </h6>
+                    </h3>
                 @endif
                 @if ($subtitle)
-                    <div class="card-subtitle small text-muted mt-1">{{ $subtitle }}</div>
+                    <div class="card-subtitle">{{ $subtitle }}</div>
                 @endif
             </div>
             @if ($headerAction)
-                <div>
+                <div class="card-actions">
                     {{ $headerAction }}
                 </div>
             @endif
@@ -35,7 +35,7 @@
     </div>
 
     @if ($footer)
-        <div class="card-footer bg-light py-2">
+        <div class="card-footer">
             {{ $footer }}
         </div>
     @endif

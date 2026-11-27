@@ -2,66 +2,64 @@
 
 @section('title', 'Tugas Saya')
 
-@section('content')
-<x-breadcrumb :items="[['label' => 'Tugas Saya', 'url' => '']]" />
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div>
-        <h4 class="fw-bold mb-1">Daftar Penugasan Siswa</h4>
-        <p class="text-muted small mb-0">Kerjakan dan kumpulkan tugas sesuai batas waktu dan instruksi dari bapak/ibu guru.</p>
-    </div>
+@section('page-header')
+<x-page-header
+    title="Daftar Tugas Sekolah"
+    subtitle="Kerjakan dan kumpulkan tugas sebelum batas waktu yang ditentukan oleh guru."
+    :breadcrumbs="[['label' => 'Tugas Sekolah', 'url' => '']]"
+>
     @if ($kelas)
-        <div class="badge bg-primary fs-6 py-2 px-3">
-            <i class="bi bi-mortarboard me-1"></i> Kelas {{ $kelas->nama_lengkap }}
-        </div>
+        <x-slot:actions>
+            <span class="badge bg-primary-lt text-primary py-2 px-3">
+                <i class="bi bi-mortarboard me-1"></i> Kelas {{ $kelas->nama_lengkap }}
+            </span>
+        </x-slot:actions>
     @endif
-</div>
+</x-page-header>
+@endsection
 
+@section('content')
 @if (!$kelas)
-    <div class="alert alert-warning d-flex align-items-center gap-2">
-        <i class="bi bi-exclamation-triangle-fill fs-4"></i>
-        <div>
-            <strong>Anda belum ditempatkan pada kelas aktif!</strong>
+    <div class="alert alert-warning">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-exclamation-triangle-fill me-2 fs-4"></i>
+            <div><strong>Anda belum ditempatkan pada kelas aktif.</strong></div>
         </div>
     </div>
 @else
-    <!-- Filter Mapel -->
-    <x-card class="mb-4">
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <div class="fw-semibold text-muted small text-uppercase" style="letter-spacing: 0.05em;">
-                <i class="bi bi-funnel me-1"></i> Filter Mata Pelajaran
+    <div class="card mb-3">
+        <div class="card-body py-2 px-3">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="small fw-semibold text-secondary me-1">Mata Pelajaran:</span>
+                    <a href="{{ route('siswa.tugas.index') }}" class="btn btn-sm {{ !$selectedPengajaranId ? 'btn-primary' : 'btn-outline-secondary' }}">
+                        Semua Mapel
+                    </a>
+                    @foreach ($pengajaranList as $p)
+                        <a href="{{ route('siswa.tugas.index', ['pengajaran_id' => $p->id]) }}" class="btn btn-sm {{ $selectedPengajaranId == $p->id ? 'btn-primary' : 'btn-outline-secondary' }}">
+                            {{ $p->mataPelajaran->nama }}
+                        </a>
+                    @endforeach
+                </div>
+                @if ($selectedPengajaranId)
+                    <a href="{{ route('siswa.tugas.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+                @endif
             </div>
-            @if ($selectedPengajaranId)
-                <a href="{{ route('siswa.tugas.index') }}" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size: 12px;">
-                    <i class="bi bi-x me-1"></i> Tampilkan Semua Mapel
-                </a>
-            @endif
         </div>
-        <hr class="my-2">
-        <div class="d-flex flex-wrap gap-2 pt-1">
-            <a href="{{ route('siswa.tugas.index') }}" class="btn btn-sm {{ !$selectedPengajaranId ? 'btn-primary' : 'btn-outline-secondary' }}">
-                Semua Mapel
-            </a>
-            @foreach ($pengajaranList as $p)
-                <a href="{{ route('siswa.tugas.index', ['pengajaran_id' => $p->id]) }}" class="btn btn-sm {{ $selectedPengajaranId == $p->id ? 'btn-primary' : 'btn-outline-secondary' }}">
-                    {{ $p->mataPelajaran->nama }}
-                </a>
-            @endforeach
-        </div>
-    </x-card>
+    </div>
 
-    <div class="table-responsive">
-        <x-card>
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table table-hover">
+                <thead>
                     <tr>
                         <th style="width: 50px;">No</th>
                         <th>Judul Tugas</th>
-                        <th>Mata Pelajaran & Guru</th>
+                        <th>Mata Pelajaran &amp; Guru</th>
                         <th>Tipe Pengumpulan</th>
                         <th>Batas Waktu</th>
                         <th>Status Kiriman</th>
-                        <th style="width: 130px;" class="text-center">Aksi</th>
+                        <th class="text-end" style="width: 130px;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -72,37 +70,31 @@
                             $terlambat = $t->isTerlambat();
                         @endphp
                         <tr>
-                            <td class="text-center">{{ $loop->iteration }}</td>
+                            <td class="text-secondary">{{ $loop->iteration }}</td>
                             <td>
-                                <div class="fw-semibold">
-                                    <a href="{{ route('siswa.tugas.show', $t) }}" class="text-dark text-decoration-none link-primary">
-                                        {{ $t->judul }}
-                                    </a>
-                                </div>
+                                <a href="{{ route('siswa.tugas.show', $t) }}" class="fw-semibold text-body text-decoration-none">
+                                    {{ $t->judul }}
+                                </a>
                                 @if ($t->file_soal)
-                                    <span class="badge bg-light text-muted border mt-1 text-truncate" style="font-size: 10px; max-width: 250px;" title="{{ $t->file_soal_name }}">
-                                        <i class="bi bi-paperclip"></i> {{ $t->file_soal_name ?: 'Ada Berkas Soal' }}
-                                    </span>
+                                    <div class="small text-secondary text-truncate mt-1" style="max-width: 240px;" title="{{ $t->file_soal_name }}">
+                                        <i class="bi bi-paperclip text-primary"></i> {{ $t->file_soal_name ?: 'Berkas Soal' }}
+                                    </div>
                                 @endif
                             </td>
                             <td>
                                 <div class="fw-semibold text-primary">{{ $t->pengajaran->mataPelajaran->nama }}</div>
-                                <div class="small text-muted">{{ $t->pengajaran->guru->name }}</div>
+                                <div class="small text-secondary">{{ $t->pengajaran->guru->name }}</div>
                             </td>
                             <td>
                                 <x-badge-tipe-tugas :tipe="$t->tipe_pengumpulan" />
                             </td>
-                            <td>
-                                <div class="small fw-semibold {{ $terlambat && !$sudahKumpul ? 'text-danger' : 'text-dark' }}">
-                                    {{ $t->batas_pengumpulan->format('d M Y, H:i') }} WIB
+                            <td class="text-nowrap">
+                                <div class="small fw-semibold {{ $terlambat && !$sudahKumpul ? 'text-danger' : 'text-body' }}">
+                                    {{ $t->batas_pengumpulan->locale('id')->translatedFormat('d M Y, H:i') }} WIB
                                 </div>
-                                <div class="small text-muted">
-                                    @if ($terlambat)
-                                        <span class="text-danger" style="font-size: 11px;">Batas waktu lewat</span>
-                                    @else
-                                        <span class="text-success" style="font-size: 11px;">Masih dibuka</span>
-                                    @endif
-                                </div>
+                                <span class="small {{ $terlambat ? 'text-danger' : 'text-success' }}">
+                                    {{ $terlambat ? 'Batas waktu lewat' : 'Masih dibuka' }}
+                                </span>
                             </td>
                             <td>
                                 @if ($sudahKumpul)
@@ -111,50 +103,41 @@
                                             $val = (float) $p->nilai;
                                             $displayVal = (floor($val) == $val) ? (int)$val : number_format(round($val, 2), 2, '.', '');
                                         @endphp
-                                        <span class="badge bg-success fs-6 py-1 px-2 d-inline-flex align-items-center gap-1">
-                                            <i class="bi bi-award"></i> Nilai: {{ $displayVal }}
-                                        </span>
+                                        <span class="badge bg-success text-white">Nilai: {{ $displayVal }}</span>
                                     @else
-                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1">
-                                            <i class="bi bi-check-circle"></i> Sudah Mengumpulkan
-                                        </span>
-                                        <div class="text-muted" style="font-size: 10px;">Menunggu penilaian</div>
+                                        <x-status-badge status="terkumpul" />
+                                        <div class="text-secondary small">Menunggu penilaian</div>
                                     @endif
                                 @else
                                     @if ($terlambat)
-                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
-                                            Tidak Mengumpulkan
-                                        </span>
+                                        <span class="badge bg-danger-lt text-danger">Tidak Mengumpulkan</span>
                                     @else
-                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
-                                            Belum Mengumpulkan
-                                        </span>
+                                        <x-status-badge status="belum_kumpul" />
                                     @endif
                                 @endif
                             </td>
-                            <td class="text-center">
+                            <td class="text-end">
                                 <a href="{{ route('siswa.tugas.show', $t) }}" class="btn btn-sm {{ $sudahKumpul ? 'btn-outline-primary' : 'btn-primary' }}">
-                                    <i class="bi bi-box-arrow-up-right me-1"></i> Buka Tugas
+                                    Buka Tugas
                                 </a>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center py-5 text-muted">
-                                <i class="bi bi-clipboard-x fs-1 d-block mb-2 text-secondary"></i>
-                                Belum ada penugasan untuk kelas Anda.
+                            <td colspan="7">
+                                <x-empty-state icon="bi-clipboard-x" title="Belum ada penugasan untuk kelas Anda." />
                             </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
+        </div>
 
-            @if ($tugasList->hasPages())
-                <div class="mt-3">
-                    {{ $tugasList->links() }}
-                </div>
-            @endif
-        </x-card>
+        @if ($tugasList->hasPages())
+            <div class="card-footer">
+                <x-pagination :paginator="$tugasList" />
+            </div>
+        @endif
     </div>
 @endif
 @endsection

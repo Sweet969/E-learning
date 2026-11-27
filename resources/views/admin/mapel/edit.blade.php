@@ -2,21 +2,26 @@
 
 @section('title', 'Edit Mata Pelajaran')
 
-@section('content')
-<x-breadcrumb :items="[
-    ['label' => 'Mata Pelajaran', 'url' => route('admin.mapel.index')],
-    ['label' => 'Edit ' . $mapel->nama, 'url' => ''],
-]" />
+@section('page-header')
+<x-page-header
+    title="Edit Mata Pelajaran"
+    subtitle="Perbarui kode, nama, atau deskripsi untuk {{ $mapel->nama }}."
+    :breadcrumbs="[
+        ['label' => 'Mata Pelajaran', 'url' => route('admin.mapel.index')],
+        ['label' => 'Edit ' . $mapel->nama, 'url' => ''],
+    ]"
+/>
+@endsection
 
+@section('content')
 <div class="row justify-content-center">
     <div class="col-lg-8">
-        <x-card title="Edit Mata Pelajaran" icon="bi-pencil-square">
-            <form method="POST" action="{{ route('admin.mapel.update', $mapel) }}">
-                @csrf
-                @method('PUT')
-
+        <form method="POST" action="{{ route('admin.mapel.update', $mapel) }}">
+            @csrf
+            @method('PUT')
+            <x-form-section title="Data Mata Pelajaran" icon="bi-pencil-square">
                 <div class="mb-3">
-                    <label for="tahun_ajaran_id" class="form-label small fw-semibold">Tahun Ajaran <span class="text-danger">*</span></label>
+                    <label for="tahun_ajaran_id" class="form-label required">Tahun Ajaran</label>
                     @if ($mapel->pengajaran()->exists())
                         <select class="form-select bg-light" disabled>
                             @foreach ($tahunAjaranList as $ta)
@@ -26,7 +31,7 @@
                             @endforeach
                         </select>
                         <input type="hidden" name="tahun_ajaran_id" value="{{ $mapel->tahun_ajaran_id }}">
-                        <div class="form-text text-muted small">
+                        <div class="form-hint">
                             <i class="bi bi-info-circle me-1"></i>Tahun ajaran terkunci karena mata pelajaran sudah memiliki penugasan guru ({{ $mapel->pengajaran()->count() }} rombel).
                         </div>
                     @else
@@ -46,7 +51,7 @@
 
                 <div class="row g-3 mb-3">
                     <div class="col-md-4">
-                        <label for="kode" class="form-label small fw-semibold">Kode Mapel <span class="text-danger">*</span></label>
+                        <label for="kode" class="form-label required">Kode Mapel</label>
                         <input type="text" name="kode" id="kode" class="form-control text-uppercase @error('kode') is-invalid @enderror" value="{{ old('kode', $mapel->kode) }}" required>
                         @error('kode')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -54,7 +59,7 @@
                     </div>
 
                     <div class="col-md-8">
-                        <label for="nama" class="form-label small fw-semibold">Nama Mata Pelajaran <span class="text-danger">*</span></label>
+                        <label for="nama" class="form-label required">Nama Mata Pelajaran</label>
                         <input type="text" name="nama" id="nama" class="form-control @error('nama') is-invalid @enderror" value="{{ old('nama', $mapel->nama) }}" required>
                         @error('nama')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -62,22 +67,22 @@
                     </div>
                 </div>
 
-                <div class="mb-4">
-                    <label for="deskripsi" class="form-label small fw-semibold">Deskripsi</label>
+                <div>
+                    <label for="deskripsi" class="form-label">Deskripsi</label>
                     <textarea name="deskripsi" id="deskripsi" rows="3" class="form-control @error('deskripsi') is-invalid @enderror">{{ old('deskripsi', $mapel->deskripsi) }}</textarea>
                     @error('deskripsi')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
                 </div>
 
-                <div class="d-flex justify-content-end gap-2">
-                    <a href="{{ route('admin.mapel.index') }}" class="btn btn-secondary btn-sm">Batal</a>
+                <x-slot:footer>
+                    <a href="{{ route('admin.mapel.index') }}" class="btn btn-outline-secondary btn-sm">Batal</a>
                     <button type="submit" class="btn btn-primary btn-sm">
                         <i class="bi bi-save me-1"></i> Perbarui Data
                     </button>
-                </div>
-            </form>
-        </x-card>
+                </x-slot:footer>
+            </x-form-section>
+        </form>
     </div>
 </div>
 @endsection

@@ -14,5 +14,8 @@
         "sass": "^1.108.1",
         "sweetalert2": "^11.26.25",
         "vite": "^5.0.0"
+    },
+    "dependencies": {
+        "@tabler/core": "^1.7.5"
     }
 }

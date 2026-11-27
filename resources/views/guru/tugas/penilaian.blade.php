@@ -2,25 +2,21 @@
 
 @section('title', 'Penilaian Tugas — ' . $tugas->judul)
 
-@section('content')
-<x-breadcrumb :items="[
-    ['label' => 'Tugas Siswa', 'url' => route('guru.tugas.index')],
-    ['label' => 'Penilaian Tugas', 'url' => '']
-]" />
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div>
-        <h4 class="fw-bold mb-1">Penilaian & Koreksi Tugas</h4>
-        <div class="text-muted small">
-            <strong>{{ $tugas->judul }}</strong> &bull; Kelas {{ $tugas->pengajaran->kelas->nama_lengkap }} ({{ $tugas->pengajaran->mataPelajaran->nama }})
-        </div>
-    </div>
-    <div class="d-flex align-items-center gap-2">
+@section('page-header')
+<x-page-header
+    title="Penilaian & Koreksi Tugas"
+    subtitle="{{ $tugas->judul }} • Kelas {{ $tugas->pengajaran->kelas->nama_lengkap }} ({{ $tugas->pengajaran->mataPelajaran->nama }})"
+    :breadcrumbs="[
+        ['label' => 'Tugas Siswa', 'url' => route('guru.tugas.index')],
+        ['label' => 'Penilaian Tugas', 'url' => ''],
+    ]"
+>
+    <x-slot:actions>
         @if ($tugas->is_nilai_published)
-            <span class="badge bg-success py-2 px-3 fs-6 d-inline-flex align-items-center gap-1">
-                <i class="bi bi-eye"></i> Nilai Sudah Dipublikasikan
+            <span class="badge bg-success-lt text-success py-2 px-3">
+                <i class="bi bi-eye me-1"></i> Nilai Sudah Dipublikasikan
             </span>
-            <form action="{{ route('guru.tugas.unpublish', $tugas) }}" method="POST">
+            <form action="{{ route('guru.tugas.unpublish', $tugas) }}" method="POST" class="d-inline">
                 @csrf
                 <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Apakah Anda yakin ingin membatalkan publikasi nilai? Siswa tidak akan dapat melihat nilai lagi.')">
                     <i class="bi bi-eye-slash me-1"></i> Batalkan Publikasi
@@ -28,63 +24,55 @@
             </form>
         @else
             @if ($canPublish)
-                <form action="{{ route('guru.tugas.publish', $tugas) }}" method="POST">
+                <form action="{{ route('guru.tugas.publish', $tugas) }}" method="POST" class="d-inline">
                     @csrf
-                    <button type="submit" class="btn btn-success">
+                    <button type="submit" class="btn btn-success btn-sm">
                         <i class="bi bi-send-check me-1"></i> Publikasikan Nilai ke Siswa
                     </button>
                 </form>
             @else
-                <button type="button" class="btn btn-secondary" disabled title="Semua siswa yang mengumpulkan harus dinilai terlebih dahulu">
+                <button type="button" class="btn btn-secondary btn-sm" disabled title="Semua siswa yang mengumpulkan harus dinilai terlebih dahulu">
                     <i class="bi bi-lock me-1"></i> Publikasikan Nilai
                 </button>
-                <div class="text-muted small" style="font-size: 11px;">*Nilai dapat dipublikasikan setelah semua kiriman dinilai.</div>
             @endif
+        @endif
+        <a href="{{ route('guru.tugas.index') }}" class="btn btn-outline-secondary btn-sm">Kembali</a>
+    </x-slot:actions>
+</x-page-header>
+@endsection
+
+@section('content')
+<div class="mhy-summary-strip px-3 py-2 mb-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+        <div class="d-flex flex-wrap align-items-center gap-3">
+            <div><span class="text-secondary me-1">Tipe:</span><x-badge-tipe-tugas :tipe="$tugas->tipe_pengumpulan" /></div>
+            <div><span class="text-secondary">Batas Waktu:</span> <strong class="text-body">{{ $tugas->batas_pengumpulan->locale('id')->translatedFormat('d M Y, H:i') }} WIB</strong></div>
+            <div><span class="text-secondary">Siswa Kelas:</span> <strong class="text-body">{{ $siswaList->count() }}</strong></div>
+            <div><span class="text-secondary">Mengumpulkan:</span> <strong class="text-primary">{{ $pengumpulanList->count() }}</strong></div>
+        </div>
+        @if (!$tugas->is_nilai_published && !$canPublish)
+            <span class="text-secondary">*Publikasi aktif setelah seluruh kiriman dinilai.</span>
         @endif
     </div>
 </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-md-3">
-        <div class="card border p-3 bg-white h-100">
-            <div class="text-muted small text-uppercase fw-semibold">Tipe Pengumpulan</div>
-            <div class="mt-1"><x-badge-tipe-tugas :tipe="$tugas->tipe_pengumpulan" /></div>
-        </div>
+<div class="card">
+    <div class="card-header py-2">
+        <h3 class="card-title mb-0">Daftar Siswa &amp; Nilai</h3>
     </div>
-    <div class="col-md-3">
-        <div class="card border p-3 bg-white h-100">
-            <div class="text-muted small text-uppercase fw-semibold">Batas Waktu</div>
-            <div class="mt-1 fw-bold text-dark">{{ $tugas->batas_pengumpulan->format('d M Y, H:i') }} WIB</div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card border p-3 bg-white h-100">
-            <div class="text-muted small text-uppercase fw-semibold">Jumlah Siswa Kelas</div>
-            <div class="mt-1 fs-5 fw-bold text-dark">{{ $siswaList->count() }} Siswa</div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card border p-3 bg-white h-100">
-            <div class="text-muted small text-uppercase fw-semibold">Total Mengumpulkan</div>
-            <div class="mt-1 fs-5 fw-bold text-primary">{{ $pengumpulanList->count() }} Siswa</div>
-        </div>
-    </div>
-</div>
-
-<x-card title="Daftar Siswa & Nilai">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+        <table class="table table-vcenter card-table table-hover">
+            <thead>
                 <tr>
-                    <th style="width: 40px;">No</th>
+                    <th style="width: 45px;">No</th>
                     <th>NIS</th>
                     <th>Nama Siswa</th>
                     <th>Status Pengumpulan</th>
                     <th>Waktu Kirim</th>
                     <th>Jawaban Siswa</th>
-                    <th style="width: 120px;" class="text-center">Nilai</th>
+                    <th class="text-center" style="width: 110px;">Nilai</th>
                     <th>Catatan Guru</th>
-                    <th style="width: 100px;" class="text-center">Aksi</th>
+                    <th class="text-end" style="width: 130px;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -94,50 +82,45 @@
                         $isTerlambat = $p && $p->submitted_at && $p->submitted_at->greaterThan($tugas->batas_pengumpulan);
                     @endphp
                     <tr>
-                        <td class="text-center">{{ $loop->iteration }}</td>
-                        <td><code>{{ $s->nip_nis }}</code></td>
-                        <td>
-                            <div class="fw-semibold text-dark">{{ $s->name }}</div>
-                        </td>
+                        <td class="text-secondary">{{ $loop->iteration }}</td>
+                        <td><span class="badge bg-light text-dark border font-monospace">{{ $s->nip_nis }}</span></td>
+                        <td class="fw-semibold text-body">{{ $s->name }}</td>
                         <td>
                             @if ($p && $p->sudahDikumpulkan())
-                                <span class="badge bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1">
-                                    <i class="bi bi-check-circle"></i> Sudah Mengumpulkan
-                                </span>
+                                <x-status-badge status="terkumpul" />
                                 @if ($isTerlambat)
-                                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle d-block mt-1 text-center" style="font-size: 10px;">Terlambat</span>
+                                    <span class="badge bg-danger-lt text-danger ms-1">Terlambat</span>
                                 @endif
                             @else
-                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
-                                    Belum Mengumpulkan
-                                </span>
+                                <x-status-badge status="belum_kumpul" />
                             @endif
                         </td>
-                        <td>
+                        <td class="text-nowrap">
                             @if ($p && $p->submitted_at)
-                                <div class="small">{{ $p->submitted_at->format('d M Y') }}</div>
-                                <div class="text-muted" style="font-size: 11px;">{{ $p->submitted_at->format('H:i') }} WIB</div>
+                                <div class="small">{{ $p->submitted_at->locale('id')->translatedFormat('d M Y') }}</div>
+                                <div class="text-secondary small">{{ $p->submitted_at->format('H:i') }} WIB</div>
                             @else
-                                <span class="text-muted">-</span>
+                                <span class="text-secondary">-</span>
                             @endif
                         </td>
                         <td>
                             @if ($p && $p->sudahDikumpulkan())
                                 @if ($tugas->tipe_pengumpulan === 'file' && $p->file_jawaban)
-                                    <a href="{{ route('guru.tugas.download-jawaban', [$tugas, $p]) }}" class="btn btn-sm btn-outline-primary py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size: 12px;" title="{{ $p->file_jawaban_name }}">
-                                        <i class="bi bi-download"></i> <span class="text-truncate d-inline-block align-bottom" style="max-width: 140px;">{{ $p->file_jawaban_name ?: 'Unduh Berkas' }}</span>
+                                    <a href="{{ route('guru.tugas.download-jawaban', [$tugas, $p]) }}" class="btn btn-sm btn-outline-primary" title="{{ $p->file_jawaban_name }}">
+                                        <i class="bi bi-download me-1"></i>
+                                        <span class="text-truncate d-inline-block align-bottom" style="max-width: 140px;">{{ $p->file_jawaban_name ?: 'Unduh Berkas' }}</span>
                                     </a>
                                 @elseif ($tugas->tipe_pengumpulan === 'teks' && $p->teks_jawaban)
-                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 12px;" data-bs-toggle="modal" data-bs-target="#modalTeks{{ $p->id }}">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalTeks{{ $p->id }}">
                                         <i class="bi bi-file-text me-1"></i> Baca Jawaban
                                     </button>
                                 @elseif ($tugas->tipe_pengumpulan === 'link_youtube' && $p->link_youtube)
-                                    <a href="{{ $p->link_youtube }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size: 12px;">
-                                        <i class="bi bi-youtube"></i> Tonton Video
+                                    <a href="{{ $p->link_youtube }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger">
+                                        <i class="bi bi-youtube me-1"></i> Tonton Video
                                     </a>
                                 @endif
                             @else
-                                <span class="text-muted">-</span>
+                                <span class="text-secondary">-</span>
                             @endif
                         </td>
                         <td class="text-center">
@@ -146,31 +129,33 @@
                                     $numBadge = (float) $p->nilai;
                                     $displayBadge = (floor($numBadge) == $numBadge) ? (int)$numBadge : number_format(round($numBadge, 2), 2, '.', '');
                                 @endphp
-                                <span class="badge bg-primary fs-6">{{ $displayBadge }}</span>
+                                <span class="badge bg-primary text-white fw-semibold px-2">{{ $displayBadge }}</span>
                             @elseif ($p && $p->sudahDikumpulkan())
-                                <span class="badge bg-warning text-dark">Belum Dinilai</span>
+                                <span class="badge bg-warning-lt text-warning">Belum Dinilai</span>
                             @else
-                                <span class="text-muted">-</span>
+                                <span class="text-secondary">-</span>
                             @endif
                         </td>
                         <td>
-                            <div class="small text-muted text-truncate" style="max-width: 180px;">
+                            <div class="small text-secondary text-truncate" style="max-width: 180px;">
                                 {{ $p?->catatan_guru ?: '-' }}
                             </div>
                         </td>
-                        <td class="text-center">
-                            @if ($p && $p->sudahDikumpulkan())
-                                <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modalNilai{{ $p->id }}">
-                                    <i class="bi bi-pencil-square me-1"></i> Nilai
-                                </button>
-                                @if ($p->riwayatPenilaian->isNotEmpty())
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalRiwayatTugas_{{ $p->id }}" title="Lihat Riwayat Perubahan Nilai">
-                                        <i class="bi bi-clock-history"></i>
+                        <td>
+                            <x-action-buttons>
+                                @if ($p && $p->sudahDikumpulkan())
+                                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modalNilai{{ $p->id }}">
+                                        <i class="bi bi-pencil-square me-1"></i> Nilai
                                     </button>
+                                    @if ($p->riwayatPenilaian->isNotEmpty())
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalRiwayatTugas_{{ $p->id }}" title="Lihat Riwayat Perubahan Nilai">
+                                            <i class="bi bi-clock-history"></i>
+                                        </button>
+                                    @endif
+                                @else
+                                    <span class="text-secondary small">-</span>
                                 @endif
-                            @else
-                                <span class="text-muted small">-</span>
-                            @endif
+                            </x-action-buttons>
                         </td>
                     </tr>
                 @endforeach
@@ -178,23 +163,21 @@
         </table>
     </div>
 
-    {{-- Modals diletakkan di luar tabel untuk mencegah clipping & z-index stacking context issue pada .table-responsive --}}
     @foreach ($siswaList as $s)
         @php
             $p = $pengumpulanList->get($s->id);
         @endphp
         @if ($p)
             @if ($tugas->tipe_pengumpulan === 'teks' && $p->teks_jawaban)
-                <!-- Modal Teks -->
                 <div class="modal fade" id="modalTeks{{ $p->id }}" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog modal-lg">
                         <div class="modal-content">
                             <div class="modal-header">
-                                <h5 class="modal-title">Jawaban: {{ $s->name }}</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                <h5 class="modal-title fw-bold">Jawaban: {{ $s->name }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                             </div>
                             <div class="modal-body">
-                                <div class="p-3 bg-light rounded" style="white-space: pre-line;">{{ $p->teks_jawaban }}</div>
+                                <div class="p-3 bg-light rounded border" style="white-space: pre-line;">{{ $p->teks_jawaban }}</div>
                             </div>
                         </div>
                     </div>
@@ -202,7 +185,6 @@
             @endif
 
             @if ($p->sudahDikumpulkan())
-                <!-- Modal Nilai -->
                 <div class="modal fade" id="modalNilai{{ $p->id }}" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog">
                         <div class="modal-content">
@@ -211,8 +193,8 @@
                                 <input type="hidden" name="idempotency_key" class="idempotency-key-input" value="">
                                 <input type="hidden" name="expected_revisi_ke" value="{{ (int) ($p->riwayatPenilaian->max('revisi_ke') ?? 0) }}">
                                 <div class="modal-header">
-                                    <h5 class="modal-title">Penilaian: {{ $s->name }}</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                    <h5 class="modal-title fw-bold">Penilaian: {{ $s->name }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                                 </div>
                                 <div class="modal-body">
                                     @php
@@ -224,17 +206,17 @@
                                         }
                                     @endphp
                                     <div class="mb-3">
-                                        <label for="nilai_{{ $p->id }}" class="form-label fw-semibold">Nilai (0 - 100) <span class="text-danger">*</span></label>
+                                        <label for="nilai_{{ $p->id }}" class="form-label required">Nilai (0 - 100)</label>
                                         <input type="text" inputmode="decimal" name="nilai" id="nilai_{{ $p->id }}" class="form-control fw-bold nilai-input" value="{{ $fmtVal }}" placeholder="0 - 100" autocomplete="off" required>
                                     </div>
-                                    <div class="mb-3">
-                                        <label for="catatan_{{ $p->id }}" class="form-label fw-semibold">Catatan / Umpan Balik Guru</label>
+                                    <div>
+                                        <label for="catatan_{{ $p->id }}" class="form-label">Catatan / Umpan Balik Guru</label>
                                         <textarea name="catatan_guru" id="catatan_{{ $p->id }}" rows="3" class="form-control" placeholder="Tuliskan evaluasi atau koreksi untuk siswa...">{{ old('catatan_guru', $p->catatan_guru) }}</textarea>
                                     </div>
                                 </div>
                                 <div class="modal-footer">
-                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-                                    <button type="submit" class="btn btn-primary">Simpan Nilai</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                                    <button type="submit" class="btn btn-primary btn-sm">Simpan Nilai</button>
                                 </div>
                             </form>
                         </div>
@@ -242,19 +224,18 @@
                 </div>
 
                 @if ($p->riwayatPenilaian->isNotEmpty())
-                    <!-- Modal Riwayat -->
                     <div class="modal fade" id="modalRiwayatTugas_{{ $p->id }}" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog modal-lg">
                             <div class="modal-content">
-                                <div class="modal-header bg-light">
-                                    <h5 class="modal-title fs-6 fw-bold">Riwayat Penilaian: {{ $s->name }}</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                <div class="modal-header">
+                                    <h5 class="modal-title fw-bold">Riwayat Penilaian: {{ $s->name }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                                 </div>
                                 <div class="modal-body p-3">
                                     <x-riwayat-penilaian-table :riwayat="$p->riwayatPenilaian" :targetTitle="'Tugas: ' . $tugas->judul . ' — Siswa: ' . $s->name" />
                                 </div>
                                 <div class="modal-footer">
-                                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
                                 </div>
                             </div>
                         </div>
@@ -263,12 +244,11 @@
             @endif
         @endif
     @endforeach
-</x-card>
+</div>
 
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // 1. Deteksi Ketersediaan Storage Browser
     function isStorageAvailable(type) {
         try {
             var storage = window[type];
@@ -283,7 +263,6 @@ document.addEventListener('DOMContentLoaded', function() {
     var hasLocalStorage = isStorageAvailable('localStorage');
     var hasSessionStorage = isStorageAvailable('sessionStorage');
 
-    // 2. Tab Identifier (unik per tab browser untuk isolasi antar tab)
     function getTabId() {
         if (!hasSessionStorage) return 'tab_ephemeral_' + Date.now();
         var tabId = sessionStorage.getItem('app:tab_id');
@@ -294,7 +273,6 @@ document.addEventListener('DOMContentLoaded', function() {
         return tabId;
     }
 
-    // 3. UUID v4 Generator
     function generateUUID() {
         if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
             return crypto.randomUUID();
@@ -305,10 +283,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // 4. Koreksi Kedua — Atomicity Registry Multi-Tab dengan Key Independen
-    // Pola: app:idempotency:{uuid} (Setiap UUID memiliki key penyimpanan independen)
-    // Tidak menggunakan satu objek JSON bersama untuk menghindari read-modify-write race antar tab.
-    // Dilarang keras menyimpan nilai, catatan, jawaban siswa, password, maupun token autentikasi.
     function getEntry(uuid) {
         if (!hasLocalStorage || !uuid) return null;
         try {
@@ -326,7 +300,6 @@ document.addEventListener('DOMContentLoaded', function() {
         } catch (e) {}
     }
 
-    // Pemeriksaan Diagnostik: Memastikan dua tab dengan UUID berbeda memperbarui key berbeda tanpa kehilangan entri
     window.__verifyIdempotencyIsolation = function() {
         if (!hasLocalStorage) return true;
         var testUuid1 = 'test-uuid-tab1-' + Date.now();
@@ -343,9 +316,6 @@ document.addEventListener('DOMContentLoaded', function() {
         return isolated;
     };
 
-    // 5. Koreksi Ketiga — Server Success Correlation
-    // JavaScript hanya boleh menandai UUID sebagai completed apabila seluruh identitas cocok.
-    // Pesan session('success') biasa tanpa payload korelasi TIDAK BOLEH membersihkan pending UUID.
     @if(session('idempotency_success'))
         (function() {
             var confirmed = @json(session('idempotency_success'));
@@ -372,14 +342,12 @@ document.addEventListener('DOMContentLoaded', function() {
         })();
     @endif
 
-    // 6. Sanitasi input desimal fleksibel (koma dan titik)
     document.querySelectorAll('.nilai-input').forEach(function(input) {
         input.addEventListener('input', function() {
             this.value = this.value.replace(/[^0-9.,]/g, '');
         });
     });
 
-    // 7. Inisialisasi Form Penilaian Guru Tugas
     var currentActorId = {{ auth()->id() ?? 'null' }};
     var currentActorRole = '{{ auth()->user()?->role ?? "guest" }}';
 
@@ -392,14 +360,13 @@ document.addEventListener('DOMContentLoaded', function() {
         var tabId = getTabId();
         var sessionKey = 'idempotency:active:' + domain + ':' + targetId;
 
-        // Koreksi Pertama — Penanganan Storage Tidak Tersedia / Terhapus
         if (!hasLocalStorage || !hasSessionStorage) {
             inputKey.value = '';
             var modalBody = form.querySelector('.modal-body');
             if (modalBody && !modalBody.querySelector('.idempotency-storage-alert')) {
                 var alertBox = document.createElement('div');
                 alertBox.className = 'alert alert-warning py-2 px-3 small mb-3 idempotency-storage-alert';
-                alertBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> <strong>Perhatian:</strong> Storage browser tidak tersedia atau diblokir. Status penyimpanan sebelumnya belum dapat dipastikan. Nilai mutakhir telah dimuat dari server. Pastikan nilai sebelum menyimpan.';
+                alertBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> <strong>Perhatian:</strong> Storage browser tidak tersedia atau diblokir. Status penyimpanan sebelumnya belum dapat dipastikan. Nilai mutakhir telah dimuat dari server.';
                 modalBody.prepend(alertBox);
             }
 
@@ -421,8 +388,6 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        // Cari pending UUID:
-        // Prioritas 1: Dari sessionStorage tab aktif (persisten saat reload tab yang sama)
         var activeUuid = sessionStorage.getItem(sessionKey);
         var chosenUuid = null;
 
@@ -433,7 +398,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }
 
-        // Prioritas 2: Jika tidak di sessionStorage, cari di localStorage key independen (app:idempotency:*)
         if (!chosenUuid) {
             for (var i = 0; i < localStorage.length; i++) {
                 var key = localStorage.key(i);
@@ -454,7 +418,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }
 
-        // Jika tidak ada pending UUID (atau tindakan sebelumnya sudah selesai), buat UUID baru untuk tindakan baru
         if (!chosenUuid) {
             chosenUuid = generateUUID();
             var newEntry = {

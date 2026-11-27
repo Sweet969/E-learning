@@ -2,85 +2,86 @@
 
 @section('title', 'Forum Diskusi')
 
-@section('content')
-<x-breadcrumb :items="[['label' => 'Forum Diskusi', 'url' => '']]" />
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div>
-        <h4 class="fw-bold mb-1">Forum Diskusi Kelas</h4>
-        <p class="text-muted small mb-0">Ruang interaksi, tanya jawab, dan diskusi pembelajaran interaktif antara guru dan siswa.</p>
-    </div>
-    <div>
-        <a href="{{ route('guru.forum.create', ['pengajaran_id' => $selectedPengajaranId]) }}" class="btn btn-primary">
+@section('page-header')
+<x-page-header
+    title="Forum Diskusi Kelas"
+    subtitle="Ruang tanya jawab dan diskusi pembelajaran antara guru dan siswa."
+    :breadcrumbs="[['label' => 'Forum Diskusi', 'url' => '']]"
+>
+    <x-slot:actions>
+        <a href="{{ route('guru.forum.create', ['pengajaran_id' => $selectedPengajaranId]) }}" class="btn btn-primary btn-sm">
             <i class="bi bi-chat-square-plus me-1"></i> Buat Topik Diskusi
         </a>
+    </x-slot:actions>
+</x-page-header>
+@endsection
+
+@section('content')
+<x-toolbar :action="route('guru.forum.index')">
+    <div class="col-md-5">
+        <label class="form-label small text-secondary mb-1">Kelas &amp; Mata Pelajaran</label>
+        <select name="pengajaran_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">Semua Rombel &amp; Mata Pelajaran</option>
+            @foreach ($pengajaranList as $p)
+                <option value="{{ $p->id }}" {{ $selectedPengajaranId == $p->id ? 'selected' : '' }}>
+                    Kelas {{ $p->kelas->jenjang }} {{ $p->kelas->tingkat }} - {{ $p->kelas->nama }} | {{ $p->mataPelajaran->nama }}
+                </option>
+            @endforeach
+        </select>
     </div>
-</div>
-
-<x-card>
-    <form method="GET" action="{{ route('guru.forum.index') }}" class="row g-2 mb-3">
-        <div class="col-md-5">
-            <select name="pengajaran_id" class="form-select form-select-sm" onchange="this.form.submit()">
-                <option value="">Semua Rombel & Mata Pelajaran</option>
-                @foreach ($pengajaranList as $p)
-                    <option value="{{ $p->id }}" {{ $selectedPengajaranId == $p->id ? 'selected' : '' }}>
-                        Kelas {{ $p->kelas->jenjang }} {{ $p->kelas->tingkat }} - {{ $p->kelas->nama }} | {{ $p->mataPelajaran->nama }}
-                    </option>
-                @endforeach
-            </select>
+    @if ($selectedPengajaranId)
+        <div class="col-auto">
+            <a href="{{ route('guru.forum.index') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-x-circle me-1"></i> Reset Filter
+            </a>
         </div>
-        <div class="col-md-3">
-            @if ($selectedPengajaranId)
-                <a href="{{ route('guru.forum.index') }}" class="btn btn-outline-danger btn-sm">
-                    <i class="bi bi-x-circle me-1"></i> Reset Filter
-                </a>
-            @endif
-        </div>
-    </form>
+    @endif
+</x-toolbar>
 
-    <div class="list-group list-group-flush">
-        @forelse ($topikList as $t)
-            <div class="list-group-item py-3 px-0 border-bottom">
-                <div class="d-flex align-items-start justify-content-between gap-3">
-                    <div class="d-flex gap-3">
-                        <div class="rounded-circle bg-light border text-dark d-flex align-items-center justify-content-center fw-bold flex-shrink-0" style="width: 44px; height: 44px;">
-                            {{ strtoupper(substr($t->user->name, 0, 1)) }}
-                        </div>
+<div class="card">
+    @if ($topikList->isEmpty())
+        <x-empty-state icon="bi-chat-square-text" title="Belum ada topik diskusi yang dibuat.">
+            <a href="{{ route('guru.forum.create') }}" class="btn btn-sm btn-primary">
+                <i class="bi bi-plus-circle me-1"></i> Mulai Topik Diskusi Pertama
+            </a>
+        </x-empty-state>
+    @else
+        <div class="list-group list-group-flush">
+            @foreach ($topikList as $t)
+                <div class="list-group-item py-3">
+                    <div class="d-flex align-items-start justify-content-between gap-3">
+                        <div class="d-flex gap-3 min-w-0">
+                            <span class="avatar rounded-circle bg-primary-lt text-primary flex-shrink-0">
+                                {{ strtoupper(substr($t->user->name, 0, 1)) }}
+                            </span>
+                            <div class="min-w-0">
+                                <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                                    <span class="badge bg-primary-lt text-primary">
+                                        {{ $t->pengajaran->kelas->nama_lengkap }} &bull; {{ $t->pengajaran->mataPelajaran->nama }}
+                                    </span>
+                                    <span class="badge {{ $t->user->isGuru() ? 'bg-primary text-white' : 'bg-secondary-lt text-secondary' }}">
+                                        {{ ucfirst($t->user->role) }}
+                                    </span>
+                                    <span class="text-secondary small">
+                                        {{ $t->user->name }} &bull; {{ $t->created_at->locale('id')->diffForHumans() }}
+                                    </span>
+                                </div>
 
-                        <div>
-                            <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                                    {{ $t->pengajaran->kelas->nama_lengkap }} &bull; {{ $t->pengajaran->mataPelajaran->nama }}
-                                </span>
-                                <span class="badge {{ $t->user->isGuru() ? 'bg-primary' : 'bg-secondary' }}" style="font-size: 10px;">
-                                    {{ ucfirst($t->user->role) }}
-                                </span>
-                                <span class="text-muted small">
-                                    {{ $t->user->name }} &bull; {{ $t->created_at->diffForHumans() }}
-                                </span>
-                            </div>
+                                <h4 class="mb-1">
+                                    <a href="{{ route('guru.forum.show', $t) }}" class="text-decoration-none text-body fw-semibold">
+                                        {{ $t->judul }}
+                                    </a>
+                                </h4>
 
-                            <h5 class="mb-1">
-                                <a href="{{ route('guru.forum.show', $t) }}" class="text-decoration-none text-dark fw-bold hover-primary">
-                                    {{ $t->judul }}
-                                </a>
-                            </h5>
+                                <p class="text-secondary small mb-2">{{ Str::limit($t->isi, 160) }}</p>
 
-                            <p class="text-muted small mb-2" style="line-height: 1.5;">
-                                {{ Str::limit($t->isi, 160) }}
-                            </p>
-
-                            <div class="d-flex align-items-center gap-3">
-                                <a href="{{ route('guru.forum.show', $t) }}" class="btn btn-sm btn-outline-primary py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size: 12px;">
-                                    <i class="bi bi-chat-dots"></i>
-                                    <span>{{ $t->replies_count }} Balasan</span>
+                                <a href="{{ route('guru.forum.show', $t) }}" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-chat-dots me-1"></i>{{ $t->replies_count }} Balasan
                                 </a>
                             </div>
                         </div>
-                    </div>
 
-                    <div>
-                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" data-bs-toggle="modal" data-bs-target="#deleteTopik{{ $t->id }}">
+                        <button type="button" class="btn btn-sm btn-outline-danger flex-shrink-0" data-bs-toggle="modal" data-bs-target="#deleteTopik{{ $t->id }}" title="Hapus Topik">
                             <i class="bi bi-trash"></i>
                         </button>
 
@@ -88,31 +89,21 @@
                             id="deleteTopik{{ $t->id }}"
                             title="Hapus Topik Diskusi"
                             message="Apakah Anda yakin ingin menghapus topik '{{ $t->judul }}'? Seluruh komentar balasan juga akan terhapus."
-                            :action="route('guru.forum.destroy', $t)"
-                            method="DELETE"
+                            :formAction="route('guru.forum.destroy', $t)"
+                            formMethod="DELETE"
                             confirmText="Ya, Hapus"
-                            btnColor="danger"
+                            confirmClass="btn-danger"
                         />
                     </div>
                 </div>
-            </div>
-        @empty
-            <div class="text-center py-5 text-muted">
-                <i class="bi bi-chat-square-text fs-1 d-block mb-2 text-secondary"></i>
-                Belum ada topik diskusi yang dibuat.
-                <div class="mt-2">
-                    <a href="{{ route('guru.forum.create') }}" class="btn btn-sm btn-primary">
-                        <i class="bi bi-plus-circle me-1"></i> Mulai Topik Diskusi Pertama
-                    </a>
-                </div>
-            </div>
-        @endforelse
-    </div>
-
-    @if ($topikList->hasPages())
-        <div class="mt-3">
-            {{ $topikList->links() }}
+            @endforeach
         </div>
+
+        @if ($topikList->hasPages())
+            <div class="card-footer">
+                <x-pagination :paginator="$topikList" />
+            </div>
+        @endif
     @endif
-</x-card>
+</div>
 @endsection

@@ -3,116 +3,103 @@
 @section('title', 'Masuk ke Sistem')
 
 @section('content')
-<div class="row justify-content-center">
-    <div class="col-md-5 col-lg-4">
-        <div class="text-center mb-4">
-            <div class="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-circle shadow-sm mb-3" style="width: 64px; height: 64px;">
-                <i class="bi bi-mortarboard-fill fs-2"></i>
+<div class="text-center mb-3">
+    <a href="{{ url('/') }}" class="d-inline-flex flex-column align-items-center text-decoration-none">
+        <img src="{{ asset(config('branding.logo')) }}" alt="Logo {{ config('branding.name') }}" class="mhy-logo-seal shadow-sm mb-2" style="width: 68px; height: 68px;">
+        <h1 class="h2 fw-bold mb-1" style="color: #122C53;">{{ config('branding.name') }}</h1>
+        <div class="text-secondary small">{{ config('branding.subtitle') }}</div>
+    </a>
+</div>
+
+<div class="card card-md mhy-gold-divider shadow-sm">
+    <div class="card-body p-4">
+        <h2 class="h3 text-center mb-3">Masuk ke Akun Anda</h2>
+
+        @if (request()->query('expired'))
+            <div class="alert alert-warning alert-dismissible" role="alert">
+                <div class="d-flex">
+                    <div><i class="bi bi-clock-history alert-icon me-2"></i></div>
+                    <div class="small">Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali.</div>
+                </div>
+                <a class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></a>
             </div>
-            <h4 class="fw-bold text-dark mb-1">E-Learning MH YASIN</h4>
-            <p class="text-muted small">Sistem Pembelajaran Digital Terpadu</p>
-        </div>
+        @endif
 
-        <div class="card shadow-sm border-0 rounded-3">
-            <div class="card-body p-4">
-                <h5 class="card-title fw-bold mb-3 text-center">Masuk ke Akun Anda</h5>
-
-                @if (request()->query('expired'))
-                    <div class="alert alert-warning alert-dismissible fade show py-2 small" role="alert">
-                        <i class="bi bi-clock-history me-1"></i> Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali.
-                        <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                @endif
-
-                @if (session('success'))
-                    <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
-                        <i class="bi bi-check-circle-fill me-1"></i> {{ session('success') }}
-                        <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                @endif
-
-                @if (session('error'))
-                    <div class="alert alert-danger alert-dismissible fade show py-2 small" role="alert">
-                        <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ session('error') }}
-                        <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                @endif
-
-                <form method="POST" action="{{ route('login.post') }}">
-                    @csrf
-
-                    <div class="mb-3">
-                        <label for="nip_nis" class="form-label small fw-semibold text-secondary">NIP / NIS</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-light text-muted border-end-0">
-                                <i class="bi bi-person-fill"></i>
-                            </span>
-                            <input 
-                                type="text" 
-                                class="form-control border-start-0 ps-0 @error('nip_nis') is-invalid @enderror" 
-                                id="nip_nis" 
-                                name="nip_nis" 
-                                value="{{ old('nip_nis') }}" 
-                                placeholder="Masukkan NIP atau NIS" 
-                                required 
-                                autofocus
-                            >
-                            @error('nip_nis')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
-                            @enderror
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="password" class="form-label small fw-semibold text-secondary">Password</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-light text-muted border-end-0">
-                                <i class="bi bi-lock-fill"></i>
-                            </span>
-                            <input 
-                                type="password" 
-                                class="form-control border-start-0 border-end-0 ps-0 @error('password') is-invalid @enderror" 
-                                id="password" 
-                                name="password" 
-                                placeholder="Masukkan password" 
-                                required
-                            >
-                            <button class="btn btn-outline-secondary border-start-0" type="button" id="togglePassword">
-                                <i class="bi bi-eye" id="toggleIcon"></i>
-                            </button>
-                            @error('password')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
-                            @enderror
-                        </div>
-                    </div>
-
-                    <div class="d-flex justify-content-between align-items-center mb-4">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="remember" id="remember" {{ old('remember') ? 'checked' : '' }}>
-                            <label class="form-check-label small text-secondary" for="remember">
-                                Ingat saya
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="d-grid mb-3">
-                        <button type="submit" class="btn btn-primary fw-semibold py-2">
-                            <i class="bi bi-box-arrow-in-right me-1"></i> Masuk
-                        </button>
-                    </div>
-
-                    <div class="text-center">
-                        <span class="text-muted small">
-                            Lupa password? Silakan hubungi <strong>Administrator</strong> sekolah.
-                        </span>
-                    </div>
-                </form>
+        @if (session('success'))
+            <div class="alert alert-success alert-dismissible" role="alert">
+                <div class="d-flex">
+                    <div><i class="bi bi-check-circle-fill alert-icon me-2"></i></div>
+                    <div class="small">{{ session('success') }}</div>
+                </div>
+                <a class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></a>
             </div>
-        </div>
+        @endif
 
-        <div class="text-center mt-4">
-            <span class="text-muted small">&copy; {{ date('Y') }} E-Learning MH YASIN</span>
-        </div>
+        @if (session('error'))
+            <div class="alert alert-danger alert-dismissible" role="alert">
+                <div class="d-flex">
+                    <div><i class="bi bi-exclamation-triangle-fill alert-icon me-2"></i></div>
+                    <div class="small">{{ session('error') }}</div>
+                </div>
+                <a class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></a>
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('login.post') }}" autocomplete="off">
+            @csrf
+
+            <div class="mb-3">
+                <label class="form-label" for="nip_nis">NIP / NIS <span class="text-secondary fw-normal small">(Guru / Siswa)</span></label>
+                <input
+                    type="text"
+                    name="nip_nis"
+                    id="nip_nis"
+                    class="form-control @error('nip_nis') is-invalid @enderror"
+                    value="{{ old('nip_nis') }}"
+                    placeholder="Masukkan nomor identitas NIP atau NIS"
+                    required
+                    autofocus
+                />
+                @error('nip_nis')
+                    <div class="invalid-feedback">{{ $message }}</div>
+                @enderror
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="password">Kata Sandi</label>
+                <div class="input-group input-group-flat">
+                    <input
+                        type="password"
+                        name="password"
+                        id="password"
+                        class="form-control @error('password') is-invalid @enderror"
+                        placeholder="Masukkan kata sandi"
+                        required
+                    />
+                    <span class="input-group-text">
+                        <a href="#" class="link-secondary" id="togglePassword" title="Tampilkan kata sandi" data-bs-toggle="tooltip">
+                            <i class="bi bi-eye" id="toggleIcon"></i>
+                        </a>
+                    </span>
+                </div>
+                @error('password')
+                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                @enderror
+            </div>
+
+            <div class="mb-3">
+                <label class="form-check">
+                    <input type="checkbox" class="form-check-input" name="remember" id="remember" {{ old('remember') ? 'checked' : '' }} />
+                    <span class="form-check-label">Ingat saya di perangkat ini</span>
+                </label>
+            </div>
+
+            <div class="form-footer mt-3">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-box-arrow-in-right me-2"></i> Masuk ke Sistem
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 @endsection
@@ -125,11 +112,12 @@
         const toggleIcon = document.getElementById('toggleIcon');
 
         if (toggleBtn && passwordInput && toggleIcon) {
-            toggleBtn.addEventListener('click', function () {
-                const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
-                passwordInput.setAttribute('type', type);
-                toggleIcon.classList.toggle('bi-eye');
-                toggleIcon.classList.toggle('bi-eye-slash');
+            toggleBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                const isPassword = passwordInput.getAttribute('type') === 'password';
+                passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+                toggleIcon.classList.toggle('bi-eye', !isPassword);
+                toggleIcon.classList.toggle('bi-eye-slash', isPassword);
             });
         }
     });

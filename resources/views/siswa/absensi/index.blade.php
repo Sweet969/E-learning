@@ -2,46 +2,36 @@
 
 @section('title', 'Riwayat Absensi Siswa')
 
-@section('content')
-<x-breadcrumb :items="[['label' => 'Riwayat Absensi', 'url' => '']]" />
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div>
-        <h4 class="fw-bold mb-1">Riwayat Kehadiran Siswa</h4>
-        <p class="text-muted small mb-0">
-            Rekap catatan presensi Anda pada {{ $selectedMapelId ? 'mata pelajaran terpilih' : 'seluruh mata pelajaran' }} semester aktif.
-            @if ($kelas)
-                &bull; Kelas: <strong>{{ $kelas->jenjang }} {{ $kelas->tingkat }} - {{ $kelas->nama }}</strong>
-            @endif
-        </p>
-    </div>
+@section('page-header')
+<x-page-header
+    title="Riwayat Kehadiran Siswa"
+    subtitle="Rekap catatan presensi Anda pada {{ $selectedMapelId ? 'mata pelajaran terpilih' : 'seluruh mata pelajaran' }} semester aktif{{ $kelas ? ' • Kelas ' . $kelas->jenjang . ' ' . $kelas->tingkat . ' - ' . $kelas->nama : '' }}."
+    :breadcrumbs="[['label' => 'Riwayat Absensi', 'url' => '']]"
+>
     @if ($tahunAjaranAktif)
-        <div class="badge bg-primary fs-6 py-2 px-3">
-            <i class="bi bi-calendar-check me-1"></i> TA {{ $tahunAjaranAktif->nama }} ({{ ucfirst($tahunAjaranAktif->semester) }})
-        </div>
+        <x-slot:actions>
+            <span class="badge bg-primary-lt text-primary py-2 px-3">
+                <i class="bi bi-calendar-check me-1"></i> TA {{ $tahunAjaranAktif->nama }} ({{ ucfirst($tahunAjaranAktif->semester) }})
+            </span>
+        </x-slot:actions>
     @endif
-</div>
+</x-page-header>
+@endsection
 
+@section('content')
 @if (!$tahunAjaranAktif)
-    <!-- Empty State: Tidak ada tahun ajaran aktif -->
-    <x-card class="text-center py-5 border-dashed mb-4">
-        <div class="py-4">
-            <i class="bi bi-calendar-x text-warning display-3 mb-3 d-block"></i>
-            <h5 class="fw-bold text-dark mb-2">Tidak Ada Tahun Ajaran Aktif</h5>
-            <p class="text-muted col-md-7 mx-auto mb-0">
-                Saat ini belum ada tahun ajaran yang diaktifkan oleh Administrator di sistem E-Learning. Riwayat dan statistik kehadiran hanya dapat ditampilkan pada periode tahun ajaran aktif.
-            </p>
-        </div>
-    </x-card>
+    <div class="card">
+        <x-empty-state
+            icon="bi-calendar-x"
+            title="Tidak Ada Tahun Ajaran Aktif"
+            subtitle="Riwayat kehadiran hanya dapat ditampilkan pada periode tahun ajaran aktif."
+        />
+    </div>
 @else
-<!-- Filter Mata Pelajaran -->
-<x-card class="mb-4">
-    <form method="GET" action="{{ route('siswa.absensi.index') }}" class="row g-2 align-items-end">
+    <x-toolbar :action="route('siswa.absensi.index')">
         <div class="col-md-6 col-lg-5">
-            <label class="form-label small fw-semibold text-muted mb-1">
-                <i class="bi bi-book me-1"></i> Filter Mata Pelajaran
-            </label>
-            <select name="mata_pelajaran_id" class="form-select form-select-sm">
+            <label class="form-label small text-secondary mb-1">Filter Mata Pelajaran</label>
+            <select name="mata_pelajaran_id" class="form-select form-select-sm" onchange="this.form.submit()">
                 <option value="">Semua Mata Pelajaran</option>
                 @foreach ($mapelList as $mapel)
                     <option value="{{ $mapel->id }}" {{ $selectedMapelId == $mapel->id ? 'selected' : '' }}>
@@ -51,166 +41,109 @@
             </select>
         </div>
         <div class="col-auto d-flex gap-2">
-            <button type="submit" class="btn btn-primary btn-sm px-3">
+            <button type="submit" class="btn btn-primary btn-sm">
                 <i class="bi bi-funnel me-1"></i> Filter
             </button>
             @if ($selectedMapelId)
-                <a href="{{ route('siswa.absensi.index') }}" class="btn btn-outline-secondary btn-sm px-3" title="Reset Filter">
+                <a href="{{ route('siswa.absensi.index') }}" class="btn btn-outline-secondary btn-sm">
                     <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
                 </a>
             @endif
         </div>
-    </form>
-</x-card>
+    </x-toolbar>
 
-<!-- Stats Row -->
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-3 col-xl-2">
-        <div class="card shadow-sm border-0 border-start border-4 border-success h-100">
-            <div class="card-body py-3">
-                <div class="small text-muted fw-semibold">HADIR</div>
-                <h3 class="fw-bold text-success mb-0 mt-1">{{ $stats['hadir'] }}</h3>
-                <div class="text-muted small">Pertemuan</div>
+    <div class="mhy-summary-strip px-3 py-2 mb-3">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="text-secondary me-1">Ringkasan Kehadiran:</span>
+                <span class="badge bg-success-lt text-success">HADIR {{ $stats['hadir'] }}</span>
+                <span class="badge bg-info-lt text-info">IZIN {{ $stats['izin'] }}</span>
+                <span class="badge bg-warning-lt text-warning">SAKIT {{ $stats['sakit'] }}</span>
+                <span class="badge bg-danger-lt text-danger">ALPA {{ $stats['alpa'] }}</span>
+            </div>
+            <div>
+                <span class="text-secondary">Tingkat Kehadiran:</span>
+                <strong class="text-primary ms-1">{{ $stats['persenKehadiran'] }}%</strong>
+                <span class="text-secondary">({{ $stats['total'] }} pertemuan)</span>
             </div>
         </div>
     </div>
 
-    <div class="col-6 col-md-3 col-xl-2">
-        <div class="card shadow-sm border-0 border-start border-4 border-info h-100">
-            <div class="card-body py-3">
-                <div class="small text-muted fw-semibold">IZIN</div>
-                <h3 class="fw-bold text-info mb-0 mt-1">{{ $stats['izin'] }}</h3>
-                <div class="text-muted small">Surat Izin</div>
-            </div>
+    <div class="card">
+        <div class="card-header py-2">
+            <h3 class="card-title mb-0">Daftar Riwayat Presensi</h3>
         </div>
-    </div>
-
-    <div class="col-6 col-md-3 col-xl-2">
-        <div class="card shadow-sm border-0 border-start border-4 border-warning h-100">
-            <div class="card-body py-3">
-                <div class="small text-muted fw-semibold">SAKIT</div>
-                <h3 class="fw-bold text-warning mb-0 mt-1">{{ $stats['sakit'] }}</h3>
-                <div class="text-muted small">Keterangan Dokter</div>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-6 col-md-3 col-xl-2">
-        <div class="card shadow-sm border-0 border-start border-4 border-danger h-100">
-            <div class="card-body py-3">
-                <div class="small text-muted fw-semibold">ALPA</div>
-                <h3 class="fw-bold text-danger mb-0 mt-1">{{ $stats['alpa'] }}</h3>
-                <div class="text-muted small">Tanpa Keterangan</div>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-12 col-xl-4">
-        <div class="card shadow-sm border-0 bg-primary text-white h-100">
-            <div class="card-body py-3 d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="small text-white-50 fw-semibold text-uppercase">Tingkat Kehadiran</div>
-                    <h2 class="fw-bold mb-0 mt-1">{{ $stats['persenKehadiran'] }}%</h2>
-                    <div class="small text-white-50">Dari {{ $stats['total'] }} Total Pertemuan Tercatat</div>
-                </div>
-                <div class="fs-1 text-white-50">
-                    <i class="bi bi-pie-chart-fill"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<x-card title="Daftar Riwayat Presensi" icon="bi-clock-history">
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th style="width: 45px;" class="align-middle">No</th>
-                    <th style="min-width: 150px;" class="align-middle">Hari, Tanggal</th>
-                    <th style="min-width: 90px;" class="align-middle">Pertemuan</th>
-                    <th class="d-none d-md-table-cell align-middle" style="min-width: 160px;">Mata Pelajaran</th>
-                    <th class="d-none d-md-table-cell align-middle" style="min-width: 140px;">Guru Pengampu</th>
-                    <th class="d-md-none align-middle" style="min-width: 160px;">Mata Pelajaran & Guru</th>
-                    <th style="min-width: 110px;" class="align-middle">Status Presensi</th>
-                    <th style="min-width: 140px;" class="align-middle">Keterangan</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($absensiList as $index => $item)
-                    @php
-                        $jadwal = $item->jadwalPertemuan;
-                    @endphp
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table table-hover">
+                <thead>
                     <tr>
-                        <td class="text-muted small">{{ $absensiList->firstItem() + $index }}</td>
-                        <td>
-                            <div class="fw-semibold text-dark text-nowrap">
-                                <i class="bi bi-calendar3 text-muted me-1"></i>{{ \Carbon\Carbon::parse($jadwal?->tanggal)->translatedFormat('l, d M Y') }}
-                            </div>
-                            <div class="small text-muted text-nowrap mt-1">
-                                <i class="bi bi-clock me-1"></i>{{ substr($jadwal?->jam_mulai, 0, 5) }} - {{ substr($jadwal?->jam_selesai, 0, 5) }}
-                            </div>
-                        </td>
-                        <td>
-                            <span class="badge bg-light text-dark border px-2 py-1 text-nowrap">Ke-{{ $jadwal?->pertemuan_ke }}</span>
-                        </td>
-                        {{-- Desktop: Kolom Mata Pelajaran --}}
-                        <td class="d-none d-md-table-cell">
-                            <div class="d-flex align-items-center gap-1">
-                                @if ($jadwal?->pengajaran?->mataPelajaran?->kode)
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">{{ $jadwal?->pengajaran?->mataPelajaran?->kode }}</span>
-                                @endif
-                                <span class="fw-semibold text-dark">{{ $jadwal?->pengajaran?->mataPelajaran?->nama }}</span>
-                            </div>
-                        </td>
-                        {{-- Desktop: Kolom Guru Pengampu --}}
-                        <td class="d-none d-md-table-cell text-nowrap">
-                            <div class="d-flex align-items-center gap-1">
-                                <i class="bi bi-person text-muted"></i>
-                                <span>{{ $jadwal?->pengajaran?->guru?->name ?? '—' }}</span>
-                            </div>
-                        </td>
-                        {{-- Mobile: Kolom Gabungan Mata Pelajaran & Guru --}}
-                        <td class="d-md-none">
-                            <div class="d-flex align-items-center gap-1 mb-1">
-                                @if ($jadwal?->pengajaran?->mataPelajaran?->kode)
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">{{ $jadwal?->pengajaran?->mataPelajaran?->kode }}</span>
-                                @endif
-                                <span class="fw-semibold text-dark">{{ $jadwal?->pengajaran?->mataPelajaran?->nama }}</span>
-                            </div>
-                            <div class="small text-muted d-flex align-items-center gap-1">
-                                <i class="bi bi-person text-secondary"></i>
-                                <span>{{ $jadwal?->pengajaran?->guru?->name ?? '—' }}</span>
-                            </div>
-                        </td>
-                        <td>
-                            <x-badge-status-absensi :status="$item->status" />
-                        </td>
-                        <td>
-                            @if ($item->keterangan)
-                                <span class="small text-dark">{{ $item->keterangan }}</span>
-                            @else
-                                <span class="small text-muted">—</span>
-                            @endif
-                        </td>
+                        <th style="width: 45px;">No</th>
+                        <th>Hari, Tanggal</th>
+                        <th>Pertemuan</th>
+                        <th class="d-none d-md-table-cell">Mata Pelajaran</th>
+                        <th class="d-none d-md-table-cell">Guru Pengampu</th>
+                        <th class="d-md-none">Mata Pelajaran &amp; Guru</th>
+                        <th>Status Presensi</th>
+                        <th>Keterangan</th>
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" class="text-center py-4 text-muted">
-                            <i class="bi bi-clock-history fs-2 d-block mb-1"></i>
-                            @if ($selectedMapelId)
-                                Belum ada riwayat absensi yang tercatat untuk mata pelajaran yang dipilih.
-                            @else
-                                Belum ada riwayat absensi yang tercatat untuk Anda.
-                            @endif
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody>
+                    @forelse ($absensiList as $index => $item)
+                        @php
+                            $jadwal = $item->jadwalPertemuan;
+                        @endphp
+                        <tr>
+                            <td class="text-secondary small">{{ $absensiList->firstItem() + $index }}</td>
+                            <td class="text-nowrap">
+                                <div class="fw-semibold text-body">
+                                    {{ \Carbon\Carbon::parse($jadwal?->tanggal)->locale('id')->translatedFormat('l, d M Y') }}
+                                </div>
+                                <div class="small text-secondary">
+                                    {{ substr($jadwal?->jam_mulai, 0, 5) }} - {{ substr($jadwal?->jam_selesai, 0, 5) }} WIB
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border text-nowrap">Ke-{{ $jadwal?->pertemuan_ke }}</span>
+                            </td>
+                            <td class="d-none d-md-table-cell">
+                                @if ($jadwal?->pengajaran?->mataPelajaran?->kode)
+                                    <span class="badge bg-primary-lt text-primary font-monospace me-1">{{ $jadwal?->pengajaran?->mataPelajaran?->kode }}</span>
+                                @endif
+                                <span class="fw-medium text-body">{{ $jadwal?->pengajaran?->mataPelajaran?->nama }}</span>
+                            </td>
+                            <td class="d-none d-md-table-cell text-nowrap text-secondary">
+                                {{ $jadwal?->pengajaran?->guru?->name ?? '—' }}
+                            </td>
+                            <td class="d-md-none">
+                                <div class="fw-semibold text-body">{{ $jadwal?->pengajaran?->mataPelajaran?->nama }}</div>
+                                <div class="small text-secondary">{{ $jadwal?->pengajaran?->guru?->name ?? '—' }}</div>
+                            </td>
+                            <td>
+                                <x-badge-status-absensi :status="$item->status" />
+                            </td>
+                            <td class="small text-secondary">
+                                {{ $item->keterangan ?: '—' }}
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7">
+                                <x-empty-state
+                                    icon="bi-clock-history"
+                                    :title="$selectedMapelId ? 'Belum ada riwayat absensi yang tercatat untuk mata pelajaran yang dipilih.' : 'Belum ada riwayat absensi yang tercatat untuk Anda.'"
+                                />
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
 
-    <x-pagination :paginator="$absensiList" />
-</x-card>
+        @if ($absensiList->hasPages())
+            <div class="card-footer">
+                <x-pagination :paginator="$absensiList" />
+            </div>
+        @endif
+    </div>
 @endif
 @endsection

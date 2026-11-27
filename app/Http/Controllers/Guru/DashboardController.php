@@ -25,6 +25,7 @@ class DashboardController extends Controller
 
         // Pengajaran guru di tahun ajaran aktif
         $pengajaran = Pengajaran::with(['kelas', 'mataPelajaran'])
+            ->withCount('jadwalPertemuan')
             ->where('guru_id', $guru->id)
             ->when($tahunAjaranAktif, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranAktif->id))
             ->get();
@@ -75,6 +76,37 @@ class DashboardController extends Controller
             }
         }
 
-        return view('guru.dashboard.index', compact('guru', 'tahunAjaranAktif', 'pengajaran', 'stats', 'jadwalHariIni', 'jadwalList'));
+        $tugasMenungguPenilaian = Tugas::with(['pengajaran.kelas', 'pengajaran.mataPelajaran'])
+            ->whereIn('pengajaran_id', $pengajaranIds)
+            ->whereHas('pengumpulan', fn($q) => $q->whereNotNull('submitted_at')->whereNull('nilai'))
+            ->withCount(['pengumpulan as belum_dinilai_count' => fn($q) => $q->whereNotNull('submitted_at')->whereNull('nilai')])
+            ->orderBy('batas_pengumpulan')
+            ->take(5)
+            ->get();
+
+        $materiTerbaru = Materi::with(['pengajaran.kelas', 'pengajaran.mataPelajaran'])
+            ->whereIn('pengajaran_id', $pengajaranIds)
+            ->latest()
+            ->take(4)
+            ->get();
+
+        $kuisAktif = Kuis::with(['pengajaran.kelas', 'pengajaran.mataPelajaran'])
+            ->whereIn('pengajaran_id', $pengajaranIds)
+            ->where('waktu_selesai', '>=', now())
+            ->orderBy('waktu_mulai')
+            ->take(4)
+            ->get();
+
+        return view('guru.dashboard.index', compact(
+            'guru',
+            'tahunAjaranAktif',
+            'pengajaran',
+            'stats',
+            'jadwalHariIni',
+            'jadwalList',
+            'tugasMenungguPenilaian',
+            'materiTerbaru',
+            'kuisAktif'
+        ));
     }
 }

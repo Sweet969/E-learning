@@ -2,129 +2,113 @@
 
 @section('title', 'Forum Diskusi')
 
-@section('content')
-<x-breadcrumb :items="[['label' => 'Forum Diskusi', 'url' => '']]" />
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div>
-        <h4 class="fw-bold mb-1">Forum Diskusi Pembelajaran</h4>
-        <p class="text-muted small mb-0">Diskusikan materi dan tanyakan hal-hal yang belum dipahami bersama guru dan teman sekelas Anda.</p>
-    </div>
+@section('page-header')
+<x-page-header
+    title="Forum Diskusi Pembelajaran"
+    subtitle="Diskusikan materi dan tanyakan hal yang belum dipahami bersama guru dan teman sekelas."
+    :breadcrumbs="[['label' => 'Forum Diskusi', 'url' => '']]"
+>
     @if ($kelas)
-        <div>
-            <a href="{{ route('siswa.forum.create', ['pengajaran_id' => $selectedPengajaranId]) }}" class="btn btn-primary">
+        <x-slot:actions>
+            <a href="{{ route('siswa.forum.create', ['pengajaran_id' => $selectedPengajaranId]) }}" class="btn btn-primary btn-sm">
                 <i class="bi bi-chat-square-plus me-1"></i> Mulai Diskusi / Tanya Guru
             </a>
-        </div>
+        </x-slot:actions>
     @endif
-</div>
+</x-page-header>
+@endsection
 
+@section('content')
 @if (!$kelas)
-    <div class="alert alert-warning d-flex align-items-center gap-2">
-        <i class="bi bi-exclamation-triangle-fill fs-4"></i>
-        <div>
-            <strong>Anda belum ditempatkan pada kelas aktif!</strong>
+    <div class="alert alert-warning">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-exclamation-triangle-fill me-2 fs-4"></i>
+            <div><strong>Anda belum ditempatkan pada kelas aktif.</strong></div>
         </div>
     </div>
 @else
-    <!-- Filter Mapel -->
-    <x-card class="mb-4">
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <div class="fw-semibold text-muted small text-uppercase" style="letter-spacing: 0.05em;">
-                <i class="bi bi-funnel me-1"></i> Filter Mata Pelajaran
+    <div class="card mb-3">
+        <div class="card-body py-2 px-3">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="small fw-semibold text-secondary me-1">Mata Pelajaran:</span>
+                    <a href="{{ route('siswa.forum.index') }}" class="btn btn-sm {{ !$selectedPengajaranId ? 'btn-primary' : 'btn-outline-secondary' }}">
+                        Semua Mapel
+                    </a>
+                    @foreach ($pengajaranList as $p)
+                        <a href="{{ route('siswa.forum.index', ['pengajaran_id' => $p->id]) }}" class="btn btn-sm {{ $selectedPengajaranId == $p->id ? 'btn-primary' : 'btn-outline-secondary' }}">
+                            {{ $p->mataPelajaran->nama }}
+                        </a>
+                    @endforeach
+                </div>
+                @if ($selectedPengajaranId)
+                    <a href="{{ route('siswa.forum.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+                @endif
             </div>
-            @if ($selectedPengajaranId)
-                <a href="{{ route('siswa.forum.index') }}" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size: 12px;">
-                    <i class="bi bi-x me-1"></i> Tampilkan Semua Mapel
-                </a>
-            @endif
         </div>
-        <hr class="my-2">
-        <div class="d-flex flex-wrap gap-2 pt-1">
-            <a href="{{ route('siswa.forum.index') }}" class="btn btn-sm {{ !$selectedPengajaranId ? 'btn-primary' : 'btn-outline-secondary' }}">
-                Semua Mapel
-            </a>
-            @foreach ($pengajaranList as $p)
-                <a href="{{ route('siswa.forum.index', ['pengajaran_id' => $p->id]) }}" class="btn btn-sm {{ $selectedPengajaranId == $p->id ? 'btn-primary' : 'btn-outline-secondary' }}">
-                    {{ $p->mataPelajaran->nama }}
+    </div>
+
+    <div class="card">
+        @if ($topikList->isEmpty())
+            <x-empty-state icon="bi-chat-square-dots" title="Belum ada topik diskusi yang dibuat untuk kelas ini.">
+                <a href="{{ route('siswa.forum.create') }}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-plus-circle me-1"></i> Mulai Diskusi Pertama
                 </a>
-            @endforeach
-        </div>
-    </x-card>
+            </x-empty-state>
+        @else
+            <div class="list-group list-group-flush">
+                @foreach ($topikList as $t)
+                    <div class="list-group-item py-3">
+                        <div class="d-flex align-items-start justify-content-between gap-3">
+                            <div class="d-flex gap-3 min-w-0">
+                                <span class="avatar rounded-circle bg-primary-lt text-primary flex-shrink-0">
+                                    {{ strtoupper(substr($t->user->name, 0, 1)) }}
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                                        <span class="badge bg-primary-lt text-primary">{{ $t->pengajaran->mataPelajaran->nama }}</span>
+                                        <span class="badge {{ $t->user->isGuru() ? 'bg-primary text-white' : 'bg-secondary-lt text-secondary' }}">
+                                            {{ ucfirst($t->user->role) }}
+                                        </span>
+                                        <span class="text-secondary small">
+                                            {{ $t->user->name }} &bull; {{ $t->created_at->locale('id')->diffForHumans() }}
+                                        </span>
+                                    </div>
 
-    <x-card>
-        <div class="list-group list-group-flush">
-            @forelse ($topikList as $t)
-                <div class="list-group-item py-3 px-0 border-bottom">
-                    <div class="d-flex align-items-start justify-content-between gap-3">
-                        <div class="d-flex gap-3">
-                            <div class="rounded-circle bg-light border text-dark d-flex align-items-center justify-content-center fw-bold flex-shrink-0" style="width: 44px; height: 44px;">
-                                {{ strtoupper(substr($t->user->name, 0, 1)) }}
-                            </div>
+                                    <h4 class="mb-1">
+                                        <a href="{{ route('siswa.forum.show', $t) }}" class="text-decoration-none text-body fw-semibold">
+                                            {{ $t->judul }}
+                                        </a>
+                                    </h4>
 
-                            <div>
-                                <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                                        {{ $t->pengajaran->mataPelajaran->nama }}
-                                    </span>
-                                    <span class="badge {{ $t->user->isGuru() ? 'bg-primary' : 'bg-secondary' }}" style="font-size: 10px;">
-                                        {{ ucfirst($t->user->role) }}
-                                    </span>
-                                    <span class="text-muted small">
-                                        {{ $t->user->name }} &bull; {{ $t->created_at->diffForHumans() }}
-                                    </span>
-                                </div>
+                                    <p class="text-secondary small mb-2">{{ Str::limit($t->isi, 160) }}</p>
 
-                                <h5 class="mb-1">
-                                    <a href="{{ route('siswa.forum.show', $t) }}" class="text-decoration-none text-dark fw-bold hover-primary">
-                                        {{ $t->judul }}
-                                    </a>
-                                </h5>
-
-                                <p class="text-muted small mb-2" style="line-height: 1.5;">
-                                    {{ Str::limit($t->isi, 160) }}
-                                </p>
-
-                                <div class="d-flex align-items-center gap-3">
-                                    <a href="{{ route('siswa.forum.show', $t) }}" class="btn btn-sm btn-outline-primary py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size: 12px;">
-                                        <i class="bi bi-chat-dots"></i>
-                                        <span>{{ $t->replies_count }} Balasan</span>
+                                    <a href="{{ route('siswa.forum.show', $t) }}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-chat-dots me-1"></i>{{ $t->replies_count }} Balasan
                                     </a>
                                 </div>
                             </div>
-                        </div>
 
-                        @if ($t->user_id === auth()->id())
-                            <div>
+                            @if ($t->user_id === auth()->id())
                                 <form action="{{ route('siswa.forum.destroy', $t) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus topik Anda?')">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Hapus topik">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus topik">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </form>
-                            </div>
-                        @endif
+                            @endif
+                        </div>
                     </div>
-                </div>
-            @empty
-                <div class="text-center py-5 text-muted">
-                    <i class="bi bi-chat-square-dots fs-1 d-block mb-2 text-secondary"></i>
-                    Belum ada topik diskusi yang dibuat untuk kelas ini.
-                    <div class="mt-2">
-                        <a href="{{ route('siswa.forum.create') }}" class="btn btn-sm btn-primary">
-                            <i class="bi bi-plus-circle me-1"></i> Mulai Diskusi Pertama
-                        </a>
-                    </div>
-                </div>
-            @endforelse
-        </div>
-
-        @if ($topikList->hasPages())
-            <div class="mt-3">
-                {{ $topikList->links() }}
+                @endforeach
             </div>
+
+            @if ($topikList->hasPages())
+                <div class="card-footer">
+                    <x-pagination :paginator="$topikList" />
+                </div>
+            @endif
         @endif
-    </x-card>
+    </div>
 @endif
 @endsection

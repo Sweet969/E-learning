@@ -13,13 +13,13 @@
         }
         .header {
             text-align: center;
-            border-bottom: 2px solid #15803d;
+            border-bottom: 2px solid #193B70;
             padding-bottom: 8px;
             margin-bottom: 15px;
         }
         .header h2 {
             margin: 0;
-            color: #15803d;
+            color: #193B70;
             font-size: 16px;
             text-transform: uppercase;
         }
@@ -114,7 +114,7 @@
                     <th style="width: 30px;">Harian</th>
                     <th style="width: 30px;">UTS</th>
                     <th style="width: 30px;">UAS</th>
-                    <th style="width: 32px; background-color: #dcfce7; color: #15803d;">Akhir</th>
+                    <th style="width: 32px; background-color: #ebf1fa; color: #193B70;">Akhir</th>
                 @endforeach
             </tr>
         </thead>

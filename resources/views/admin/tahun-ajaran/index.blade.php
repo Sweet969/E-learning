@@ -2,41 +2,41 @@
 
 @section('title', 'Manajemen Tahun Ajaran')
 
+@section('page-header')
+<x-page-header
+    title="Tahun Pelajaran"
+    subtitle="Kelola periode kalender akademik dan tahun pelajaran aktif di sekolah."
+    :breadcrumbs="[['label' => 'Tahun Ajaran', 'url' => '']]"
+>
+    <x-slot:actions>
+        <a href="{{ route('admin.tahun-ajaran.create') }}" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-lg me-1"></i> Tambah Tahun Pelajaran
+        </a>
+    </x-slot:actions>
+</x-page-header>
+@endsection
+
 @section('content')
-<x-breadcrumb :items="[['label' => 'Tahun Ajaran', 'url' => '']]" />
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div>
-        <h4 class="fw-bold mb-1">Manajemen Tahun Ajaran</h4>
-        <p class="text-muted small mb-0">Kelola kalender akademik dan tahun ajaran aktif sistem.</p>
-    </div>
-    <a href="{{ route('admin.tahun-ajaran.create') }}" class="btn btn-primary btn-sm d-flex align-items-center gap-1">
-        <i class="bi bi-plus-lg"></i> Tambah Tahun Ajaran
-    </a>
-</div>
-
-<x-card>
-    <div class="row g-2 mb-3">
-        <div class="col-md-4">
-            <form method="GET" action="{{ route('admin.tahun-ajaran.index') }}">
-                <div class="input-group input-group-sm">
-                    <input type="text" name="search" class="form-control" placeholder="Cari tahun ajaran..." value="{{ $search }}">
-                    <button class="btn btn-outline-secondary" type="submit">
-                        <i class="bi bi-search"></i>
-                    </button>
-                    @if ($search)
-                        <a href="{{ route('admin.tahun-ajaran.index') }}" class="btn btn-outline-danger">
-                            <i class="bi bi-x"></i>
-                        </a>
-                    @endif
-                </div>
-            </form>
+<x-toolbar :action="route('admin.tahun-ajaran.index')">
+    <div class="col-md-5">
+        <div class="input-group input-group-sm">
+            <input type="text" name="search" class="form-control" placeholder="Cari tahun pelajaran..." value="{{ $search }}">
+            <button class="btn btn-primary" type="submit" title="Cari">
+                <i class="bi bi-search me-1"></i> Cari
+            </button>
+            @if ($search)
+                <a href="{{ route('admin.tahun-ajaran.index') }}" class="btn btn-outline-secondary" title="Hapus Pencarian">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            @endif
         </div>
     </div>
+</x-toolbar>
 
+<div class="card">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+        <table class="table table-vcenter card-table table-hover">
+            <thead>
                 <tr>
                     <th style="width: 50px;">No</th>
                     <th>Tahun Ajaran</th>
@@ -44,76 +44,69 @@
                     <th>Periode</th>
                     <th>Rombel Kelas</th>
                     <th>Status</th>
-                    <th style="width: 220px;" class="text-center">Aksi</th>
+                    <th class="text-end" style="width: 200px;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse ($tahunAjaran as $index => $item)
                     <tr>
-                        <td>{{ $tahunAjaran->firstItem() + $index }}</td>
-                        <td class="fw-bold text-dark">{{ $item->nama }}</td>
+                        <td class="text-secondary">{{ $tahunAjaran->firstItem() + $index }}</td>
+                        <td class="fw-semibold text-body">{{ $item->nama }}</td>
                         <td>
-                            <span class="badge {{ $item->semester === 'ganjil' ? 'bg-primary-subtle text-primary' : 'bg-info-subtle text-info' }}">
+                            <span class="badge {{ $item->semester === 'ganjil' ? 'bg-primary-lt text-primary' : 'bg-info-lt text-info' }}">
                                 Semester {{ ucfirst($item->semester) }}
                             </span>
                         </td>
-                        <td class="small text-muted">
+                        <td class="small text-secondary">
                             {{ \Carbon\Carbon::parse($item->tanggal_mulai)->format('d/m/Y') }} — {{ \Carbon\Carbon::parse($item->tanggal_selesai)->format('d/m/Y') }}
                         </td>
                         <td>
-                            <span class="badge bg-light text-dark border">
+                            <span class="badge bg-secondary-lt text-secondary">
                                 {{ $item->kelas_count }} Kelas
                             </span>
                         </td>
                         <td>
-                            @if ($item->is_aktif)
-                                <span class="badge bg-success d-inline-flex align-items-center gap-1">
-                                    <i class="bi bi-check-circle-fill"></i> Aktif
-                                </span>
-                            @else
-                                <span class="badge bg-secondary">Nonaktif</span>
-                            @endif
+                            <x-status-badge :status="$item->is_aktif ? 'aktif' : 'nonaktif'" />
                         </td>
                         <td>
-                            <div class="d-flex align-items-center justify-content-center gap-1">
+                            <x-action-buttons>
                                 @if (!$item->is_aktif)
                                     <form method="POST" action="{{ route('admin.tahun-ajaran.toggle-aktif', $item) }}" class="d-inline">
                                         @csrf
-                                        <button type="submit" class="btn btn-outline-success btn-sm py-1 px-2" title="Jadikan Tahun Ajaran Aktif">
-                                            <i class="bi bi-check-lg"></i> Aktifkan
+                                        <button type="submit" class="btn btn-outline-success btn-sm" title="Jadikan Tahun Ajaran Aktif">
+                                            <i class="bi bi-check-lg me-1"></i> Aktifkan
                                         </button>
                                     </form>
                                 @endif
 
-                                <a href="{{ route('admin.tahun-ajaran.edit', $item) }}" class="btn btn-outline-primary btn-sm py-1 px-2" title="Edit">
-                                    <i class="bi bi-pencil-square"></i>
+                                <a href="{{ route('admin.tahun-ajaran.edit', $item) }}" class="btn btn-outline-primary btn-sm" title="Edit">
+                                    <i class="bi bi-pencil"></i>
                                 </a>
 
-                                <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2" 
-                                    data-bs-toggle="modal" 
-                                    data-bs-target="#deleteModal{{ $item->id }}" 
+                                <button type="button" class="btn btn-outline-danger btn-sm"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#deleteModal{{ $item->id }}"
                                     title="Hapus"
                                     {{ $item->is_aktif ? 'disabled' : '' }}>
                                     <i class="bi bi-trash"></i>
                                 </button>
+                            </x-action-buttons>
 
-                                <x-modal-confirm 
-                                    id="deleteModal{{ $item->id }}"
-                                    title="Hapus Tahun Ajaran"
-                                    message="Apakah Anda yakin ingin menghapus Tahun Ajaran {{ $item->nama }} (Semester {{ ucfirst($item->semester) }})?"
-                                    confirmText="Ya, Hapus"
-                                    confirmClass="btn-danger"
-                                    :formAction="route('admin.tahun-ajaran.destroy', $item)"
-                                    formMethod="DELETE"
-                                />
-                            </div>
+                            <x-modal-confirm
+                                id="deleteModal{{ $item->id }}"
+                                title="Hapus Tahun Ajaran"
+                                message="Apakah Anda yakin ingin menghapus Tahun Ajaran {{ $item->nama }} (Semester {{ ucfirst($item->semester) }})?"
+                                confirmText="Ya, Hapus"
+                                confirmClass="btn-danger"
+                                :formAction="route('admin.tahun-ajaran.destroy', $item)"
+                                formMethod="DELETE"
+                            />
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="text-center py-4 text-muted">
-                            <i class="bi bi-inbox fs-2 d-block mb-1"></i>
-                            Belum ada data Tahun Ajaran.
+                        <td colspan="7">
+                            <x-empty-state icon="bi-calendar3" title="Belum ada data Tahun Ajaran." />
                         </td>
                     </tr>
                 @endforelse
@@ -121,6 +114,10 @@
         </table>
     </div>
 
-    <x-pagination :paginator="$tahunAjaran" />
-</x-card>
+    @if ($tahunAjaran->hasPages())
+        <div class="card-footer">
+            <x-pagination :paginator="$tahunAjaran" />
+        </div>
+    @endif
+</div>
 @endsection

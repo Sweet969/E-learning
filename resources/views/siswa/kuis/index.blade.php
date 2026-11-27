@@ -2,67 +2,65 @@
 
 @section('title', 'Kuis Online')
 
-@section('content')
-<x-breadcrumb :items="[['label' => 'Kuis Online', 'url' => '']]" />
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div>
-        <h4 class="fw-bold mb-1">Daftar Kuis Online</h4>
-        <p class="text-muted small mb-0">Ikuti evaluasi kuis online sesuai jadwal dan batas waktu pengerjaan yang ditentukan.</p>
-    </div>
+@section('page-header')
+<x-page-header
+    title="Daftar Kuis Online"
+    subtitle="Ikuti evaluasi kuis online sesuai jadwal dan batas waktu pengerjaan."
+    :breadcrumbs="[['label' => 'Kuis Online', 'url' => '']]"
+>
     @if ($kelas)
-        <div class="badge bg-primary fs-6 py-2 px-3">
-            <i class="bi bi-mortarboard me-1"></i> Kelas {{ $kelas->nama_lengkap }}
-        </div>
+        <x-slot:actions>
+            <span class="badge bg-primary-lt text-primary py-2 px-3">
+                <i class="bi bi-mortarboard me-1"></i> Kelas {{ $kelas->nama_lengkap }}
+            </span>
+        </x-slot:actions>
     @endif
-</div>
+</x-page-header>
+@endsection
 
+@section('content')
 @if (!$kelas)
-    <div class="alert alert-warning d-flex align-items-center gap-2">
-        <i class="bi bi-exclamation-triangle-fill fs-4"></i>
-        <div>
-            <strong>Anda belum ditempatkan pada kelas aktif!</strong>
+    <div class="alert alert-warning">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-exclamation-triangle-fill me-2 fs-4"></i>
+            <div><strong>Anda belum ditempatkan pada kelas aktif.</strong></div>
         </div>
     </div>
 @else
-    <!-- Filter Mapel -->
-    <x-card class="mb-4">
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <div class="fw-semibold text-muted small text-uppercase" style="letter-spacing: 0.05em;">
-                <i class="bi bi-funnel me-1"></i> Filter Mata Pelajaran
+    <div class="card mb-3">
+        <div class="card-body py-2 px-3">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="small fw-semibold text-secondary me-1">Mata Pelajaran:</span>
+                    <a href="{{ route('siswa.kuis.index') }}" class="btn btn-sm {{ !$selectedPengajaranId ? 'btn-primary' : 'btn-outline-secondary' }}">
+                        Semua Mapel
+                    </a>
+                    @foreach ($pengajaranList as $p)
+                        <a href="{{ route('siswa.kuis.index', ['pengajaran_id' => $p->id]) }}" class="btn btn-sm {{ $selectedPengajaranId == $p->id ? 'btn-primary' : 'btn-outline-secondary' }}">
+                            {{ $p->mataPelajaran->nama }}
+                        </a>
+                    @endforeach
+                </div>
+                @if ($selectedPengajaranId)
+                    <a href="{{ route('siswa.kuis.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+                @endif
             </div>
-            @if ($selectedPengajaranId)
-                <a href="{{ route('siswa.kuis.index') }}" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size: 12px;">
-                    <i class="bi bi-x me-1"></i> Tampilkan Semua Mapel
-                </a>
-            @endif
         </div>
-        <hr class="my-2">
-        <div class="d-flex flex-wrap gap-2 pt-1">
-            <a href="{{ route('siswa.kuis.index') }}" class="btn btn-sm {{ !$selectedPengajaranId ? 'btn-primary' : 'btn-outline-secondary' }}">
-                Semua Mapel
-            </a>
-            @foreach ($pengajaranList as $p)
-                <a href="{{ route('siswa.kuis.index', ['pengajaran_id' => $p->id]) }}" class="btn btn-sm {{ $selectedPengajaranId == $p->id ? 'btn-primary' : 'btn-outline-secondary' }}">
-                    {{ $p->mataPelajaran->nama }}
-                </a>
-            @endforeach
-        </div>
-    </x-card>
+    </div>
 
-    <div class="table-responsive">
-        <x-card>
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table table-hover">
+                <thead>
                     <tr>
                         <th style="width: 50px;">No</th>
                         <th>Judul Kuis</th>
-                        <th>Mata Pelajaran & Guru</th>
+                        <th>Mata Pelajaran &amp; Guru</th>
                         <th>Durasi</th>
                         <th>Jadwal Kuis</th>
-                        <th>Percobaan Anda</th>
+                        <th>Percobaan</th>
                         <th>Nilai Terbaik</th>
-                        <th style="width: 140px;" class="text-center">Aksi</th>
+                        <th class="text-end" style="width: 140px;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -75,58 +73,50 @@
                             $hasOngoing = $attempts->whereNull('selesai_at')->first();
                         @endphp
                         <tr>
-                            <td class="text-center">{{ $loop->iteration }}</td>
+                            <td class="text-secondary">{{ $loop->iteration }}</td>
                             <td>
-                                <div class="fw-semibold text-dark">{{ $k->judul }}</div>
-                                <div class="small text-muted">{{ $k->soal_count }} Butir Soal</div>
+                                <div class="fw-semibold text-body">{{ $k->judul }}</div>
+                                <div class="small text-secondary">{{ $k->soal_count }} Butir Soal</div>
                             </td>
                             <td>
                                 <div class="fw-semibold text-primary">{{ $k->pengajaran->mataPelajaran->nama }}</div>
-                                <div class="small text-muted">{{ $k->pengajaran->guru->name }}</div>
+                                <div class="small text-secondary">{{ $k->pengajaran->guru->name }}</div>
                             </td>
-                            <td>
-                                <div class="small fw-semibold text-dark">
-                                    <i class="bi bi-clock me-1"></i> {{ $k->durasi_menit }} Menit
-                                </div>
-                            </td>
-                            <td>
-                                <div class="small">{{ $k->waktu_mulai->format('d M Y, H:i') }}</div>
-                                <div class="text-muted" style="font-size: 11px;">s.d. {{ $k->waktu_selesai->format('d M Y, H:i') }} WIB</div>
+                            <td class="text-nowrap fw-medium">{{ $k->durasi_menit }} Menit</td>
+                            <td class="text-nowrap">
+                                <div class="small">{{ $k->waktu_mulai->locale('id')->translatedFormat('d M Y, H:i') }}</div>
+                                <div class="text-secondary small">s.d. {{ $k->waktu_selesai->locale('id')->translatedFormat('d M Y, H:i') }} WIB</div>
                                 <div class="mt-1">
                                     @if (now()->lessThan($k->waktu_mulai))
-                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size: 10px;">Belum Dibuka</span>
+                                        <span class="badge bg-secondary-lt text-secondary">Belum Dibuka</span>
                                     @elseif (now()->greaterThan($k->waktu_selesai))
-                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 10px;">Ditutup</span>
+                                        <span class="badge bg-danger-lt text-danger">Ditutup</span>
                                     @else
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 10px;">Sedang Dibuka</span>
+                                        <span class="badge bg-success-lt text-success">Sedang Dibuka</span>
                                     @endif
                                 </div>
                             </td>
                             <td>
-                                <span class="badge bg-light text-dark border">
-                                    {{ $attemptCount }} / {{ $k->max_percobaan }}x
-                                </span>
+                                <span class="badge bg-light text-dark border">{{ $attemptCount }} / {{ $k->max_percobaan }}x</span>
                             </td>
                             <td>
                                 @if ($k->is_nilai_published)
                                     @if ($bestScore !== null)
-                                        <span class="badge bg-success fs-6 py-1 px-2 d-inline-flex align-items-center gap-1">
-                                            <i class="bi bi-award"></i> {{ $bestScore }}
-                                        </span>
+                                        <span class="badge bg-success text-white">{{ $bestScore }}</span>
                                     @elseif ($attemptCount > 0)
-                                        <span class="badge bg-warning text-dark">Menunggu Nilai</span>
+                                        <span class="badge bg-warning-lt text-warning">Menunggu Nilai</span>
                                     @else
-                                        <span class="text-muted small">-</span>
+                                        <span class="text-secondary">-</span>
                                     @endif
                                 @else
                                     @if ($attemptCount > 0)
-                                        <span class="badge bg-secondary text-white">Belum Dipublikasikan</span>
+                                        <span class="badge bg-secondary-lt text-secondary">Belum Dipublikasikan</span>
                                     @else
-                                        <span class="text-muted small">-</span>
+                                        <span class="text-secondary">-</span>
                                     @endif
                                 @endif
                             </td>
-                            <td class="text-center">
+                            <td class="text-end">
                                 @if ($hasOngoing)
                                     <a href="{{ route('siswa.kuis.kerjakan', [$k, $hasOngoing]) }}" class="btn btn-sm btn-warning">
                                         <i class="bi bi-play-fill me-1"></i> Lanjutkan
@@ -153,21 +143,20 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center py-5 text-muted">
-                                <i class="bi bi-patch-question fs-1 d-block mb-2 text-secondary"></i>
-                                Belum ada kuis online untuk kelas Anda.
+                            <td colspan="8">
+                                <x-empty-state icon="bi-patch-question" title="Belum ada kuis online untuk kelas Anda." />
                             </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
+        </div>
 
-            @if ($kuisList->hasPages())
-                <div class="mt-3">
-                    {{ $kuisList->links() }}
-                </div>
-            @endif
-        </x-card>
+        @if ($kuisList->hasPages())
+            <div class="card-footer">
+                <x-pagination :paginator="$kuisList" />
+            </div>
+        @endif
     </div>
 @endif
 @endsection

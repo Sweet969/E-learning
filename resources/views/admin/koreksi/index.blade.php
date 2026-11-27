@@ -2,284 +2,248 @@
 
 @section('title', 'Koreksi Nilai Administratif — Admin')
 
+@section('page-header')
+<x-page-header
+    title="Koreksi Nilai Administratif"
+    subtitle="Kelola penyesuaian nilai tugas dan kuis esai dengan riwayat audit perubahan yang tercatat."
+    :breadcrumbs="[
+        ['label' => 'Dashboard', 'url' => route('admin.dashboard')],
+        ['label' => 'Koreksi Nilai', 'url' => ''],
+    ]"
+/>
+@endsection
+
 @section('content')
-<x-breadcrumb :items="[
-    ['label' => 'Dashboard', 'url' => route('admin.dashboard')],
-    ['label' => 'Koreksi Nilai', 'url' => '']
-]" />
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div>
-        <h4 class="fw-bold mb-1">Koreksi Nilai Administratif</h4>
-        <div class="text-muted small">Kelola penyesuaian nilai tugas dan kuis esai dengan pertanggungjawaban audit akademik terpadu.</div>
-    </div>
-</div>
-
-{{-- Flash Messages --}}
-@if (session('success'))
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="bi bi-check-circle me-1"></i> {{ session('success') }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-@endif
-@if ($errors->any())
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle me-1"></i> Terjadi kesalahan validasi:</div>
-        <ul class="mb-0 ps-3">
-            @foreach ($errors->all() as $err)
-                <li>{{ $err }}</li>
-            @endforeach
-        </ul>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-@endif
-
-{{-- Navigation Tabs --}}
-<ul class="nav nav-tabs mb-4">
+<ul class="nav nav-tabs mb-3">
     <li class="nav-item">
-        <a class="nav-link {{ $tab === 'tugas' ? 'active fw-bold' : '' }}" href="{{ route('admin.koreksi.index', array_merge(request()->query(), ['tab' => 'tugas'])) }}">
+        <a class="nav-link {{ $tab === 'tugas' ? 'active fw-semibold' : '' }}" href="{{ route('admin.koreksi.index', array_merge(request()->query(), ['tab' => 'tugas'])) }}">
             <i class="bi bi-journal-text me-1"></i> Penilaian Tugas
         </a>
     </li>
     <li class="nav-item">
-        <a class="nav-link {{ $tab === 'kuis' ? 'active fw-bold' : '' }}" href="{{ route('admin.koreksi.index', array_merge(request()->query(), ['tab' => 'kuis'])) }}">
+        <a class="nav-link {{ $tab === 'kuis' ? 'active fw-semibold' : '' }}" href="{{ route('admin.koreksi.index', array_merge(request()->query(), ['tab' => 'kuis'])) }}">
             <i class="bi bi-patch-question me-1"></i> Penilaian Kuis Esai
         </a>
     </li>
 </ul>
 
-{{-- Filter Card --}}
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-body p-3">
-        <form action="{{ route('admin.koreksi.index') }}" method="GET" class="row g-2 align-items-end">
-            <input type="hidden" name="tab" value="{{ $tab }}">
+<x-toolbar :action="route('admin.koreksi.index')">
+    <input type="hidden" name="tab" value="{{ $tab }}">
 
-            <div class="col-md-3">
-                <label for="filter_ta" class="form-label small text-muted mb-1">Tahun Ajaran</label>
-                <select name="tahun_ajaran_id" id="filter_ta" class="form-select form-select-sm">
-                    <option value="">Semua Tahun Ajaran</option>
-                    @foreach ($tahunAjaranList as $ta)
-                        <option value="{{ $ta->id }}" {{ $tahunAjaranId == $ta->id ? 'selected' : '' }}>
-                            {{ $ta->nama }} {{ $ta->is_aktif ? '(Aktif)' : '' }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="col-md-2">
-                <label for="filter_kelas" class="form-label small text-muted mb-1">Kelas</label>
-                <select name="kelas_id" id="filter_kelas" class="form-select form-select-sm">
-                    <option value="">Semua Kelas</option>
-                    @foreach ($kelasList as $k)
-                        <option value="{{ $k->id }}" {{ $kelasId == $k->id ? 'selected' : '' }}>
-                            {{ $k->nama_lengkap ?? $k->nama }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label for="filter_mapel" class="form-label small text-muted mb-1">Mata Pelajaran</label>
-                <select name="mapel_id" id="filter_mapel" class="form-select form-select-sm">
-                    <option value="">Semua Mata Pelajaran</option>
-                    @foreach ($mapelList as $m)
-                        <option value="{{ $m->id }}" {{ $mapelId == $m->id ? 'selected' : '' }}>
-                            {{ $m->nama }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label for="filter_q" class="form-label small text-muted mb-1">Cari Siswa</label>
-                <div class="input-group input-group-sm">
-                    <input type="text" name="q" id="filter_q" class="form-control" placeholder="Nama, NISN, email..." value="{{ $search }}">
-                    <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search"></i></button>
-                </div>
-            </div>
-
-            <div class="col-md-1">
-                <a href="{{ route('admin.koreksi.index', ['tab' => $tab]) }}" class="btn btn-sm btn-outline-danger w-100" title="Reset Filter">
-                    <i class="bi bi-x-circle"></i>
-                </a>
-            </div>
-        </form>
+    <div class="col-md-3">
+        <label for="filter_ta" class="form-label small text-secondary mb-1">Tahun Ajaran</label>
+        <select name="tahun_ajaran_id" id="filter_ta" class="form-select form-select-sm">
+            <option value="">Semua Tahun Ajaran</option>
+            @foreach ($tahunAjaranList as $ta)
+                <option value="{{ $ta->id }}" {{ $tahunAjaranId == $ta->id ? 'selected' : '' }}>
+                    {{ $ta->nama }} {{ $ta->is_aktif ? '(Aktif)' : '' }}
+                </option>
+            @endforeach
+        </select>
     </div>
-</div>
 
-{{-- Content Table --}}
-<div class="card border-0 shadow-sm">
-    <div class="card-body p-0">
-        @if ($tab === 'tugas')
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
-                    <thead class="table-light">
-                        <tr>
-                            <th class="ps-3" style="width: 220px;">Siswa</th>
-                            <th>Tugas & Pembelajaran</th>
-                            <th class="text-center" style="width: 120px;">Nilai Terkini</th>
-                            <th>Status & Penilai Terakhir</th>
-                            <th class="text-center" style="width: 160px;">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($tugasList as $item)
-                            <tr>
-                                <td class="ps-3">
-                                    <div class="fw-bold text-dark">{{ $item->siswa->name }}</div>
-                                    <small class="text-muted">NISN: {{ $item->siswa->nisn ?? '-' }}</small>
-                                </td>
-                                <td>
-                                    <div class="fw-semibold text-primary">{{ $item->tugas?->judul ?? 'Tugas Tidak Ditemukan' }}</div>
-                                    <div class="text-muted small">
-                                        {{ $item->tugas?->pengajaran?->mataPelajaran?->nama ?? '-' }} &bull;
-                                        Kelas {{ $item->tugas?->pengajaran?->kelas?->nama_lengkap ?? ($item->tugas?->pengajaran?->kelas?->nama ?? '-') }} &bull;
-                                        TA {{ $item->tugas?->pengajaran?->tahunAjaran?->nama ?? '-' }}
-                                    </div>
-                                </td>
-                                <td class="text-center">
-                                    @if ($item->nilai !== null)
-                                        <span class="badge bg-success py-2 px-3 fs-6">{{ number_format((float)$item->nilai, 2) }}</span>
-                                    @else
-                                        <span class="badge bg-secondary py-2 px-2 text-white">Belum Dinilai</span>
-                                    @endif
-                                </td>
-                                <td>
-                                    @if ($item->latestRiwayat)
-                                        <div class="fw-semibold text-dark">{{ $item->latestRiwayat->actor_name_snapshot }}</div>
-                                        <div class="text-muted small" style="font-size: 11px;">
-                                            Revisi #{{ $item->latestRiwayat->revisi_ke }} &bull; {{ $item->latestRiwayat->waktu_efektif ? $item->latestRiwayat->waktu_efektif->diffForHumans() : '-' }}
-                                        </div>
-                                    @else
-                                        <span class="text-muted fst-italic small">Belum ada riwayat revisi</span>
-                                    @endif
-                                </td>
-                                <td class="text-center">
-                                    <div class="btn-group btn-group-sm">
-                                        <button type="button" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modalKoreksiTugas{{ $item->id }}" title="Koreksi Nilai">
-                                            <i class="bi bi-pencil-square"></i> Koreksi
-                                        </button>
-                                        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalRiwayattugas_{{ $item->id }}" title="Lihat Riwayat">
-                                            <i class="bi bi-clock-history"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="5" class="text-center py-4 text-muted">
-                                    <i class="bi bi-inbox fs-3 d-block mb-1"></i>
-                                    Tidak ada data pengumpulan tugas yang sesuai dengan filter.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            @if ($tugasList->hasPages())
-                <div class="p-3 border-top">
-                    {{ $tugasList->links() }}
-                </div>
-            @endif
-
-            {{-- Modals for Tugas --}}
-            @foreach ($tugasList as $item)
-                @include('admin.koreksi._modal-tugas', ['item' => $item])
-                @include('admin.koreksi._modal-riwayat', ['item' => $item, 'domain' => 'tugas'])
+    <div class="col-md-2">
+        <label for="filter_kelas" class="form-label small text-secondary mb-1">Kelas</label>
+        <select name="kelas_id" id="filter_kelas" class="form-select form-select-sm">
+            <option value="">Semua Kelas</option>
+            @foreach ($kelasList as $k)
+                <option value="{{ $k->id }}" {{ $kelasId == $k->id ? 'selected' : '' }}>
+                    {{ $k->nama_lengkap ?? $k->nama }}
+                </option>
             @endforeach
+        </select>
+    </div>
 
-        @else
-            {{-- Tab Kuis Esai --}}
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
-                    <thead class="table-light">
-                        <tr>
-                            <th class="ps-3" style="width: 220px;">Siswa</th>
-                            <th>Kuis & Butir Soal Esai</th>
-                            <th class="text-center" style="width: 140px;">Poin / Bobot</th>
-                            <th>Status & Penilai Terakhir</th>
-                            <th class="text-center" style="width: 160px;">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($kuisList as $item)
-                            <tr>
-                                <td class="ps-3">
-                                    <div class="fw-bold text-dark">{{ $item->siswa->name }}</div>
-                                    <small class="text-muted">NISN: {{ $item->siswa->nisn ?? '-' }}</small>
-                                </td>
-                                <td>
-                                    <div class="fw-semibold text-primary">{{ $item->kuis?->judul ?? 'Kuis Tidak Ditemukan' }}</div>
-                                    <div class="text-secondary small text-truncate" style="max-width: 350px;">
-                                        <em>{{ $item->soal->pertanyaan }}</em>
-                                    </div>
-                                    <div class="text-muted small" style="font-size: 11px;">
-                                        {{ $item->kuis?->pengajaran?->mataPelajaran?->nama ?? '-' }} &bull;
-                                        Kelas {{ $item->kuis?->pengajaran?->kelas?->nama_lengkap ?? ($item->kuis?->pengajaran?->kelas?->nama ?? '-') }}
-                                    </div>
-                                </td>
-                                <td class="text-center">
-                                    @if ($item->poin_diperoleh !== null)
-                                        <span class="badge bg-success py-2 px-3 fs-6">
-                                            {{ number_format((float)$item->poin_diperoleh, 2) }} / {{ $item->soal->poin }}
-                                        </span>
-                                    @else
-                                        <span class="badge bg-warning text-dark py-2 px-2">Belum Dinilai</span>
-                                    @endif
-                                </td>
-                                <td>
-                                    @if ($item->latestRiwayat)
-                                        <div class="fw-semibold text-dark">{{ $item->latestRiwayat->actor_name_snapshot }}</div>
-                                        <div class="text-muted small" style="font-size: 11px;">
-                                            Revisi #{{ $item->latestRiwayat->revisi_ke }} &bull; {{ $item->latestRiwayat->waktu_efektif ? $item->latestRiwayat->waktu_efektif->diffForHumans() : '-' }}
-                                        </div>
-                                    @else
-                                        <span class="text-muted fst-italic small">Belum ada riwayat revisi</span>
-                                    @endif
-                                </td>
-                                <td class="text-center">
-                                    <div class="btn-group btn-group-sm">
-                                        <button type="button" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modalKoreksiKuis{{ $item->id }}" title="Koreksi Poin">
-                                            <i class="bi bi-pencil-square"></i> Koreksi
-                                        </button>
-                                        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalRiwayatkuis_isian_{{ $item->id }}" title="Lihat Riwayat">
-                                            <i class="bi bi-clock-history"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="5" class="text-center py-4 text-muted">
-                                    <i class="bi bi-inbox fs-3 d-block mb-1"></i>
-                                    Tidak ada data butir jawaban kuis esai yang sesuai dengan filter.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            @if ($kuisList->hasPages())
-                <div class="p-3 border-top">
-                    {{ $kuisList->links() }}
-                </div>
-            @endif
-
-            {{-- Modals for Kuis --}}
-            @foreach ($kuisList as $item)
-                @include('admin.koreksi._modal-kuis', ['item' => $item])
-                @include('admin.koreksi._modal-riwayat', ['item' => $item, 'domain' => 'kuis_isian'])
+    <div class="col-md-3">
+        <label for="filter_mapel" class="form-label small text-secondary mb-1">Mata Pelajaran</label>
+        <select name="mapel_id" id="filter_mapel" class="form-select form-select-sm">
+            <option value="">Semua Mata Pelajaran</option>
+            @foreach ($mapelList as $m)
+                <option value="{{ $m->id }}" {{ $mapelId == $m->id ? 'selected' : '' }}>
+                    {{ $m->nama }}
+                </option>
             @endforeach
+        </select>
+    </div>
+
+    <div class="col-md-3">
+        <label for="filter_q" class="form-label small text-secondary mb-1">Cari Siswa</label>
+        <div class="input-group input-group-sm">
+            <input type="text" name="q" id="filter_q" class="form-control" placeholder="Nama atau NIS..." value="{{ $search }}">
+            <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i></button>
+        </div>
+    </div>
+
+    <div class="col-md-1">
+        <a href="{{ route('admin.koreksi.index', ['tab' => $tab]) }}" class="btn btn-sm btn-outline-secondary w-100" title="Reset Filter">
+            <i class="bi bi-x-lg"></i>
+        </a>
+    </div>
+</x-toolbar>
+
+<div class="card">
+    @if ($tab === 'tugas')
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table table-hover">
+                <thead>
+                    <tr>
+                        <th>Siswa</th>
+                        <th>Tugas &amp; Pembelajaran</th>
+                        <th class="text-center">Nilai Terkini</th>
+                        <th>Status &amp; Penilai Terakhir</th>
+                        <th class="text-end" style="width: 150px;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($tugasList as $item)
+                        <tr>
+                            <td>
+                                <div class="fw-semibold text-body">{{ $item->siswa->name }}</div>
+                                <small class="text-secondary">NIS: {{ $item->siswa->nip_nis ?? ($item->siswa->nisn ?? '-') }}</small>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-primary">{{ $item->tugas?->judul ?? 'Tugas Tidak Ditemukan' }}</div>
+                                <div class="text-secondary small">
+                                    {{ $item->tugas?->pengajaran?->mataPelajaran?->nama ?? '-' }} &bull;
+                                    Kelas {{ $item->tugas?->pengajaran?->kelas?->nama_lengkap ?? ($item->tugas?->pengajaran?->kelas?->nama ?? '-') }} &bull;
+                                    TA {{ $item->tugas?->pengajaran?->tahunAjaran?->nama ?? '-' }}
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                @if ($item->nilai !== null)
+                                    <span class="badge bg-success-lt text-success fw-semibold px-3 py-1">{{ number_format((float)$item->nilai, 2) }}</span>
+                                @else
+                                    <x-status-badge status="belum_dinilai" />
+                                @endif
+                            </td>
+                            <td>
+                                @if ($item->latestRiwayat)
+                                    <div class="fw-medium text-body">{{ $item->latestRiwayat->actor_name_snapshot }}</div>
+                                    <div class="text-secondary small">
+                                        Revisi #{{ $item->latestRiwayat->revisi_ke }} &bull; {{ $item->latestRiwayat->waktu_efektif ? $item->latestRiwayat->waktu_efektif->diffForHumans() : '-' }}
+                                    </div>
+                                @else
+                                    <span class="text-secondary fst-italic small">Belum ada riwayat revisi</span>
+                                @endif
+                            </td>
+                            <td>
+                                <x-action-buttons>
+                                    <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modalKoreksiTugas{{ $item->id }}" title="Koreksi Nilai">
+                                        <i class="bi bi-pencil-square me-1"></i> Koreksi
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalRiwayattugas_{{ $item->id }}" title="Lihat Riwayat">
+                                        <i class="bi bi-clock-history"></i>
+                                    </button>
+                                </x-action-buttons>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5">
+                                <x-empty-state icon="bi-inbox" title="Tidak ada data pengumpulan tugas yang sesuai dengan filter." />
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        @if ($tugasList->hasPages())
+            <div class="card-footer">
+                <x-pagination :paginator="$tugasList" />
+            </div>
         @endif
-    </div>
+
+        @foreach ($tugasList as $item)
+            @include('admin.koreksi._modal-tugas', ['item' => $item])
+            @include('admin.koreksi._modal-riwayat', ['item' => $item, 'domain' => 'tugas'])
+        @endforeach
+    @else
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table table-hover">
+                <thead>
+                    <tr>
+                        <th>Siswa</th>
+                        <th>Kuis &amp; Butir Soal Esai</th>
+                        <th class="text-center">Poin / Bobot</th>
+                        <th>Status &amp; Penilai Terakhir</th>
+                        <th class="text-end" style="width: 150px;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($kuisList as $item)
+                        <tr>
+                            <td>
+                                <div class="fw-semibold text-body">{{ $item->siswa->name }}</div>
+                                <small class="text-secondary">NIS: {{ $item->siswa->nip_nis ?? ($item->siswa->nisn ?? '-') }}</small>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-primary">{{ $item->kuis?->judul ?? 'Kuis Tidak Ditemukan' }}</div>
+                                <div class="text-secondary small text-truncate" style="max-width: 350px;">
+                                    <em>{{ $item->soal->pertanyaan }}</em>
+                                </div>
+                                <div class="text-secondary small">
+                                    {{ $item->kuis?->pengajaran?->mataPelajaran?->nama ?? '-' }} &bull;
+                                    Kelas {{ $item->kuis?->pengajaran?->kelas?->nama_lengkap ?? ($item->kuis?->pengajaran?->kelas?->nama ?? '-') }}
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                @if ($item->poin_diperoleh !== null)
+                                    <span class="badge bg-success-lt text-success fw-semibold px-3 py-1">
+                                        {{ number_format((float)$item->poin_diperoleh, 2) }} / {{ $item->soal->poin }}
+                                    </span>
+                                @else
+                                    <x-status-badge status="belum_dinilai" />
+                                @endif
+                            </td>
+                            <td>
+                                @if ($item->latestRiwayat)
+                                    <div class="fw-medium text-body">{{ $item->latestRiwayat->actor_name_snapshot }}</div>
+                                    <div class="text-secondary small">
+                                        Revisi #{{ $item->latestRiwayat->revisi_ke }} &bull; {{ $item->latestRiwayat->waktu_efektif ? $item->latestRiwayat->waktu_efektif->diffForHumans() : '-' }}
+                                    </div>
+                                @else
+                                    <span class="text-secondary fst-italic small">Belum ada riwayat revisi</span>
+                                @endif
+                            </td>
+                            <td>
+                                <x-action-buttons>
+                                    <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modalKoreksiKuis{{ $item->id }}" title="Koreksi Poin">
+                                        <i class="bi bi-pencil-square me-1"></i> Koreksi
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalRiwayatkuis_isian_{{ $item->id }}" title="Lihat Riwayat">
+                                        <i class="bi bi-clock-history"></i>
+                                    </button>
+                                </x-action-buttons>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5">
+                                <x-empty-state icon="bi-inbox" title="Tidak ada data butir jawaban kuis esai yang sesuai dengan filter." />
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        @if ($kuisList->hasPages())
+            <div class="card-footer">
+                <x-pagination :paginator="$kuisList" />
+            </div>
+        @endif
+
+        @foreach ($kuisList as $item)
+            @include('admin.koreksi._modal-kuis', ['item' => $item])
+            @include('admin.koreksi._modal-riwayat', ['item' => $item, 'domain' => 'kuis_isian'])
+        @endforeach
+    @endif
 </div>
 
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // 1. Deteksi Ketersediaan Storage Browser
     function isStorageAvailable(type) {
         try {
             var storage = window[type];
@@ -294,7 +258,6 @@ document.addEventListener('DOMContentLoaded', function() {
     var hasLocalStorage = isStorageAvailable('localStorage');
     var hasSessionStorage = isStorageAvailable('sessionStorage');
 
-    // 2. Tab Identifier (unik per tab browser untuk isolasi antar tab)
     function getTabId() {
         if (!hasSessionStorage) return 'tab_ephemeral_' + Date.now();
         var tabId = sessionStorage.getItem('app:tab_id');
@@ -305,7 +268,6 @@ document.addEventListener('DOMContentLoaded', function() {
         return tabId;
     }
 
-    // 3. UUID v4 Generator
     function generateUUID() {
         if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
             return crypto.randomUUID();
@@ -316,10 +278,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // 4. Koreksi Kedua — Atomicity Registry Multi-Tab dengan Key Independen
-    // Pola: app:idempotency:{uuid} (Setiap UUID memiliki key penyimpanan independen)
-    // Tidak menggunakan satu objek JSON bersama untuk menghindari read-modify-write race antar tab.
-    // Dilarang keras menyimpan nilai, catatan, jawaban siswa, password, maupun token autentikasi.
     function getEntry(uuid) {
         if (!hasLocalStorage || !uuid) return null;
         try {
@@ -337,7 +295,6 @@ document.addEventListener('DOMContentLoaded', function() {
         } catch (e) {}
     }
 
-    // Pemeriksaan Diagnostik: Memastikan dua tab dengan UUID berbeda memperbarui key berbeda tanpa kehilangan entri
     window.__verifyIdempotencyIsolation = function() {
         if (!hasLocalStorage) return true;
         var testUuid1 = 'test-uuid-tab1-' + Date.now();
@@ -354,9 +311,6 @@ document.addEventListener('DOMContentLoaded', function() {
         return isolated;
     };
 
-    // 5. Koreksi Ketiga — Server Success Correlation
-    // JavaScript hanya boleh menandai UUID sebagai completed apabila seluruh identitas cocok.
-    // Pesan session('success') biasa tanpa payload korelasi TIDAK BOLEH membersihkan pending UUID.
     @if(session('idempotency_success'))
         (function() {
             var confirmed = @json(session('idempotency_success'));
@@ -383,14 +337,12 @@ document.addEventListener('DOMContentLoaded', function() {
         })();
     @endif
 
-    // 6. Normalisasi input numerik desimal
     document.querySelectorAll('.nilai-input').forEach(function(input) {
         input.addEventListener('input', function() {
             this.value = this.value.replace(/[^0-9.,]/g, '');
         });
     });
 
-    // 7. Inisialisasi Form Koreksi Admin (Tugas & Kuis)
     var currentActorId = {{ auth()->id() ?? 'null' }};
     var currentActorRole = '{{ auth()->user()?->role ?? "admin" }}';
 
@@ -403,14 +355,13 @@ document.addEventListener('DOMContentLoaded', function() {
         var tabId = getTabId();
         var sessionKey = 'idempotency:active:' + domain + ':' + targetId;
 
-        // Koreksi Pertama — Penanganan Storage Tidak Tersedia / Terhapus
         if (!hasLocalStorage || !hasSessionStorage) {
             inputKey.value = '';
             var modalBody = form.querySelector('.modal-body');
             if (modalBody && !modalBody.querySelector('.idempotency-storage-alert')) {
                 var alertBox = document.createElement('div');
                 alertBox.className = 'alert alert-warning py-2 px-3 small mb-3 idempotency-storage-alert';
-                alertBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> <strong>Perhatian:</strong> Storage browser tidak tersedia atau diblokir. Status penyimpanan sebelumnya belum dapat dipastikan. Nilai mutakhir telah dimuat dari server. Pastikan nilai sebelum menyimpan koreksi.';
+                alertBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> <strong>Perhatian:</strong> Storage browser tidak tersedia atau diblokir. Status penyimpanan sebelumnya belum dapat dipastikan. Nilai mutakhir telah dimuat dari server.';
                 modalBody.prepend(alertBox);
             }
 
@@ -432,8 +383,6 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        // Cari pending UUID:
-        // Prioritas 1: Dari sessionStorage tab aktif (persisten saat reload tab yang sama)
         var activeUuid = sessionStorage.getItem(sessionKey);
         var chosenUuid = null;
 
@@ -444,7 +393,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }
 
-        // Prioritas 2: Jika tidak di sessionStorage, cari di localStorage key independen (app:idempotency:*)
         if (!chosenUuid) {
             for (var i = 0; i < localStorage.length; i++) {
                 var key = localStorage.key(i);
@@ -465,7 +413,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }
 
-        // Jika tidak ada pending UUID (atau tindakan sebelumnya sudah selesai), buat UUID baru untuk tindakan baru
         if (!chosenUuid) {
             chosenUuid = generateUUID();
             var newEntry = {

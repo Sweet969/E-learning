@@ -372,27 +372,36 @@ class AbsensiDeadlineAndCorrectionTest extends TestCase
      */
     public function test_r1_8_guru_tidak_dapat_mengakses_jadwal_guru_lain(): void
     {
-        $jadwalGuru2 = $this->trackJadwal(JadwalPertemuan::create([
-            'pengajaran_id'     => $this->pengajaran2->id,
-            'pertemuan_ke'      => 918,
-            'tanggal'           => '2026-11-25',
-            'jam_mulai'         => '08:00:00',
-            'jam_selesai'       => '10:00:00',
-            'topik'             => 'R1.8 IDOR Guru Lain',
-            'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
-        ]));
+        $testDate = '2026-11-25';
+        // Gunakan waktu deterministik saat periode absensi terbuka (toleransi berakhir pukul 22:00 WIB)
+        // agar CheckAbsensiLock meloloskan request hingga pengecekan otorisasi IDOR di controller (HTTP 403).
+        Carbon::setTestNow(Carbon::parse("{$testDate} 10:00:00", 'Asia/Jakarta'));
 
-        // Guru 1 mencoba membuka form absensi Guru 2 -> HTTP 403
-        $responseForm = $this->actingAs($this->guru1)->get(route('guru.absensi.isi', $jadwalGuru2));
-        $responseForm->assertStatus(403);
+        try {
+            $jadwalGuru2 = $this->trackJadwal(JadwalPertemuan::create([
+                'pengajaran_id'     => $this->pengajaran2->id,
+                'pertemuan_ke'      => 918,
+                'tanggal'           => $testDate,
+                'jam_mulai'         => '08:00:00',
+                'jam_selesai'       => '10:00:00',
+                'topik'             => 'R1.8 IDOR Guru Lain',
+                'status_konfirmasi' => JadwalPertemuan::STATUS_DIKONFIRMASI,
+            ]));
 
-        // Guru 1 mencoba menyimpan absensi ke jadwal Guru 2 -> HTTP 403
-        $responseSimpan = $this->actingAs($this->guru1)->post(route('guru.absensi.simpan', $jadwalGuru2), [
-            'absensi' => [
-                $this->siswa1->id => ['status' => 'hadir'],
-            ],
-        ]);
-        $responseSimpan->assertStatus(403);
+            // Guru 1 mencoba membuka form absensi Guru 2 -> HTTP 403
+            $responseForm = $this->actingAs($this->guru1)->get(route('guru.absensi.isi', $jadwalGuru2));
+            $responseForm->assertStatus(403);
+
+            // Guru 1 mencoba menyimpan absensi ke jadwal Guru 2 -> HTTP 403
+            $responseSimpan = $this->actingAs($this->guru1)->post(route('guru.absensi.simpan', $jadwalGuru2), [
+                'absensi' => [
+                    $this->siswa1->id => ['status' => 'hadir'],
+                ],
+            ]);
+            $responseSimpan->assertStatus(403);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     /**

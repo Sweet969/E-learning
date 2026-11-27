@@ -1,17 +1,24 @@
-<!DOCTYPE html>
-<html lang="id">
+<!doctype html>
+<html lang="id" data-bs-theme="light">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Login') — E-Learning MH YASIN</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <meta name="csrf-token" content="{{ csrf_token() }}" />
+    <title>@yield('title', 'Masuk') — {{ config('branding.name') }}</title>
 
     @vite(['resources/scss/app.scss', 'resources/js/app.js'])
     @stack('styles')
 </head>
-<body class="bg-light d-flex align-items-center min-vh-100 py-5">
-    <div class="container">
-        @yield('content')
+<body class="antialiased">
+    <div class="mhy-auth-page">
+        <div class="container container-tight">
+            @yield('content')
+
+            <div class="text-center text-secondary small mt-3">
+                {{ config('branding.footer') }}
+            </div>
+        </div>
     </div>
 
     @stack('scripts')
