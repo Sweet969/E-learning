@@ -13,6 +13,7 @@ class Kuis extends Model
 
     protected $fillable = [
         'pengajaran_id',
+        'jadwal_pertemuan_id',
         'judul',
         'deskripsi',
         'durasi_menit',
@@ -59,6 +60,11 @@ class Kuis extends Model
     public function pengajaran()
     {
         return $this->belongsTo(Pengajaran::class);
+    }
+
+    public function jadwalPertemuan()
+    {
+        return $this->belongsTo(JadwalPertemuan::class);
     }
 
     public function soal()

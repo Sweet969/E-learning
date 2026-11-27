@@ -13,6 +13,7 @@ class Tugas extends Model
 
     protected $fillable = [
         'pengajaran_id',
+        'jadwal_pertemuan_id',
         'judul',
         'deskripsi',
         'file_soal',
@@ -85,6 +86,11 @@ class Tugas extends Model
     public function pengajaran()
     {
         return $this->belongsTo(Pengajaran::class);
+    }
+
+    public function jadwalPertemuan()
+    {
+        return $this->belongsTo(JadwalPertemuan::class);
     }
 
     public function pengumpulan()

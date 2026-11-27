@@ -139,4 +139,24 @@ class JadwalPertemuan extends Model
     {
         return $this->hasMany(RiwayatKoreksiAbsensi::class, 'jadwal_pertemuan_id')->orderByDesc('id');
     }
+
+    public function materi()
+    {
+        return $this->hasMany(Materi::class, 'jadwal_pertemuan_id')->orderBy('urutan');
+    }
+
+    public function videoPembelajaran()
+    {
+        return $this->hasMany(VideoPembelajaran::class, 'jadwal_pertemuan_id')->orderBy('urutan');
+    }
+
+    public function tugas()
+    {
+        return $this->hasMany(Tugas::class, 'jadwal_pertemuan_id')->orderBy('batas_pengumpulan');
+    }
+
+    public function kuis()
+    {
+        return $this->hasMany(Kuis::class, 'jadwal_pertemuan_id')->orderBy('waktu_mulai');
+    }
 }

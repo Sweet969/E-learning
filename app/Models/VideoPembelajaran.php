@@ -10,15 +10,27 @@ class VideoPembelajaran extends Model
 
     protected $fillable = [
         'pengajaran_id',
+        'jadwal_pertemuan_id',
         'judul',
         'deskripsi',
         'url_video',
         'urutan',
+        'is_published',
+    ];
+
+    protected $casts = [
+        'urutan'       => 'integer',
+        'is_published' => 'boolean',
     ];
 
     public function pengajaran()
     {
         return $this->belongsTo(Pengajaran::class);
+    }
+
+    public function jadwalPertemuan()
+    {
+        return $this->belongsTo(JadwalPertemuan::class, 'jadwal_pertemuan_id');
     }
 
     /**

@@ -10,15 +10,18 @@ class Materi extends Model
 
     protected $fillable = [
         'pengajaran_id',
+        'jadwal_pertemuan_id',
         'judul',
         'deskripsi',
         'file_path',
         'original_filename',
         'urutan',
+        'is_published',
     ];
 
     protected $casts = [
-        'urutan' => 'integer',
+        'urutan'       => 'integer',
+        'is_published' => 'boolean',
     ];
 
     // ===================== RELASI =====================
@@ -26,6 +29,11 @@ class Materi extends Model
     public function pengajaran()
     {
         return $this->belongsTo(Pengajaran::class);
+    }
+
+    public function jadwalPertemuan()
+    {
+        return $this->belongsTo(JadwalPertemuan::class, 'jadwal_pertemuan_id');
     }
 
     // ===================== HELPERS =====================
