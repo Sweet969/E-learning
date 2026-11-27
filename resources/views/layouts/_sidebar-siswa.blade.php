@@ -6,16 +6,16 @@
             <span class="nav-link-title">Beranda</span>
         </a>
     </li>
+    <li class="nav-item {{ request()->routeIs('siswa.mapel.*') ? 'active' : '' }}">
+        <a class="nav-link" href="{{ route('siswa.mapel.index') }}">
+            <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-journals"></i></span>
+            <span class="nav-link-title">Mapel Saya</span>
+        </a>
+    </li>
     <li class="nav-item {{ request()->routeIs('siswa.jadwal.*') ? 'active' : '' }}">
         <a class="nav-link" href="{{ route('siswa.jadwal.index') }}">
             <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-calendar-event"></i></span>
             <span class="nav-link-title">Jadwal</span>
-        </a>
-    </li>
-    <li class="nav-item {{ request()->routeIs('siswa.materi.*') ? 'active' : '' }}">
-        <a class="nav-link" href="{{ Route::has('siswa.materi.index') ? route('siswa.materi.index') : '#' }}">
-            <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-journal-text"></i></span>
-            <span class="nav-link-title">Materi</span>
         </a>
     </li>
     <li class="nav-item {{ request()->routeIs('siswa.tugas.*') ? 'active' : '' }}">
@@ -38,6 +38,12 @@
     </li>
 
     <li class="nav-section-title">Lainnya</li>
+    <li class="nav-item {{ request()->routeIs('siswa.materi.*') ? 'active' : '' }}">
+        <a class="nav-link" href="{{ Route::has('siswa.materi.index') ? route('siswa.materi.index') : '#' }}">
+            <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-journal-text"></i></span>
+            <span class="nav-link-title">Materi</span>
+        </a>
+    </li>
     <li class="nav-item {{ request()->routeIs('siswa.absensi.*') ? 'active' : '' }}">
         <a class="nav-link" href="{{ Route::has('siswa.absensi.index') ? route('siswa.absensi.index') : '#' }}">
             <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-clock-history"></i></span>
