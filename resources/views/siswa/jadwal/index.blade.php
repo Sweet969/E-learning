@@ -121,50 +121,6 @@
         </div>
     </div>
 
-    <div class="card mb-3">
-        <div class="card-header py-2">
-            <h3 class="card-title mb-0">Daftar Lengkap Jadwal Pelajaran</h3>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-vcenter card-table table-hover">
-                <thead>
-                    <tr>
-                        <th style="width: 50px;">No</th>
-                        <th>Hari</th>
-                        <th>Waktu</th>
-                        <th>Mata Pelajaran</th>
-                        <th>Guru Pengampu</th>
-                        <th>Kelas</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($jadwalMingguan as $index => $item)
-                        <tr>
-                            <td class="text-secondary">{{ $index + 1 }}</td>
-                            <td>
-                                <span class="badge bg-primary-lt text-primary text-capitalize">{{ $item->hari }}</span>
-                            </td>
-                            <td>
-                                <span class="badge bg-light text-dark border font-monospace">
-                                    {{ substr($item->jam_mulai, 0, 5) }} - {{ substr($item->jam_selesai, 0, 5) }}
-                                </span>
-                            </td>
-                            <td class="fw-semibold text-body">{{ $item->pengajaran->mataPelajaran->nama ?? '-' }}</td>
-                            <td class="text-secondary">{{ $item->pengajaran->guru->name ?? '-' }}</td>
-                            <td><span class="badge bg-secondary-lt text-secondary">{{ $item->pengajaran->kelas->nama_lengkap ?? '-' }}</span></td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6">
-                                <x-empty-state icon="bi-calendar" title="Belum ada daftar jadwal mingguan." />
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
     @if ($pertemuanMendatang->isNotEmpty())
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center py-2">
