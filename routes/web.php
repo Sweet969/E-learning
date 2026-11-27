@@ -27,6 +27,7 @@ use App\Http\Controllers\Siswa\DashboardController as SiswaDashboardController;
 use App\Http\Controllers\Siswa\ForumController as SiswaForumController;
 use App\Http\Controllers\Siswa\JadwalController as SiswaJadwalController;
 use App\Http\Controllers\Siswa\KuisController as SiswaKuisController;
+use App\Http\Controllers\Siswa\MapelController as SiswaMapelController;
 use App\Http\Controllers\Siswa\MateriController as SiswaMateriController;
 use App\Http\Controllers\Siswa\NilaiController as SiswaNilaiController;
 use App\Http\Controllers\Siswa\TugasController as SiswaTugasController;
@@ -214,6 +215,10 @@ Route::middleware(['auth', 'role:siswa'])
     ->name('siswa.')
     ->group(function () {
         Route::get('/dashboard', [SiswaDashboardController::class, 'index'])->name('dashboard');
+
+        // Ruang Mapel Siswa
+        Route::get('mapel', [SiswaMapelController::class, 'index'])->name('mapel.index');
+        Route::get('mapel/{pengajaran}', [SiswaMapelController::class, 'show'])->name('mapel.show');
 
         // Jadwal Pelajaran Siswa
         Route::get('jadwal', [SiswaJadwalController::class, 'index'])->name('jadwal.index');
