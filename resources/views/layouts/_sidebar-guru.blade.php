@@ -6,6 +6,12 @@
             <span class="nav-link-title">Beranda</span>
         </a>
     </li>
+    <li class="nav-item {{ request()->routeIs('guru.mapel.*') ? 'active' : '' }}">
+        <a class="nav-link" href="{{ route('guru.mapel.index') }}">
+            <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-journals"></i></span>
+            <span class="nav-link-title">Kelas &amp; Mapel Saya</span>
+        </a>
+    </li>
 
     <li class="nav-section-title">Kegiatan Pembelajaran</li>
     <li class="nav-item {{ request()->routeIs('guru.jadwal.*') ? 'active' : '' }}">

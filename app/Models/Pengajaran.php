@@ -6,6 +6,17 @@ use Illuminate\Database\Eloquent\Model;
 
 class Pengajaran extends Model
 {
+    public const MAPEL_COLORS = [
+        '#193B70',
+        '#198754',
+        '#D6AD32',
+        '#0284C7',
+        '#6F42C1',
+        '#0D9488',
+        '#B45309',
+        '#C93636',
+    ];
+
     protected $table = 'pengajaran';
 
     protected $fillable = [
@@ -40,6 +51,13 @@ class Pengajaran extends Model
     public function jadwalPertemuan()
     {
         return $this->hasMany(JadwalPertemuan::class);
+    }
+
+    public function getAccentColorAttribute(): string
+    {
+        $key = (string) ($this->mataPelajaran?->kode ?: $this->mataPelajaran?->nama ?: $this->id);
+
+        return self::MAPEL_COLORS[abs(crc32($key)) % count(self::MAPEL_COLORS)];
     }
 
     public function polaJadwal()

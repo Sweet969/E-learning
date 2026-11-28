@@ -19,6 +19,7 @@ use App\Http\Controllers\Guru\ForumController as GuruForumController;
 use App\Http\Controllers\Guru\JadwalController as GuruJadwalController;
 use App\Http\Controllers\Guru\KuisController as GuruKuisController;
 use App\Http\Controllers\Guru\MateriController as GuruMateriController;
+use App\Http\Controllers\Guru\MapelController as GuruMapelController;
 use App\Http\Controllers\Guru\NilaiController as GuruNilaiController;
 use App\Http\Controllers\Guru\TugasController as GuruTugasController;
 use App\Http\Controllers\Guru\VideoController as GuruVideoController;
@@ -152,6 +153,10 @@ Route::middleware(['auth', 'role:guru'])
     ->name('guru.')
     ->group(function () {
         Route::get('/dashboard', [GuruDashboardController::class, 'index'])->name('dashboard');
+
+        // Ruang Mapel Guru (Kelas & Mapel Saya)
+        Route::get('mapel', [GuruMapelController::class, 'index'])->name('mapel.index');
+        Route::get('mapel/{pengajaran}', [GuruMapelController::class, 'show'])->name('mapel.show');
 
         // Jadwal Mengajar Guru
         Route::get('jadwal', [GuruJadwalController::class, 'index'])->name('jadwal.index');
