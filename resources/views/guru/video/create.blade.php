@@ -22,7 +22,7 @@
                 @include('guru.video._form')
 
                 <x-slot:footer>
-                    <a href="{{ route('guru.video.index') }}" class="btn btn-outline-secondary btn-sm">Batal</a>
+                    <a href="{{ !empty($dariMapelId) ? route('guru.mapel.show', $dariMapelId) : route('guru.video.index') }}" class="btn btn-outline-secondary btn-sm">Batal</a>
                     <button type="submit" class="btn btn-primary btn-sm">
                         <i class="bi bi-play-btn me-1"></i> Simpan Video Pembelajaran
                     </button>

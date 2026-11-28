@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Guru;
 
 use App\Models\Pengajaran;
+use App\Support\GuruMapelContext;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class KuisRequest extends FormRequest
 {
@@ -27,14 +29,26 @@ class KuisRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'pengajaran_id' => ['required', 'exists:pengajaran,id'],
-            'judul' => ['required', 'string', 'max:200'],
-            'deskripsi' => ['nullable', 'string'],
-            'durasi_menit' => ['required', 'integer', 'min:1', 'max:360'],
-            'max_percobaan' => ['required', 'integer', 'min:1', 'max:10'],
-            'waktu_mulai' => ['required', 'date'],
-            'waktu_selesai' => ['required', 'date', 'after:waktu_mulai'],
+            'pengajaran_id'       => ['required', 'exists:pengajaran,id'],
+            'jadwal_pertemuan_id' => ['nullable', 'integer', 'exists:jadwal_pertemuan,id'],
+            'judul'               => ['required', 'string', 'max:200'],
+            'deskripsi'           => ['nullable', 'string'],
+            'durasi_menit'        => ['required', 'integer', 'min:1', 'max:360'],
+            'max_percobaan'       => ['required', 'integer', 'min:1', 'max:10'],
+            'waktu_mulai'         => ['required', 'date'],
+            'waktu_selesai'       => ['required', 'date', 'after:waktu_mulai'],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            GuruMapelContext::validatePertemuan(
+                $validator,
+                $this->input('pengajaran_id'),
+                $this->input('jadwal_pertemuan_id')
+            );
+        });
     }
 
     public function messages(): array

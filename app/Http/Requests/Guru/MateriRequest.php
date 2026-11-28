@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Guru;
 
 use App\Models\Pengajaran;
+use App\Support\GuruMapelContext;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class MateriRequest extends FormRequest
 {
@@ -28,11 +30,13 @@ class MateriRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
-            'pengajaran_id' => ['required', 'exists:pengajaran,id'],
-            'judul' => ['required', 'string', 'max:200'],
-            'deskripsi' => ['nullable', 'string'],
-            'urutan' => ['nullable', 'integer', 'min:0'],
-            'file_materi' => [
+            'pengajaran_id'       => ['required', 'exists:pengajaran,id'],
+            'jadwal_pertemuan_id' => ['nullable', 'integer', 'exists:jadwal_pertemuan,id'],
+            'judul'               => ['required', 'string', 'max:200'],
+            'deskripsi'           => ['nullable', 'string'],
+            'urutan'              => ['nullable', 'integer', 'min:0'],
+            'is_published'        => ['nullable', 'boolean'],
+            'file_materi'         => [
                 $this->isMethod('post') ? 'required' : 'nullable',
                 'file',
                 'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,rar,txt,jpg,jpeg,png',
@@ -41,6 +45,17 @@ class MateriRequest extends FormRequest
         ];
 
         return $rules;
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            GuruMapelContext::validatePertemuan(
+                $validator,
+                $this->input('pengajaran_id'),
+                $this->input('jadwal_pertemuan_id')
+            );
+        });
     }
 
     public function messages(): array

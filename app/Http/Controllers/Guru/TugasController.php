@@ -10,6 +10,7 @@ use App\Models\PengumpulanTugas;
 use App\Models\Tugas;
 use App\Services\NilaiService;
 use App\Services\TugasGradingService;
+use App\Support\GuruMapelContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -50,13 +51,15 @@ class TugasController extends Controller
             ->whereHas('tahunAjaran', fn($q) => $q->where('is_aktif', true))
             ->get();
 
-        $selectedPengajaranId = $request->query('pengajaran_id');
+        $context = GuruMapelContext::buildFormContext($request, $guruId, $pengajaranList, true);
 
-        return view('guru.tugas.create', compact('pengajaranList', 'selectedPengajaranId'));
+        return view('guru.tugas.create', array_merge(compact('pengajaranList'), $context));
     }
 
     public function store(TugasRequest $request)
     {
+        GuruMapelContext::resolveReturnMapelId($request);
+
         $fileSoalPath = null;
         $fileSoalOriginalName = null;
         if ($request->hasFile('file_soal')) {
@@ -67,6 +70,7 @@ class TugasController extends Controller
 
         $tugas = Tugas::create([
             'pengajaran_id'           => $request->pengajaran_id,
+            'jadwal_pertemuan_id'     => $request->filled('jadwal_pertemuan_id') ? $request->jadwal_pertemuan_id : null,
             'judul'                   => $request->judul,
             'deskripsi'               => $request->deskripsi,
             'file_soal'               => $fileSoalPath,
@@ -76,11 +80,15 @@ class TugasController extends Controller
             'is_nilai_published'      => false,
         ]);
 
-        return redirect()->route('guru.tugas.index', ['pengajaran_id' => $tugas->pengajaran_id])
-            ->with('success', 'Tugas baru berhasil dibuat.');
+        return GuruMapelContext::redirectAfterAction(
+            $request,
+            'guru.tugas.index',
+            ['pengajaran_id' => $tugas->pengajaran_id],
+            'Tugas baru berhasil dibuat.'
+        );
     }
 
-    public function edit(Tugas $tugas)
+    public function edit(Request $request, Tugas $tugas)
     {
         if ($tugas->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk tugas ini.');
@@ -92,7 +100,9 @@ class TugasController extends Controller
             ->whereHas('tahunAjaran', fn($q) => $q->where('is_aktif', true))
             ->get();
 
-        return view('guru.tugas.edit', compact('tugas', 'pengajaranList'));
+        $context = GuruMapelContext::buildFormContext($request, $guruId, $pengajaranList, false);
+
+        return view('guru.tugas.edit', array_merge(compact('tugas', 'pengajaranList'), $context));
     }
 
     public function update(TugasRequest $request, Tugas $tugas)
@@ -100,6 +110,8 @@ class TugasController extends Controller
         if ($tugas->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk tugas ini.');
         }
+
+        GuruMapelContext::resolveReturnMapelId($request);
 
         $newFilePath = null;
         $newOriginalName = null;
@@ -125,11 +137,12 @@ class TugasController extends Controller
                 $oldFilePath = $lockedTugas->file_soal;
 
                 $data = [
-                    'pengajaran_id'     => $request->pengajaran_id,
-                    'judul'             => $request->judul,
-                    'deskripsi'         => $request->deskripsi,
-                    'tipe_pengumpulan'  => $request->tipe_pengumpulan,
-                    'batas_pengumpulan' => $request->batas_pengumpulan,
+                    'pengajaran_id'       => $request->pengajaran_id,
+                    'jadwal_pertemuan_id' => $request->filled('jadwal_pertemuan_id') ? $request->jadwal_pertemuan_id : null,
+                    'judul'               => $request->judul,
+                    'deskripsi'           => $request->deskripsi,
+                    'tipe_pengumpulan'    => $request->tipe_pengumpulan,
+                    'batas_pengumpulan'   => $request->batas_pengumpulan,
                 ];
 
                 if ($newFilePath) {
@@ -199,21 +212,31 @@ class TugasController extends Controller
             }
         }
 
-        return redirect()->route('guru.tugas.index', ['pengajaran_id' => $request->pengajaran_id])
-            ->with('success', 'Data tugas berhasil diperbarui.');
+        return GuruMapelContext::redirectAfterAction(
+            $request,
+            'guru.tugas.index',
+            ['pengajaran_id' => $request->pengajaran_id],
+            'Data tugas berhasil diperbarui.'
+        );
     }
 
-    public function destroy(Tugas $tugas)
+    public function destroy(Request $request, Tugas $tugas)
     {
         if ($tugas->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk menghapus tugas ini.');
         }
 
+        GuruMapelContext::resolveReturnMapelId($request);
+
         $pengajaranId = $tugas->pengajaran_id;
         $tugas->delete();
 
-        return redirect()->route('guru.tugas.index', ['pengajaran_id' => $pengajaranId])
-            ->with('success', 'Tugas berhasil dihapus.');
+        return GuruMapelContext::redirectAfterAction(
+            $request,
+            'guru.tugas.index',
+            ['pengajaran_id' => $pengajaranId],
+            'Tugas berhasil dihapus.'
+        );
     }
 
     public function downloadSoal(Tugas $tugas)

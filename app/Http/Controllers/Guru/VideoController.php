@@ -8,6 +8,7 @@ use App\Models\JadwalPertemuan;
 use App\Models\Pengajaran;
 use App\Models\VideoPembelajaran;
 use App\Services\FileStorageService;
+use App\Support\GuruMapelContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -48,14 +49,15 @@ class VideoController extends Controller
             ->whereHas('tahunAjaran', fn($q) => $q->where('is_aktif', true))
             ->get();
 
-        $selectedPengajaranId = $request->query('pengajaran_id');
-        $pertemuanByPengajaran = $this->getPertemuanGrouped($pengajaranList);
+        $context = GuruMapelContext::buildFormContext($request, $guruId, $pengajaranList, true);
 
-        return view('guru.video.create', compact('pengajaranList', 'selectedPengajaranId', 'pertemuanByPengajaran'));
+        return view('guru.video.create', array_merge(compact('pengajaranList'), $context));
     }
 
     public function store(VideoRequest $request)
     {
+        GuruMapelContext::resolveReturnMapelId($request);
+
         $sumber = $request->input('sumber');
         $filePath = null;
         $originalFilename = null;
@@ -87,11 +89,15 @@ class VideoController extends Controller
             throw $e;
         }
 
-        return redirect()->route('guru.video.index', ['pengajaran_id' => $request->pengajaran_id])
-            ->with('success', 'Video pembelajaran berhasil ditambahkan.');
+        return GuruMapelContext::redirectAfterAction(
+            $request,
+            'guru.video.index',
+            ['pengajaran_id' => $request->pengajaran_id],
+            'Video pembelajaran berhasil ditambahkan.'
+        );
     }
 
-    public function edit(VideoPembelajaran $video)
+    public function edit(Request $request, VideoPembelajaran $video)
     {
         if ($video->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk video pembelajaran ini.');
@@ -103,9 +109,9 @@ class VideoController extends Controller
             ->whereHas('tahunAjaran', fn($q) => $q->where('is_aktif', true))
             ->get();
 
-        $pertemuanByPengajaran = $this->getPertemuanGrouped($pengajaranList);
+        $context = GuruMapelContext::buildFormContext($request, $guruId, $pengajaranList, false);
 
-        return view('guru.video.edit', compact('video', 'pengajaranList', 'pertemuanByPengajaran'));
+        return view('guru.video.edit', array_merge(compact('video', 'pengajaranList'), $context));
     }
 
     public function update(VideoRequest $request, VideoPembelajaran $video)
@@ -113,6 +119,8 @@ class VideoController extends Controller
         if ($video->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk video pembelajaran ini.');
         }
+
+        GuruMapelContext::resolveReturnMapelId($request);
 
         $sumber = $request->input('sumber');
         $newFilePath = null;
@@ -184,8 +192,12 @@ class VideoController extends Controller
             $this->deleteStoredFile($oldFilePath, $video->id, 'pembaruan');
         }
 
-        return redirect()->route('guru.video.index', ['pengajaran_id' => $request->pengajaran_id])
-            ->with('success', 'Video pembelajaran berhasil diperbarui.');
+        return GuruMapelContext::redirectAfterAction(
+            $request,
+            'guru.video.index',
+            ['pengajaran_id' => $request->pengajaran_id],
+            'Video pembelajaran berhasil diperbarui.'
+        );
     }
 
     public function stream(VideoPembelajaran $video)
@@ -201,11 +213,13 @@ class VideoController extends Controller
         return FileStorageService::streamPrivateMp4($video->file_path);
     }
 
-    public function destroy(VideoPembelajaran $video)
+    public function destroy(Request $request, VideoPembelajaran $video)
     {
         if ($video->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk menghapus video ini.');
         }
+
+        GuruMapelContext::resolveReturnMapelId($request);
 
         $filePath = $video->file_path;
         $pengajaranId = $video->pengajaran_id;
@@ -239,8 +253,12 @@ class VideoController extends Controller
             $this->deleteStoredFile($filePath, $video->id, 'penghapusan');
         }
 
-        return redirect()->route('guru.video.index', ['pengajaran_id' => $pengajaranId])
-            ->with('success', 'Video pembelajaran berhasil dihapus.');
+        return GuruMapelContext::redirectAfterAction(
+            $request,
+            'guru.video.index',
+            ['pengajaran_id' => $pengajaranId],
+            'Video pembelajaran berhasil dihapus.'
+        );
     }
 
     private function getPertemuanGrouped($pengajaranList): array

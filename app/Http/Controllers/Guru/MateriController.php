@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Guru\MateriRequest;
 use App\Models\Materi;
 use App\Models\Pengajaran;
+use App\Support\GuruMapelContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -46,13 +47,15 @@ class MateriController extends Controller
             ->whereHas('tahunAjaran', fn($q) => $q->where('is_aktif', true))
             ->get();
 
-        $selectedPengajaranId = $request->query('pengajaran_id');
+        $context = GuruMapelContext::buildFormContext($request, $guruId, $pengajaranList, true);
 
-        return view('guru.materi.create', compact('pengajaranList', 'selectedPengajaranId'));
+        return view('guru.materi.create', array_merge(compact('pengajaranList'), $context));
     }
 
     public function store(MateriRequest $request)
     {
+        GuruMapelContext::resolveReturnMapelId($request);
+
         $filePath = null;
         $originalFilename = null;
         if ($request->hasFile('file_materi')) {
@@ -62,19 +65,25 @@ class MateriController extends Controller
         }
 
         Materi::create([
-            'pengajaran_id'     => $request->pengajaran_id,
-            'judul'             => $request->judul,
-            'deskripsi'         => $request->deskripsi,
-            'file_path'         => $filePath,
-            'original_filename' => $originalFilename,
-            'urutan'            => $request->input('urutan', 0) ?? 0,
+            'pengajaran_id'       => $request->pengajaran_id,
+            'jadwal_pertemuan_id' => $request->filled('jadwal_pertemuan_id') ? $request->jadwal_pertemuan_id : null,
+            'judul'               => $request->judul,
+            'deskripsi'           => $request->deskripsi,
+            'file_path'           => $filePath,
+            'original_filename'   => $originalFilename,
+            'urutan'              => $request->input('urutan', 0) ?? 0,
+            'is_published'        => $request->boolean('is_published', true),
         ]);
 
-        return redirect()->route('guru.materi.index', ['pengajaran_id' => $request->pengajaran_id])
-            ->with('success', 'Materi pembelajaran berhasil diunggah.');
+        return GuruMapelContext::redirectAfterAction(
+            $request,
+            'guru.materi.index',
+            ['pengajaran_id' => $request->pengajaran_id],
+            'Materi pembelajaran berhasil diunggah.'
+        );
     }
 
-    public function edit(Materi $materi)
+    public function edit(Request $request, Materi $materi)
     {
         if ($materi->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk materi ini.');
@@ -86,7 +95,9 @@ class MateriController extends Controller
             ->whereHas('tahunAjaran', fn($q) => $q->where('is_aktif', true))
             ->get();
 
-        return view('guru.materi.edit', compact('materi', 'pengajaranList'));
+        $context = GuruMapelContext::buildFormContext($request, $guruId, $pengajaranList, false);
+
+        return view('guru.materi.edit', array_merge(compact('materi', 'pengajaranList'), $context));
     }
 
     public function update(MateriRequest $request, Materi $materi)
@@ -94,6 +105,8 @@ class MateriController extends Controller
         if ($materi->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk materi ini.');
         }
+
+        GuruMapelContext::resolveReturnMapelId($request);
 
         $newFilePath = null;
         $newOriginalFilename = null;
@@ -119,10 +132,12 @@ class MateriController extends Controller
                 $oldFilePath = $lockedMateri->file_path;
 
                 $data = [
-                    'pengajaran_id' => $request->pengajaran_id,
-                    'judul'         => $request->judul,
-                    'deskripsi'     => $request->deskripsi,
-                    'urutan'        => $request->input('urutan', 0) ?? 0,
+                    'pengajaran_id'       => $request->pengajaran_id,
+                    'jadwal_pertemuan_id' => $request->filled('jadwal_pertemuan_id') ? $request->jadwal_pertemuan_id : null,
+                    'judul'               => $request->judul,
+                    'deskripsi'           => $request->deskripsi,
+                    'urutan'              => $request->input('urutan', 0) ?? 0,
+                    'is_published'        => $request->boolean('is_published', true),
                 ];
 
                 if ($newFilePath) {
@@ -192,15 +207,21 @@ class MateriController extends Controller
             }
         }
 
-        return redirect()->route('guru.materi.index', ['pengajaran_id' => $request->pengajaran_id])
-            ->with('success', 'Materi pembelajaran berhasil diperbarui.');
+        return GuruMapelContext::redirectAfterAction(
+            $request,
+            'guru.materi.index',
+            ['pengajaran_id' => $request->pengajaran_id],
+            'Materi pembelajaran berhasil diperbarui.'
+        );
     }
 
-    public function destroy(Materi $materi)
+    public function destroy(Request $request, Materi $materi)
     {
         if ($materi->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk menghapus materi ini.');
         }
+
+        GuruMapelContext::resolveReturnMapelId($request);
 
         $filePath = $materi->file_path;
         $pengajaranId = $materi->pengajaran_id;
@@ -259,8 +280,12 @@ class MateriController extends Controller
             }
         }
 
-        return redirect()->route('guru.materi.index', ['pengajaran_id' => $pengajaranId])
-            ->with('success', 'Materi pembelajaran berhasil dihapus.');
+        return GuruMapelContext::redirectAfterAction(
+            $request,
+            'guru.materi.index',
+            ['pengajaran_id' => $pengajaranId],
+            'Materi pembelajaran berhasil dihapus.'
+        );
     }
 
     public function download(Materi $materi)

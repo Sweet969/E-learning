@@ -14,6 +14,7 @@ use App\Models\PilihanJawaban;
 use App\Models\SoalKuis;
 use App\Services\KuisService;
 use App\Services\NilaiService;
+use App\Support\GuruMapelContext;
 use Illuminate\Http\Request;
 
 class KuisController extends Controller
@@ -51,28 +52,33 @@ class KuisController extends Controller
             ->whereHas('tahunAjaran', fn($q) => $q->where('is_aktif', true))
             ->get();
 
-        $selectedPengajaranId = $request->query('pengajaran_id');
+        $context = GuruMapelContext::buildFormContext($request, $guruId, $pengajaranList, true);
 
-        return view('guru.kuis.create', compact('pengajaranList', 'selectedPengajaranId'));
+        return view('guru.kuis.create', array_merge(compact('pengajaranList'), $context));
     }
 
     public function store(KuisRequest $request)
     {
+        $dariMapelId = GuruMapelContext::resolveReturnMapelId($request);
+
         $kuis = Kuis::create([
-            'pengajaran_id' => $request->pengajaran_id,
-            'judul' => $request->judul,
-            'deskripsi' => $request->deskripsi,
-            'durasi_menit' => $request->durasi_menit,
-            'max_percobaan' => $request->max_percobaan,
-            'waktu_mulai' => $request->waktu_mulai,
-            'waktu_selesai' => $request->waktu_selesai,
+            'pengajaran_id'       => $request->pengajaran_id,
+            'jadwal_pertemuan_id' => $request->filled('jadwal_pertemuan_id') ? $request->jadwal_pertemuan_id : null,
+            'judul'               => $request->judul,
+            'deskripsi'           => $request->deskripsi,
+            'durasi_menit'        => $request->durasi_menit,
+            'max_percobaan'       => $request->max_percobaan,
+            'waktu_mulai'         => $request->waktu_mulai,
+            'waktu_selesai'       => $request->waktu_selesai,
         ]);
 
-        return redirect()->route('guru.kuis.soal', $kuis)
+        $soalParams = $dariMapelId ? ['kuis' => $kuis, 'dari_mapel' => $dariMapelId] : $kuis;
+
+        return redirect()->route('guru.kuis.soal', $soalParams)
             ->with('success', 'Kuis berhasil dibuat. Silakan tambahkan butir soal kuis.');
     }
 
-    public function edit(Kuis $kuis)
+    public function edit(Request $request, Kuis $kuis)
     {
         if ($kuis->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
@@ -84,7 +90,9 @@ class KuisController extends Controller
             ->whereHas('tahunAjaran', fn($q) => $q->where('is_aktif', true))
             ->get();
 
-        return view('guru.kuis.edit', compact('kuis', 'pengajaranList'));
+        $context = GuruMapelContext::buildFormContext($request, $guruId, $pengajaranList, false);
+
+        return view('guru.kuis.edit', array_merge(compact('kuis', 'pengajaranList'), $context));
     }
 
     public function update(KuisRequest $request, Kuis $kuis)
@@ -93,42 +101,56 @@ class KuisController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
         }
 
+        GuruMapelContext::resolveReturnMapelId($request);
+
         $kuis->update([
-            'pengajaran_id' => $request->pengajaran_id,
-            'judul' => $request->judul,
-            'deskripsi' => $request->deskripsi,
-            'durasi_menit' => $request->durasi_menit,
-            'max_percobaan' => $request->max_percobaan,
-            'waktu_mulai' => $request->waktu_mulai,
-            'waktu_selesai' => $request->waktu_selesai,
+            'pengajaran_id'       => $request->pengajaran_id,
+            'jadwal_pertemuan_id' => $request->filled('jadwal_pertemuan_id') ? $request->jadwal_pertemuan_id : null,
+            'judul'               => $request->judul,
+            'deskripsi'           => $request->deskripsi,
+            'durasi_menit'        => $request->durasi_menit,
+            'max_percobaan'       => $request->max_percobaan,
+            'waktu_mulai'         => $request->waktu_mulai,
+            'waktu_selesai'       => $request->waktu_selesai,
         ]);
 
-        return redirect()->route('guru.kuis.index', ['pengajaran_id' => $kuis->pengajaran_id])
-            ->with('success', 'Data kuis berhasil diperbarui.');
+        return GuruMapelContext::redirectAfterAction(
+            $request,
+            'guru.kuis.index',
+            ['pengajaran_id' => $kuis->pengajaran_id],
+            'Data kuis berhasil diperbarui.'
+        );
     }
 
-    public function destroy(Kuis $kuis)
+    public function destroy(Request $request, Kuis $kuis)
     {
         if ($kuis->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
         }
+
+        GuruMapelContext::resolveReturnMapelId($request);
 
         $pengajaranId = $kuis->pengajaran_id;
         $kuis->delete();
 
-        return redirect()->route('guru.kuis.index', ['pengajaran_id' => $pengajaranId])
-            ->with('success', 'Kuis berhasil dihapus.');
+        return GuruMapelContext::redirectAfterAction(
+            $request,
+            'guru.kuis.index',
+            ['pengajaran_id' => $pengajaranId],
+            'Kuis berhasil dihapus.'
+        );
     }
 
-    public function soal(Kuis $kuis)
+    public function soal(Request $request, Kuis $kuis)
     {
         if ($kuis->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
         }
 
+        $dariMapelId = GuruMapelContext::resolveReturnMapelId($request);
         $soalList = $kuis->soal()->with('pilihanJawaban')->get();
 
-        return view('guru.kuis.soal', compact('kuis', 'soalList'));
+        return view('guru.kuis.soal', compact('kuis', 'soalList', 'dariMapelId'));
     }
 
     public function storeSoal(SoalKuisRequest $request, Kuis $kuis)
@@ -160,19 +182,25 @@ class KuisController extends Controller
             }
         }
 
-        return redirect()->route('guru.kuis.soal', $kuis)
+        $dariMapelId = GuruMapelContext::resolveReturnMapelId($request);
+        $soalParams = $dariMapelId ? ['kuis' => $kuis, 'dari_mapel' => $dariMapelId] : $kuis;
+
+        return redirect()->route('guru.kuis.soal', $soalParams)
             ->with('success', 'Butir soal kuis berhasil ditambahkan.');
     }
 
-    public function destroySoal(Kuis $kuis, SoalKuis $soal)
+    public function destroySoal(Request $request, Kuis $kuis, SoalKuis $soal)
     {
         if ($kuis->pengajaran->guru_id !== auth()->id() || $soal->kuis_id !== $kuis->id) {
             abort(403, 'Anda tidak memiliki hak akses.');
         }
 
+        $dariMapelId = GuruMapelContext::resolveReturnMapelId($request);
         $soal->delete();
 
-        return redirect()->route('guru.kuis.soal', $kuis)
+        $soalParams = $dariMapelId ? ['kuis' => $kuis, 'dari_mapel' => $dariMapelId] : $kuis;
+
+        return redirect()->route('guru.kuis.soal', $soalParams)
             ->with('success', 'Butir soal kuis berhasil dihapus.');
     }
 

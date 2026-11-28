@@ -1,36 +1,10 @@
 @php
     $isEdit = isset($video);
-    $defaultPengajaran = old('pengajaran_id', $isEdit ? $video->pengajaran_id : ($selectedPengajaranId ?? ''));
-    $defaultPertemuan = old('jadwal_pertemuan_id', $isEdit ? $video->jadwal_pertemuan_id : '');
     $defaultSumber = old('sumber', $isEdit ? $video->source_type : 'link');
     $defaultPublished = old('is_published', $isEdit ? ($video->is_published ? '1' : '0') : '1');
 @endphp
 
-<div class="row g-3 mb-3">
-    <div class="col-md-7">
-        <label for="pengajaran_id" class="form-label required">Rombel Kelas &amp; Mata Pelajaran</label>
-        <select name="pengajaran_id" id="pengajaran_id" class="form-select @error('pengajaran_id') is-invalid @enderror" required>
-            <option value="">-- Pilih Kelas &amp; Mapel yang Diampu --</option>
-            @foreach ($pengajaranList as $p)
-                <option value="{{ $p->id }}" {{ (string) $defaultPengajaran === (string) $p->id ? 'selected' : '' }}>
-                    Kelas {{ $p->kelas->jenjang }} {{ $p->kelas->tingkat }} - {{ $p->kelas->nama }} | {{ $p->mataPelajaran->nama }}
-                </option>
-            @endforeach
-        </select>
-        @error('pengajaran_id')
-            <div class="invalid-feedback">{{ $message }}</div>
-        @enderror
-    </div>
-    <div class="col-md-5">
-        <label for="jadwal_pertemuan_id" class="form-label">Pertemuan (Opsional)</label>
-        <select name="jadwal_pertemuan_id" id="jadwal_pertemuan_id" class="form-select @error('jadwal_pertemuan_id') is-invalid @enderror">
-            <option value="">-- Umum (Tanpa Pertemuan) --</option>
-        </select>
-        @error('jadwal_pertemuan_id')
-            <div class="invalid-feedback">{{ $message }}</div>
-        @enderror
-    </div>
-</div>
+@include('guru.mapel._context-fields', ['model' => $video ?? null, 'contextUid' => 'video'])
 
 <div class="row g-3 mb-3">
     <div class="col-md-9">
@@ -119,31 +93,6 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const pertemuanMap = @json($pertemuanByPengajaran ?? []);
-    const pengajaranSelect = document.getElementById('pengajaran_id');
-    const pertemuanSelect = document.getElementById('jadwal_pertemuan_id');
-    const initialPertemuan = @json((string) $defaultPertemuan);
-
-    function renderPertemuanOptions(selectedValue) {
-        const pid = pengajaranSelect.value;
-        const items = pertemuanMap[pid] || [];
-        pertemuanSelect.innerHTML = '<option value="">-- Umum (Tanpa Pertemuan) --</option>';
-        items.forEach(function (item) {
-            const opt = document.createElement('option');
-            opt.value = String(item.id);
-            opt.textContent = item.label;
-            if (String(item.id) === String(selectedValue)) {
-                opt.selected = true;
-            }
-            pertemuanSelect.appendChild(opt);
-        });
-    }
-
-    renderPertemuanOptions(initialPertemuan);
-    pengajaranSelect.addEventListener('change', function () {
-        renderPertemuanOptions('');
-    });
-
     const radioLink = document.getElementById('sumberLink');
     const radioFile = document.getElementById('sumberFile');
     const groupLink = document.getElementById('groupSumberLink');

@@ -12,9 +12,15 @@
     ]"
 >
     <x-slot:actions>
-        <a href="{{ route('guru.kuis.index') }}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrow-left me-1"></i> Kembali ke Daftar Kuis
-        </a>
+        @if (!empty($dariMapelId))
+            <a href="{{ route('guru.mapel.show', $dariMapelId) }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Kembali ke Ruang Mapel
+            </a>
+        @else
+            <a href="{{ route('guru.kuis.index') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Kembali ke Daftar Kuis
+            </a>
+        @endif
     </x-slot:actions>
 </x-page-header>
 @endsection
@@ -25,6 +31,9 @@
     <div class="col-lg-5">
         <form action="{{ route('guru.kuis.soal.store', $kuis) }}" method="POST" id="formSoalKuis">
             @csrf
+            @if (!empty($dariMapelId))
+                <input type="hidden" name="dari_mapel" value="{{ $dariMapelId }}">
+            @endif
             <x-form-section title="Tambah Butir Soal Baru" icon="bi-plus-circle">
                 <div class="mb-3">
                     <label class="form-label required">Tipe Soal</label>

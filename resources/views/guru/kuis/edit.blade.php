@@ -20,20 +20,7 @@
             @csrf
             @method('PUT')
             <x-form-section title="Detail Kuis Online" icon="bi-pencil-square">
-                <div class="mb-3">
-                    <label for="pengajaran_id" class="form-label required">Rombel Kelas &amp; Mata Pelajaran</label>
-                    <select name="pengajaran_id" id="pengajaran_id" class="form-select @error('pengajaran_id') is-invalid @enderror" required>
-                        <option value="">-- Pilih Kelas &amp; Mapel --</option>
-                        @foreach ($pengajaranList as $p)
-                            <option value="{{ $p->id }}" {{ old('pengajaran_id', $kuis->pengajaran_id) == $p->id ? 'selected' : '' }}>
-                                Kelas {{ $p->kelas->jenjang }} {{ $p->kelas->tingkat }} - {{ $p->kelas->nama }} | {{ $p->mataPelajaran->nama }}
-                            </option>
-                        @endforeach
-                    </select>
-                    @error('pengajaran_id')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
-                </div>
+                @include('guru.mapel._context-fields', ['model' => $kuis, 'contextUid' => 'kuis-edit'])
 
                 <div class="mb-3">
                     <label for="judul" class="form-label required">Judul Kuis</label>
@@ -94,7 +81,7 @@
                 </div>
 
                 <x-slot:footer>
-                    <a href="{{ route('guru.kuis.index') }}" class="btn btn-outline-secondary btn-sm">Batal</a>
+                    <a href="{{ !empty($dariMapelId) ? route('guru.mapel.show', $dariMapelId) : route('guru.kuis.index') }}" class="btn btn-outline-secondary btn-sm">Batal</a>
                     <button type="submit" class="btn btn-primary btn-sm">
                         <i class="bi bi-check-circle me-1"></i> Simpan Perubahan
                     </button>

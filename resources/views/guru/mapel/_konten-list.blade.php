@@ -1,5 +1,6 @@
 @php
     $nowWib = \Carbon\Carbon::now('Asia/Jakarta');
+    $mapelQuery = ['dari_mapel' => $pengajaran->id];
 @endphp
 
 <div class="list-group list-group-flush">
@@ -26,9 +27,17 @@
                             <i class="bi bi-download me-1"></i> Unduh
                         </a>
                     @endif
-                    <a href="{{ route('guru.materi.edit', $m) }}" class="btn btn-sm btn-outline-secondary">
+                    <a href="{{ route('guru.materi.edit', [$m] + $mapelQuery) }}" class="btn btn-sm btn-outline-secondary">
                         <i class="bi bi-pencil me-1"></i> Kelola
                     </a>
+                    <form action="{{ route('guru.materi.destroy', $m) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus materi ini?');">
+                        @csrf
+                        @method('DELETE')
+                        <input type="hidden" name="dari_mapel" value="{{ $pengajaran->id }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus Materi">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
@@ -48,9 +57,19 @@
                     <span class="badge bg-light text-dark border ms-1">MP4</span>
                 @endif
             </div>
-            <a href="{{ route('guru.video.edit', $v) }}" class="btn btn-sm btn-outline-secondary flex-shrink-0">
-                <i class="bi bi-pencil me-1"></i> Kelola
-            </a>
+            <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                <a href="{{ route('guru.video.edit', [$v] + $mapelQuery) }}" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-pencil me-1"></i> Kelola
+                </a>
+                <form action="{{ route('guru.video.destroy', $v) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus video ini?');">
+                    @csrf
+                    @method('DELETE')
+                    <input type="hidden" name="dari_mapel" value="{{ $pengajaran->id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus Video">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </form>
+            </div>
         </div>
     @endforeach
 
@@ -71,9 +90,22 @@
                     &bull; Tenggat: {{ $t->batas_pengumpulan->locale('id')->translatedFormat('d M Y, H:i') }} WIB
                 </div>
             </div>
-            <a href="{{ route('guru.tugas.penilaian', $t) }}" class="btn btn-sm btn-outline-primary flex-shrink-0">
-                <i class="bi bi-clipboard-check me-1"></i> Penilaian
-            </a>
+            <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                <a href="{{ route('guru.tugas.penilaian', $t) }}" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-clipboard-check me-1"></i> Penilaian
+                </a>
+                <a href="{{ route('guru.tugas.edit', [$t] + $mapelQuery) }}" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-pencil me-1"></i> Kelola
+                </a>
+                <form action="{{ route('guru.tugas.destroy', $t) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus tugas ini?');">
+                    @csrf
+                    @method('DELETE')
+                    <input type="hidden" name="dari_mapel" value="{{ $pengajaran->id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus Tugas">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </form>
+            </div>
         </div>
     @endforeach
 
@@ -101,13 +133,24 @@
                     {{ $k->soal_count }} Soal &bull; {{ $k->durasi_menit }} Menit &bull; Selesai: {{ $k->selesai_count }}/{{ $totalSiswa }} siswa
                 </div>
             </div>
-            <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                <a href="{{ route('guru.kuis.soal', $k) }}" class="btn btn-sm btn-outline-secondary">
+            <div class="d-flex align-items-center gap-1 flex-shrink-0 flex-wrap">
+                <a href="{{ route('guru.kuis.soal', [$k] + $mapelQuery) }}" class="btn btn-sm btn-outline-secondary">
                     <i class="bi bi-list-ol me-1"></i> Soal
                 </a>
                 <a href="{{ route('guru.kuis.hasil', $k) }}" class="btn btn-sm btn-outline-primary">
                     <i class="bi bi-bar-chart me-1"></i> Hasil
                 </a>
+                <a href="{{ route('guru.kuis.edit', [$k] + $mapelQuery) }}" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-pencil me-1"></i> Kelola
+                </a>
+                <form action="{{ route('guru.kuis.destroy', $k) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus kuis ini?');">
+                    @csrf
+                    @method('DELETE')
+                    <input type="hidden" name="dari_mapel" value="{{ $pengajaran->id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus Kuis">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </form>
             </div>
         </div>
     @endforeach

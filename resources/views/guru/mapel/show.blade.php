@@ -50,29 +50,32 @@
     </div>
 
     {{-- Bagian Materi & Tugas Umum (tertutup default) --}}
-    @if ($hasUmum)
-        @php
-            $countUmum = $umum['materi']->count() + $umum['video']->count() + $umum['tugas']->count() + $umum['kuis']->count();
-        @endphp
-        <div class="card mb-3">
-            <div class="card-header p-0">
-                <button
-                    type="button"
-                    class="btn btn-link w-100 text-start text-decoration-none d-flex justify-content-between align-items-center px-3 py-2 collapsed"
-                    data-bs-toggle="collapse"
-                    data-bs-target="#umumGuruCollapse"
-                    aria-expanded="false"
-                    aria-controls="umumGuruCollapse"
-                >
-                    <div>
-                        <span class="fw-semibold text-body">Materi &amp; Tugas Umum</span>
-                        <span class="badge bg-secondary-lt text-secondary ms-1">{{ $countUmum }}</span>
-                        <div class="text-secondary small">Konten pengajaran yang belum dikaitkan ke pertemuan tertentu.</div>
-                    </div>
-                    <i class="bi bi-chevron-down guru-accordion-chevron text-secondary"></i>
-                </button>
+    @php
+        $countUmum = $umum['materi']->count() + $umum['video']->count() + $umum['tugas']->count() + $umum['kuis']->count();
+    @endphp
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2 py-2 px-3">
+            <button
+                type="button"
+                class="btn btn-link flex-grow-1 text-start text-decoration-none d-flex justify-content-between align-items-center p-0 collapsed"
+                data-bs-toggle="collapse"
+                data-bs-target="#umumGuruCollapse"
+                aria-expanded="false"
+                aria-controls="umumGuruCollapse"
+            >
+                <div>
+                    <span class="fw-semibold text-body">Materi &amp; Tugas Umum</span>
+                    <span class="badge bg-secondary-lt text-secondary ms-1">{{ $countUmum }}</span>
+                    <div class="text-secondary small">Konten pengajaran yang belum dikaitkan ke pertemuan tertentu.</div>
+                </div>
+                <i class="bi bi-chevron-down guru-accordion-chevron text-secondary me-2"></i>
+            </button>
+            <div class="flex-shrink-0">
+                @include('guru.mapel._tambah-dropdown', ['pengajaran' => $pengajaran, 'pertemuanId' => null])
             </div>
-            <div id="umumGuruCollapse" class="collapse">
+        </div>
+        <div id="umumGuruCollapse" class="collapse">
+            @if ($hasUmum)
                 @include('guru.mapel._konten-list', [
                     'pengajaran' => $pengajaran,
                     'totalSiswa' => $totalSiswa,
@@ -81,9 +84,13 @@
                     'tugasList'  => $umum['tugas'],
                     'kuisList'   => $umum['kuis'],
                 ])
-            </div>
+            @else
+                <div class="text-secondary small px-3 py-3">
+                    Belum ada materi, video, tugas, atau kuis umum. Gunakan tombol <strong>+ Tambah</strong> di atas untuk menambahkan.
+                </div>
+            @endif
         </div>
-    @endif
+    </div>
 
     {{-- Daftar Pertemuan --}}
     <div class="card">
@@ -144,7 +151,7 @@
                                             <span class="badge bg-success-lt text-success">
                                                 Hadir {{ (int) $abs->hadir }}/{{ $totalSiswa }}
                                             </span>
-                                        @else
+                                        @elseif (in_array($p->status, ['selesai', 'berlangsung'], true))
                                             <span class="badge bg-secondary-lt text-secondary">Belum diabsen</span>
                                         @endif
                                     </div>
@@ -158,7 +165,7 @@
                             data-bs-parent="#accordionGuruPertemuan"
                         >
                             <div class="accordion-body p-0 bg-light bg-opacity-50">
-                                {{-- Baris Ringkasan Absensi & Tautan Isi Absensi --}}
+                                {{-- Baris Ringkasan Absensi, Isi Absensi & + Tambah Konten --}}
                                 <div class="px-3 py-2 border-bottom bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                                     <div class="small text-secondary">
                                         <span class="fw-semibold text-body me-1">Absensi:</span>
@@ -170,9 +177,12 @@
                                             Belum ada catatan absensi pada pertemuan ini.
                                         @endif
                                     </div>
-                                    <a href="{{ route('guru.absensi.isi', $p) }}" class="btn btn-sm btn-outline-primary">
-                                        <i class="bi bi-card-checklist me-1"></i> Isi Absensi
-                                    </a>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <a href="{{ route('guru.absensi.isi', $p) }}" class="btn btn-sm btn-outline-primary">
+                                            <i class="bi bi-card-checklist me-1"></i> Isi Absensi
+                                        </a>
+                                        @include('guru.mapel._tambah-dropdown', ['pengajaran' => $pengajaran, 'pertemuanId' => $p->id])
+                                    </div>
                                 </div>
 
                                 @if ($countKonten === 0)
