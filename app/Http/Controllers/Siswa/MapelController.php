@@ -190,13 +190,37 @@ class MapelController extends Controller
         $key = (string) ($pengajaran->mataPelajaran?->kode ?: $pengajaran->mataPelajaran?->nama ?: $pengajaran->id);
         $accentColor = self::MAPEL_COLORS[abs(crc32($key)) % count(self::MAPEL_COLORS)];
 
+        $tugasMenunggu = $tugasAll->filter(function (Tugas $t) {
+            $sub = $t->pengumpulan->first();
+            return !$sub || $sub->submitted_at === null;
+        })->count();
+
+        $publishedGrades = $tugasAll->map(function (Tugas $t) {
+            if (!$t->is_nilai_published) {
+                return null;
+            }
+            $sub = $t->pengumpulan->first();
+            if (!$sub || $sub->nilai === null) {
+                return null;
+            }
+            return (float) $sub->nilai;
+        })->filter(fn($v) => $v !== null)->values();
+
+        $headerSummary = [
+            'pertemuan_count'  => $pertemuanList->count(),
+            'tugas_menunggu'   => $tugasMenunggu,
+            'nilai_count'      => $publishedGrades->count(),
+            'rata_nilai_tugas' => $publishedGrades->isNotEmpty() ? round((float) $publishedGrades->avg(), 1) : null,
+        ];
+
         return view('siswa.mapel.show', compact(
             'pengajaran',
             'kelas',
             'umum',
             'hasUmum',
             'pertemuanItems',
-            'accentColor'
+            'accentColor',
+            'headerSummary'
         ));
     }
 }

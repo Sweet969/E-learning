@@ -242,6 +242,31 @@ aside.navbar-vertical.mhy-sidebar .mhy-sidebar-offcanvas {
         min-height: 44px;
     }
 
+    .siswa-pertemuan-accordion {
+        .accordion-button {
+            font-size: 0.9375rem;
+            box-shadow: none;
+
+            &::after {
+                display: none;
+            }
+        }
+
+        .siswa-pertemuan-title {
+            font-size: 0.95rem;
+            line-height: 1.35;
+        }
+    }
+
+    .siswa-accordion-chevron {
+        transition: transform 0.2s ease;
+        font-size: 0.875rem;
+    }
+
+    [aria-expanded='true'] .siswa-accordion-chevron {
+        transform: rotate(180deg);
+    }
+
     @media (max-width: 767.98px) {
         .btn,
         .list-group-item-action {

@@ -18,12 +18,6 @@
             <span class="nav-link-title">Jadwal</span>
         </a>
     </li>
-    <li class="nav-item {{ request()->routeIs('siswa.tugas.*') ? 'active' : '' }}">
-        <a class="nav-link" href="{{ Route::has('siswa.tugas.index') ? route('siswa.tugas.index') : '#' }}">
-            <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-clipboard2-check"></i></span>
-            <span class="nav-link-title">Tugas</span>
-        </a>
-    </li>
     <li class="nav-item {{ request()->routeIs('siswa.kuis.*') ? 'active' : '' }}">
         <a class="nav-link" href="{{ Route::has('siswa.kuis.index') ? route('siswa.kuis.index') : '#' }}">
             <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-patch-question"></i></span>
@@ -38,22 +32,16 @@
     </li>
 
     <li class="nav-section-title">Lainnya</li>
-    <li class="nav-item {{ request()->routeIs('siswa.materi.*') ? 'active' : '' }}">
-        <a class="nav-link" href="{{ Route::has('siswa.materi.index') ? route('siswa.materi.index') : '#' }}">
-            <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-journal-text"></i></span>
-            <span class="nav-link-title">Materi</span>
+    <li class="nav-item {{ request()->routeIs('siswa.video.*') ? 'active' : '' }}">
+        <a class="nav-link" href="{{ Route::has('siswa.video.index') ? route('siswa.video.index') : '#' }}">
+            <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-play-circle"></i></span>
+            <span class="nav-link-title">Video Belajar</span>
         </a>
     </li>
     <li class="nav-item {{ request()->routeIs('siswa.absensi.*') ? 'active' : '' }}">
         <a class="nav-link" href="{{ Route::has('siswa.absensi.index') ? route('siswa.absensi.index') : '#' }}">
             <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-clock-history"></i></span>
             <span class="nav-link-title">Kehadiran</span>
-        </a>
-    </li>
-    <li class="nav-item {{ request()->routeIs('siswa.video.*') ? 'active' : '' }}">
-        <a class="nav-link" href="{{ Route::has('siswa.video.index') ? route('siswa.video.index') : '#' }}">
-            <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-play-circle"></i></span>
-            <span class="nav-link-title">Video Belajar</span>
         </a>
     </li>
     <li class="nav-item {{ request()->routeIs('siswa.forum.*') ? 'active' : '' }}">

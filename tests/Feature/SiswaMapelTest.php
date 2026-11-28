@@ -9,6 +9,7 @@ use App\Models\Kuis;
 use App\Models\MataPelajaran;
 use App\Models\Materi;
 use App\Models\Pengajaran;
+use App\Models\PengumpulanTugas;
 use App\Models\SiswaKelas;
 use App\Models\TahunAjaran;
 use App\Models\Tugas;
@@ -205,5 +206,89 @@ class SiswaMapelTest extends TestCase
 
         $this->actingAs($f['guruA'])->get(route('siswa.mapel.index'))->assertStatus(403);
         $this->actingAs($f['guruA'])->get(route('siswa.mapel.show', $f['pengajaranA']))->assertStatus(403);
+    }
+
+    public function test_siswa_mapel_show_hides_unpublished_task_grade_and_feedback(): void
+    {
+        $f = $this->createFixture();
+        $tugas = Tugas::where('pengajaran_id', $f['pengajaranA']->id)->firstOrFail();
+
+        PengumpulanTugas::create([
+            'tugas_id'     => $tugas->id,
+            'siswa_id'     => $f['siswaA']->id,
+            'teks_jawaban' => 'Jawaban saya',
+            'nilai'        => 85,
+            'catatan_guru' => 'Catatan rahasia belum terbit',
+            'submitted_at' => now(),
+        ]);
+
+        $response = $this->actingAs($f['siswaA'])->get(route('siswa.mapel.show', $f['pengajaranA']));
+
+        $response->assertOk();
+        $response->assertSee('Dikumpulkan, menunggu penilaian');
+        $response->assertSee('Belum ada nilai dipublikasikan');
+        $response->assertDontSee('Catatan rahasia belum terbit');
+        $response->assertDontSee('Nilai: 85');
+    }
+
+    public function test_siswa_mapel_show_displays_published_task_grade_feedback_and_average(): void
+    {
+        $f = $this->createFixture();
+        $tugas = Tugas::where('pengajaran_id', $f['pengajaranA']->id)->firstOrFail();
+        $tugas->update(['is_nilai_published' => true]);
+
+        PengumpulanTugas::create([
+            'tugas_id'     => $tugas->id,
+            'siswa_id'     => $f['siswaA']->id,
+            'teks_jawaban' => 'Jawaban rapi',
+            'nilai'        => 92,
+            'catatan_guru' => 'Pekerjaan sangat rapi',
+            'submitted_at' => now(),
+        ]);
+
+        $response = $this->actingAs($f['siswaA'])->get(route('siswa.mapel.show', $f['pengajaranA']));
+
+        $response->assertOk();
+        $response->assertSee('Dinilai');
+        $response->assertSee('Nilai: 92');
+        $response->assertSee('Pekerjaan sangat rapi');
+        $response->assertSee('1 dinilai');
+    }
+
+    public function test_siswa_mapel_show_only_shows_own_submission_and_grade(): void
+    {
+        $f = $this->createFixture();
+        $tugas = Tugas::where('pengajaran_id', $f['pengajaranA']->id)->firstOrFail();
+        $tugas->update(['is_nilai_published' => true]);
+
+        $siswaLain = User::create([
+            'nip_nis'   => 'SISWA_MAPEL_B',
+            'name'      => 'Siswa Sekelas Lain',
+            'password'  => Hash::make('password123'),
+            'role'      => 'siswa',
+            'is_active' => true,
+        ]);
+
+        SiswaKelas::create([
+            'siswa_id'        => $siswaLain->id,
+            'kelas_id'        => $f['pengajaranA']->kelas_id,
+            'tahun_ajaran_id' => $f['pengajaranA']->tahun_ajaran_id,
+        ]);
+
+        PengumpulanTugas::create([
+            'tugas_id'     => $tugas->id,
+            'siswa_id'     => $siswaLain->id,
+            'teks_jawaban' => 'Jawaban siswa lain',
+            'nilai'        => 99,
+            'catatan_guru' => 'Milik siswa lain',
+            'submitted_at' => now(),
+        ]);
+
+        $response = $this->actingAs($f['siswaA'])->get(route('siswa.mapel.show', $f['pengajaranA']));
+
+        $response->assertOk();
+        $response->assertSee('Belum dikumpulkan');
+        $response->assertDontSee('Nilai: 99');
+        $response->assertDontSee('Milik siswa lain');
     }
 }

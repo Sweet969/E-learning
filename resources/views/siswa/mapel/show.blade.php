@@ -21,86 +21,69 @@
 
 @section('content')
 <div class="siswa-dashboard">
-    {{-- Bagian Materi & Tugas Umum (konten lama / jadwal_pertemuan_id NULL) --}}
-    @if ($hasUmum)
-        <div class="card mb-3" style="border-top: 3px solid {{ $accentColor }};">
-            <div class="card-header d-flex justify-content-between align-items-center py-2">
-                <div>
-                    <h3 class="card-title mb-0">Materi &amp; Tugas Umum</h3>
-                    <div class="text-secondary small">Materi, video, tugas, dan kuis pengajaran yang berlaku umum.</div>
+    {{-- Ringkasan Mapel --}}
+    <div class="card mb-3 siswa-stat-card" style="border-top: 3px solid {{ $accentColor }};">
+        <div class="card-body py-2 px-3">
+            <div class="row g-2 align-items-center">
+                <div class="col-6 col-md-4">
+                    <div class="small text-secondary">Pertemuan</div>
+                    <div class="fw-semibold text-body">{{ $headerSummary['pertemuan_count'] }} Sesi</div>
+                </div>
+                <div class="col-6 col-md-4">
+                    <div class="small text-secondary">Tugas Menunggu</div>
+                    @if ($headerSummary['tugas_menunggu'] > 0)
+                        <div class="fw-semibold text-warning">{{ $headerSummary['tugas_menunggu'] }} Tugas</div>
+                    @else
+                        <div class="fw-semibold text-success">Semua selesai</div>
+                    @endif
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="small text-secondary">Rata-rata Nilai Tugas</div>
+                    @if ($headerSummary['rata_nilai_tugas'] !== null)
+                        <div class="fw-semibold text-success">
+                            {{ rtrim(rtrim(number_format((float) $headerSummary['rata_nilai_tugas'], 1, '.', ''), '0'), '.') }}
+                            <span class="small fw-normal text-secondary">({{ $headerSummary['nilai_count'] }} dinilai)</span>
+                        </div>
+                    @else
+                        <div class="small text-secondary">Belum ada nilai dipublikasikan</div>
+                    @endif
                 </div>
             </div>
-            <div class="list-group list-group-flush">
-                @foreach ($umum['materi'] as $m)
-                    <div class="list-group-item siswa-list-item py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div>
-                            <span class="badge bg-primary-lt text-primary me-1">Materi</span>
-                            <span class="fw-semibold text-body">{{ $m->judul }}</span>
-                            @if ($m->deskripsi)
-                                <div class="small text-secondary">{{ \Illuminate\Support\Str::limit($m->deskripsi, 100) }}</div>
-                            @endif
-                        </div>
-                        @if ($m->file_path)
-                            <a href="{{ route('siswa.materi.download', $m) }}" class="btn btn-sm btn-outline-primary">
-                                <i class="bi bi-download me-1"></i> Unduh
-                            </a>
-                        @endif
-                    </div>
-                @endforeach
+        </div>
+    </div>
 
-                @foreach ($umum['video'] as $v)
-                    <div class="list-group-item siswa-list-item py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div>
-                            <span class="badge bg-info-lt text-info me-1">Video</span>
-                            <span class="fw-semibold text-body">{{ $v->judul }}</span>
-                        </div>
-                        <a href="{{ route('siswa.video.index', ['pengajaran_id' => $pengajaran->id]) }}" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-play-circle me-1"></i> Tonton
-                        </a>
+    {{-- Bagian Materi & Tugas Umum (konten lama / jadwal_pertemuan_id NULL, tertutup default) --}}
+    @if ($hasUmum)
+        @php
+            $countUmum = $umum['materi']->count() + $umum['video']->count() + $umum['tugas']->count() + $umum['kuis']->count();
+        @endphp
+        <div class="card mb-3">
+            <div class="card-header p-0">
+                <button
+                    type="button"
+                    class="btn btn-link w-100 text-start text-decoration-none d-flex justify-content-between align-items-center px-3 py-2 siswa-collapse-toggle collapsed"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#umumCollapse"
+                    aria-expanded="false"
+                    aria-controls="umumCollapse"
+                >
+                    <div>
+                        <span class="fw-semibold text-body">Materi &amp; Tugas Umum</span>
+                        <span class="badge bg-secondary-lt text-secondary ms-1">{{ $countUmum }}</span>
+                        <div class="text-secondary small">Materi, video, tugas, dan kuis yang berlaku umum.</div>
                     </div>
-                @endforeach
-
-                @foreach ($umum['tugas'] as $t)
-                    @php
-                        $submission = $t->pengumpulan->first();
-                        $submitted = $submission && $submission->submitted_at !== null;
-                    @endphp
-                    <div class="list-group-item siswa-list-item py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div>
-                            <span class="badge bg-warning-lt text-warning me-1">Tugas</span>
-                            <span class="fw-semibold text-body">{{ $t->judul }}</span>
-                            <div class="small text-secondary">
-                                Tenggat: {{ $t->batas_pengumpulan->locale('id')->translatedFormat('d M Y, H:i') }} WIB
-                                &bull;
-                                @if ($submitted)
-                                    <span class="text-success fw-medium">Sudah dikumpulkan</span>
-                                @elseif ($t->isTerlambat())
-                                    <span class="text-danger fw-medium">Terlambat</span>
-                                @else
-                                    <span class="text-warning fw-medium">Belum dikumpulkan</span>
-                                @endif
-                            </div>
-                        </div>
-                        <a href="{{ route('siswa.tugas.show', $t) }}" class="btn btn-sm btn-outline-primary">
-                            Buka Tugas
-                        </a>
-                    </div>
-                @endforeach
-
-                @foreach ($umum['kuis'] as $k)
-                    <div class="list-group-item siswa-list-item py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div>
-                            <span class="badge bg-success-lt text-success me-1">Kuis</span>
-                            <span class="fw-semibold text-body">{{ $k->judul }}</span>
-                            <div class="small text-secondary">
-                                {{ $k->soal_count }} Soal &bull; {{ $k->durasi_menit }} Menit
-                            </div>
-                        </div>
-                        <a href="{{ route('siswa.kuis.index', ['pengajaran_id' => $pengajaran->id]) }}" class="btn btn-sm btn-outline-primary">
-                            Lihat Kuis
-                        </a>
-                    </div>
-                @endforeach
+                    <i class="bi bi-chevron-down siswa-accordion-chevron text-secondary"></i>
+                </button>
+            </div>
+            <div id="umumCollapse" class="collapse">
+                @include('siswa.mapel._konten-list', [
+                    'scopeId' => 'umum',
+                    'pengajaran' => $pengajaran,
+                    'materiList' => $umum['materi'],
+                    'videoList' => $umum['video'],
+                    'tugasList' => $umum['tugas'],
+                    'kuisList' => $umum['kuis'],
+                ])
             </div>
         </div>
     @endif
@@ -119,7 +102,7 @@
                 subtitle="Pertemuan untuk mata pelajaran ini belum dijadwalkan atau belum dikonfirmasi Administrator."
             />
         @else
-            <div class="accordion accordion-flush" id="accordionPertemuan">
+            <div class="accordion accordion-flush siswa-pertemuan-accordion" id="accordionPertemuan">
                 @foreach ($pertemuanItems as $item)
                     @php
                         $p = $item['jadwal'];
@@ -127,11 +110,15 @@
                         $abs = $item['absensi'];
                         $collapseId = 'pertemuanCollapse' . $p->id;
                         $countKonten = $item['materi']->count() + $item['video']->count() + $item['tugas']->count() + $item['kuis']->count();
+                        $topikTrim = trim((string) $p->topik);
+                        $hasDistinctTopik = $topikTrim !== ''
+                            && strcasecmp($topikTrim, 'Pertemuan ' . $p->pertemuan_ke) !== 0
+                            && strcasecmp($topikTrim, 'Pertemuan Ke-' . $p->pertemuan_ke) !== 0;
                     @endphp
                     <div class="accordion-item">
-                        <h2 class="accordion-header">
+                        <div class="accordion-header">
                             <button
-                                class="accordion-button {{ $isOpen ? '' : 'collapsed' }} py-3"
+                                class="accordion-button {{ $isOpen ? '' : 'collapsed' }} py-2 px-3"
                                 type="button"
                                 data-bs-toggle="collapse"
                                 data-bs-target="#{{ $collapseId }}"
@@ -139,9 +126,12 @@
                                 aria-controls="{{ $collapseId }}"
                             >
                                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 w-100 pe-2">
-                                    <div>
-                                        <div class="fw-bold text-body">
-                                            Pertemuan Ke-{{ $p->pertemuan_ke }}: {{ $p->topik ?: 'Pembelajaran Kelas' }}
+                                    <div class="min-w-0">
+                                        <div class="siswa-pertemuan-title fw-semibold text-body">
+                                            Pertemuan {{ $p->pertemuan_ke }}
+                                            @if ($hasDistinctTopik)
+                                                <span class="fw-normal text-secondary">&mdash; {{ $topikTrim }}</span>
+                                            @endif
                                         </div>
                                         <div class="small text-secondary mt-1">
                                             {{ \Carbon\Carbon::parse($p->tanggal)->locale('id')->translatedFormat('l, d M Y') }}
@@ -155,102 +145,35 @@
                                         <x-status-badge :status="$p->status" />
                                         @if ($abs)
                                             <x-badge-status-absensi :status="$abs->status" />
+                                        @elseif ($p->status === 'selesai')
+                                            <span class="badge bg-secondary-lt text-secondary">Belum tercatat</span>
                                         @else
                                             <span class="badge bg-secondary-lt text-secondary">Belum Diabsen</span>
                                         @endif
                                     </div>
                                 </div>
+                                <i class="bi bi-chevron-down siswa-accordion-chevron ms-2 text-secondary flex-shrink-0"></i>
                             </button>
-                        </h2>
+                        </div>
                         <div
                             id="{{ $collapseId }}"
                             class="accordion-collapse collapse {{ $isOpen ? 'show' : '' }}"
                             data-bs-parent="#accordionPertemuan"
                         >
-                            <div class="accordion-body bg-light bg-opacity-50">
+                            <div class="accordion-body p-0 bg-light bg-opacity-50">
                                 @if ($countKonten === 0)
-                                    <div class="text-secondary small py-1">
+                                    <div class="text-secondary small px-3 py-3">
                                         Belum ada materi, video, tugas, atau kuis pada pertemuan ini.
                                     </div>
                                 @else
-                                    <div class="list-group">
-                                        @foreach ($item['materi'] as $m)
-                                            <div class="list-group-item siswa-list-item d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                                <div>
-                                                    <span class="badge bg-primary-lt text-primary me-1">Materi</span>
-                                                    <span class="fw-semibold text-body">{{ $m->judul }}</span>
-                                                    @if ($m->deskripsi)
-                                                        <div class="small text-secondary">{{ \Illuminate\Support\Str::limit($m->deskripsi, 100) }}</div>
-                                                    @endif
-                                                </div>
-                                                @if ($m->file_path)
-                                                    <a href="{{ route('siswa.materi.download', $m) }}" class="btn btn-sm btn-outline-primary">
-                                                        <i class="bi bi-download me-1"></i> Unduh
-                                                    </a>
-                                                @endif
-                                            </div>
-                                        @endforeach
-
-                                        @foreach ($item['video'] as $v)
-                                            <div class="list-group-item siswa-list-item d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                                <div>
-                                                    <span class="badge bg-info-lt text-info me-1">Video</span>
-                                                    <span class="fw-semibold text-body">{{ $v->judul }}</span>
-                                                </div>
-                                                <a href="{{ route('siswa.video.index', ['pengajaran_id' => $pengajaran->id]) }}" class="btn btn-sm btn-outline-primary">
-                                                    <i class="bi bi-play-circle me-1"></i> Tonton Video
-                                                </a>
-                                            </div>
-                                        @endforeach
-
-                                        @foreach ($item['tugas'] as $t)
-                                            @php
-                                                $submission = $t->pengumpulan->first();
-                                                $submitted = $submission && $submission->submitted_at !== null;
-                                            @endphp
-                                            <div class="list-group-item siswa-list-item d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                                <div>
-                                                    <span class="badge bg-warning-lt text-warning me-1">Tugas</span>
-                                                    <span class="fw-semibold text-body">{{ $t->judul }}</span>
-                                                    <div class="small text-secondary">
-                                                        Tenggat: {{ $t->batas_pengumpulan->locale('id')->translatedFormat('d M Y, H:i') }} WIB
-                                                        &bull;
-                                                        @if ($submitted)
-                                                            <span class="text-success fw-medium">Sudah dikumpulkan</span>
-                                                        @elseif ($t->isTerlambat())
-                                                            <span class="text-danger fw-medium">Terlambat</span>
-                                                        @else
-                                                            <span class="text-warning fw-medium">Belum dikumpulkan</span>
-                                                        @endif
-                                                    </div>
-                                                </div>
-                                                <a href="{{ route('siswa.tugas.show', $t) }}" class="btn btn-sm btn-outline-primary">
-                                                    Buka Tugas
-                                                </a>
-                                            </div>
-                                        @endforeach
-
-                                        @foreach ($item['kuis'] as $k)
-                                            @php
-                                                $hasil = $k->hasilKuis->first();
-                                            @endphp
-                                            <div class="list-group-item siswa-list-item d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                                <div>
-                                                    <span class="badge bg-success-lt text-success me-1">Kuis</span>
-                                                    <span class="fw-semibold text-body">{{ $k->judul }}</span>
-                                                    <div class="small text-secondary">
-                                                        {{ $k->soal_count }} Soal &bull; {{ $k->durasi_menit }} Menit
-                                                        @if ($hasil && $hasil->selesai_at && $k->is_nilai_published && $hasil->nilai !== null)
-                                                            &bull; Nilai: <strong class="text-success">{{ $hasil->nilai }}</strong>
-                                                        @endif
-                                                    </div>
-                                                </div>
-                                                <a href="{{ route('siswa.kuis.index', ['pengajaran_id' => $pengajaran->id]) }}" class="btn btn-sm btn-outline-primary">
-                                                    Buka Kuis
-                                                </a>
-                                            </div>
-                                        @endforeach
-                                    </div>
+                                    @include('siswa.mapel._konten-list', [
+                                        'scopeId' => 'p-' . $p->id,
+                                        'pengajaran' => $pengajaran,
+                                        'materiList' => $item['materi'],
+                                        'videoList' => $item['video'],
+                                        'tugasList' => $item['tugas'],
+                                        'kuisList' => $item['kuis'],
+                                    ])
                                 @endif
                             </div>
                         </div>
