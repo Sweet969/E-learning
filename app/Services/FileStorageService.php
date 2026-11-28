@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class FileStorageService
 {
@@ -56,5 +58,23 @@ class FileStorageService
             'original_name'     => $originalName,
             'original_filename' => $originalName,
         ];
+    }
+
+    /**
+     * Sajikan berkas video MP4 dari disk privat dengan dukungan HTTP Range (206).
+     */
+    public static function streamPrivateMp4(?string $filePath): BinaryFileResponse
+    {
+        if (!$filePath || !Storage::disk('private')->exists($filePath)) {
+            abort(404, 'Berkas video tidak ditemukan.');
+        }
+
+        $fullPath = Storage::disk('private')->path($filePath);
+
+        return response()->file($fullPath, [
+            'Content-Type'           => 'video/mp4',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control'          => 'private, no-store, must-revalidate',
+        ]);
     }
 }

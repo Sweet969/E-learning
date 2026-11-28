@@ -169,6 +169,7 @@ Route::middleware(['auth', 'role:guru'])
         Route::resource('materi', GuruMateriController::class)->except(['show']);
 
         // Video Pembelajaran Guru
+        Route::get('video/{video}/stream', [GuruVideoController::class, 'stream'])->name('video.stream');
         Route::resource('video', GuruVideoController::class)->except(['show']);
 
         // Tugas Guru
@@ -232,6 +233,7 @@ Route::middleware(['auth', 'role:siswa'])
 
         // Video Pembelajaran Siswa
         Route::get('video', [SiswaVideoController::class, 'index'])->name('video.index');
+        Route::get('video/{video}/stream', [SiswaVideoController::class, 'stream'])->name('video.stream');
 
         // Tugas Siswa
         Route::get('tugas', [SiswaTugasController::class, 'index'])->name('tugas.index');

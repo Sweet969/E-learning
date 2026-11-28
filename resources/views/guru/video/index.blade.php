@@ -101,7 +101,7 @@
                         </td>
                         <td>
                             <x-action-buttons>
-                                @if ($v->embed_url)
+                                @if ($v->embed_url || $v->source_type === 'file')
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#previewVideo{{ $v->id }}" title="Putar Video">
                                         <i class="bi bi-play-fill"></i>
                                     </button>
@@ -122,11 +122,7 @@
                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                                         </div>
                                         <div class="modal-body p-0">
-                                            @if ($v->embed_url)
-                                                <div class="ratio ratio-16x9">
-                                                    <iframe src="{{ $v->embed_url }}" title="{{ $v->judul }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-                                                </div>
-                                            @endif
+                                            <x-video-player :video="$v" :stream-url="route('guru.video.stream', $v)" />
                                             @if ($v->deskripsi)
                                                 <div class="p-3 text-start">
                                                     <div class="fw-semibold mb-1">Deskripsi:</div>

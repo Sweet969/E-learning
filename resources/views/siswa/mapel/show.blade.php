@@ -182,5 +182,91 @@
             </div>
         @endif
     </div>
+
+    {{-- Modal Pemutar Video Tunggal (memuat video hanya saat diklik dan menghentikan saat ditutup) --}}
+    <div class="modal fade" id="modalPutarVideoMapel" tabindex="-1" aria-labelledby="modalPutarVideoMapelTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold" id="modalPutarVideoMapelTitle">Video Pembelajaran</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="mapelVideoPlayerContainer" class="ratio ratio-16x9 bg-dark rounded overflow-hidden"></div>
+                    <p id="mapelVideoDesc" class="small text-secondary mt-3 mb-0 d-none" style="white-space: pre-line;"></p>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modalEl = document.getElementById('modalPutarVideoMapel');
+    if (!modalEl) return;
+
+    const titleEl = document.getElementById('modalPutarVideoMapelTitle');
+    const containerEl = document.getElementById('mapelVideoPlayerContainer');
+    const descEl = document.getElementById('mapelVideoDesc');
+
+    modalEl.addEventListener('show.bs.modal', function (event) {
+        const trigger = event.relatedTarget;
+        if (!trigger) return;
+
+        const title = trigger.getAttribute('data-video-title') || 'Video Pembelajaran';
+        const sourceType = trigger.getAttribute('data-video-source') || 'link';
+        const src = trigger.getAttribute('data-video-src') || '';
+        const desc = trigger.getAttribute('data-video-desc') || '';
+
+        titleEl.textContent = title;
+        containerEl.innerHTML = '';
+
+        if (!src) {
+            containerEl.className = 'ratio ratio-16x9 bg-light border rounded d-flex align-items-center justify-content-center text-center p-3';
+            containerEl.innerHTML = '<div class="text-secondary small"><i class="bi bi-shield-exclamation fs-3 d-block mb-1 text-warning"></i>Sumber video tidak valid atau belum tersedia.</div>';
+        } else if (sourceType === 'file') {
+            containerEl.className = 'ratio ratio-16x9 bg-dark rounded overflow-hidden';
+            const video = document.createElement('video');
+            video.controls = true;
+            video.preload = 'metadata';
+            video.className = 'w-100 h-100';
+            video.setAttribute('controlsList', 'nodownload');
+            const source = document.createElement('source');
+            source.src = src;
+            source.type = 'video/mp4';
+            video.appendChild(source);
+            containerEl.appendChild(video);
+        } else {
+            containerEl.className = 'ratio ratio-16x9 bg-dark rounded overflow-hidden';
+            const iframe = document.createElement('iframe');
+            iframe.src = src;
+            iframe.title = title;
+            iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+            iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+            iframe.allowFullscreen = true;
+            containerEl.appendChild(iframe);
+        }
+
+        if (desc.trim() !== '') {
+            descEl.textContent = desc;
+            descEl.classList.remove('d-none');
+        } else {
+            descEl.textContent = '';
+            descEl.classList.add('d-none');
+        }
+    });
+
+    modalEl.addEventListener('hidden.bs.modal', function () {
+        const video = containerEl.querySelector('video');
+        if (video) {
+            video.pause();
+        }
+        containerEl.innerHTML = '';
+        descEl.textContent = '';
+        descEl.classList.add('d-none');
+    });
+});
+</script>
+@endpush

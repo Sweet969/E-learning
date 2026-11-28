@@ -93,11 +93,11 @@
     @enderror
 </div>
 
-@if ($isEdit && $video->embed_url)
+@if ($isEdit && ($video->embed_url || $video->source_type === 'file'))
     <div class="mb-3">
         <label class="form-label text-secondary small">Preview Video Saat Ini:</label>
-        <div class="ratio ratio-16x9 rounded overflow-hidden border" style="max-height: 320px;">
-            <iframe src="{{ $video->embed_url }}" title="{{ $video->judul }}" allowfullscreen></iframe>
+        <div style="max-height: 320px;">
+            <x-video-player :video="$video" :stream-url="route('guru.video.stream', $video)" />
         </div>
     </div>
 @endif

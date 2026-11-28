@@ -145,10 +145,6 @@ class VideoV1Test extends TestCase
 
     public function test_store_mp4_saves_to_private_disk_and_switch_source_and_destroy_clean_old_file(): void
     {
-        if (!Schema::hasColumn('video_pembelajaran', 'file_path')) {
-            $this->markTestSkipped('Migration video_pembelajaran file_path belum dijalankan pada database test.');
-        }
-
         Storage::fake('private');
         $f = $this->createFixture();
 

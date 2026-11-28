@@ -44,13 +44,25 @@
 
     @foreach ($videoList as $v)
         <div class="list-group-item siswa-list-item py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div>
+            <div class="min-w-0">
                 <span class="badge bg-info-lt text-info me-1">Video</span>
                 <span class="fw-semibold text-body">{{ $v->judul }}</span>
+                @if ($v->source_type === 'file')
+                    <span class="badge bg-secondary-lt text-secondary ms-1">MP4</span>
+                @endif
             </div>
-            <a href="{{ route('siswa.video.index', ['pengajaran_id' => $pengajaran->id]) }}" class="btn btn-sm btn-outline-primary">
+            <button
+                type="button"
+                class="btn btn-sm btn-outline-primary flex-shrink-0"
+                data-bs-toggle="modal"
+                data-bs-target="#modalPutarVideoMapel"
+                data-video-title="{{ $v->judul }}"
+                data-video-source="{{ $v->source_type }}"
+                data-video-src="{{ $v->source_type === 'file' ? route('siswa.video.stream', $v) : ($v->embed_url ?? '') }}"
+                data-video-desc="{{ $v->deskripsi ?? '' }}"
+            >
                 <i class="bi bi-play-circle me-1"></i> Tonton
-            </a>
+            </button>
         </div>
     @endforeach
 

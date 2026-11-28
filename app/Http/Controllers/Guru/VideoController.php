@@ -11,7 +11,6 @@ use App\Services\FileStorageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class VideoController extends Controller
@@ -67,32 +66,19 @@ class VideoController extends Controller
             $originalFilename = $uploadData['original_name'];
         }
 
-        $hasFileCols = Schema::hasColumn('video_pembelajaran', 'file_path');
-        $hasPertemuanCol = Schema::hasColumn('video_pembelajaran', 'jadwal_pertemuan_id');
-        $hasPublishedCol = Schema::hasColumn('video_pembelajaran', 'is_published');
-
         try {
-            DB::transaction(function () use ($request, $sumber, $filePath, $originalFilename, $hasFileCols, $hasPertemuanCol, $hasPublishedCol): void {
-                $data = [
-                    'pengajaran_id' => $request->pengajaran_id,
-                    'judul'         => $request->judul,
-                    'deskripsi'     => $request->deskripsi,
-                    'url_video'     => $sumber === 'link' ? trim((string) $request->url_video) : null,
-                    'urutan'        => $request->input('urutan', 0) ?? 0,
-                ];
-
-                if ($hasPertemuanCol) {
-                    $data['jadwal_pertemuan_id'] = $request->filled('jadwal_pertemuan_id') ? $request->jadwal_pertemuan_id : null;
-                }
-                if ($hasPublishedCol) {
-                    $data['is_published'] = $request->boolean('is_published', true);
-                }
-                if ($hasFileCols) {
-                    $data['file_path'] = $sumber === 'file' ? $filePath : null;
-                    $data['original_filename'] = $sumber === 'file' ? $originalFilename : null;
-                }
-
-                VideoPembelajaran::create($data);
+            DB::transaction(function () use ($request, $sumber, $filePath, $originalFilename): void {
+                VideoPembelajaran::create([
+                    'pengajaran_id'       => $request->pengajaran_id,
+                    'jadwal_pertemuan_id' => $request->filled('jadwal_pertemuan_id') ? $request->jadwal_pertemuan_id : null,
+                    'judul'               => $request->judul,
+                    'deskripsi'           => $request->deskripsi,
+                    'url_video'           => $sumber === 'link' ? trim((string) $request->url_video) : null,
+                    'file_path'           => $sumber === 'file' ? $filePath : null,
+                    'original_filename'   => $sumber === 'file' ? $originalFilename : null,
+                    'urutan'              => $request->input('urutan', 0) ?? 0,
+                    'is_published'        => $request->boolean('is_published', true),
+                ]);
             });
         } catch (\Throwable $e) {
             if ($filePath) {
@@ -161,34 +147,24 @@ class VideoController extends Controller
                 }
 
                 $oldFilePath = $lockedVideo->file_path;
-                $hasFileCols = Schema::hasColumn('video_pembelajaran', 'file_path');
-                $hasPertemuanCol = Schema::hasColumn('video_pembelajaran', 'jadwal_pertemuan_id');
-                $hasPublishedCol = Schema::hasColumn('video_pembelajaran', 'is_published');
 
                 $data = [
-                    'pengajaran_id' => $request->pengajaran_id,
-                    'judul'         => $request->judul,
-                    'deskripsi'     => $request->deskripsi,
-                    'urutan'        => $request->input('urutan', 0) ?? 0,
+                    'pengajaran_id'       => $request->pengajaran_id,
+                    'jadwal_pertemuan_id' => $request->filled('jadwal_pertemuan_id') ? $request->jadwal_pertemuan_id : null,
+                    'judul'               => $request->judul,
+                    'deskripsi'           => $request->deskripsi,
+                    'urutan'              => $request->input('urutan', 0) ?? 0,
+                    'is_published'        => $request->boolean('is_published', true),
                 ];
-
-                if ($hasPertemuanCol) {
-                    $data['jadwal_pertemuan_id'] = $request->filled('jadwal_pertemuan_id') ? $request->jadwal_pertemuan_id : null;
-                }
-                if ($hasPublishedCol) {
-                    $data['is_published'] = $request->boolean('is_published', true);
-                }
 
                 if ($sumber === 'link') {
                     $data['url_video'] = trim((string) $request->url_video);
-                    if ($hasFileCols) {
-                        $data['file_path'] = null;
-                        $data['original_filename'] = null;
-                        $shouldDeleteOldFile = !empty($oldFilePath);
-                    }
+                    $data['file_path'] = null;
+                    $data['original_filename'] = null;
+                    $shouldDeleteOldFile = !empty($oldFilePath);
                 } else {
                     $data['url_video'] = null;
-                    if ($hasFileCols && $newFilePath) {
+                    if ($newFilePath) {
                         $data['file_path'] = $newFilePath;
                         $data['original_filename'] = $newOriginalFilename;
                         $shouldDeleteOldFile = !empty($oldFilePath) && $oldFilePath !== $newFilePath;
@@ -210,6 +186,19 @@ class VideoController extends Controller
 
         return redirect()->route('guru.video.index', ['pengajaran_id' => $request->pengajaran_id])
             ->with('success', 'Video pembelajaran berhasil diperbarui.');
+    }
+
+    public function stream(VideoPembelajaran $video)
+    {
+        if ($video->pengajaran->guru_id !== auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk video pembelajaran ini.');
+        }
+
+        if ($video->source_type !== 'file') {
+            abort(404, 'Video ini bukan berkas lokal.');
+        }
+
+        return FileStorageService::streamPrivateMp4($video->file_path);
     }
 
     public function destroy(VideoPembelajaran $video)
