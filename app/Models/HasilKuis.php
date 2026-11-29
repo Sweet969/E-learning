@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 class HasilKuis extends Model
 {
+    public const SUBMIT_GRACE_SECONDS = 15;
+
     protected $table = 'hasil_kuis';
 
     protected $fillable = [
@@ -39,5 +42,28 @@ class HasilKuis extends Model
     public function jawaban()
     {
         return $this->hasMany(JawabanKuis::class, 'hasil_kuis_id');
+    }
+
+    /**
+     * Batas waktu pengerjaan efektif: lebih awal antara (mulai_at + durasi_menit) dan waktu_selesai kuis.
+     */
+    public function getEffectiveDeadline(?Kuis $kuis = null): Carbon
+    {
+        $kuis = $kuis ?? $this->kuis;
+        $byDuration = $this->mulai_at->copy()->addMinutes((int) $kuis->durasi_menit);
+
+        if ($kuis->waktu_selesai && $kuis->waktu_selesai->lt($byDuration)) {
+            return $kuis->waktu_selesai->copy();
+        }
+
+        return $byDuration;
+    }
+
+    /**
+     * Batas akhir toleransi submit di server (+15 detik dari batas efektif).
+     */
+    public function getSubmitDeadline(?Kuis $kuis = null): Carbon
+    {
+        return $this->getEffectiveDeadline($kuis)->addSeconds(self::SUBMIT_GRACE_SECONDS);
     }
 }

@@ -254,6 +254,7 @@ Route::middleware(['auth', 'role:siswa'])
         Route::get('kuis', [SiswaKuisController::class, 'index'])->name('kuis.index');
         Route::post('kuis/{kuis}/mulai', [SiswaKuisController::class, 'mulai'])->name('kuis.mulai');
         Route::get('kuis/{kuis}/kerjakan/{hasilKuis}', [SiswaKuisController::class, 'kerjakan'])->name('kuis.kerjakan');
+        Route::post('kuis/{kuis}/kerjakan/{hasilKuis}/autosave', [SiswaKuisController::class, 'autosave'])->name('kuis.autosave');
         Route::post('kuis/{kuis}/kerjakan/{hasilKuis}', [SiswaKuisController::class, 'submit'])->name('kuis.submit');
         Route::get('kuis/{kuis}/selesai/{hasilKuis}', [SiswaKuisController::class, 'selesai'])->name('kuis.selesai');
 

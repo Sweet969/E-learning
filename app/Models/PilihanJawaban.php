@@ -18,6 +18,10 @@ class PilihanJawaban extends Model
         'is_benar' => 'boolean',
     ];
 
+    protected $hidden = [
+        'is_benar',
+    ];
+
     public function soal()
     {
         return $this->belongsTo(SoalKuis::class, 'soal_id');

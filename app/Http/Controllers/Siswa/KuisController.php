@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Siswa;
 
 use App\Http\Controllers\Controller;
 use App\Models\HasilKuis;
+use App\Models\JawabanKuis;
 use App\Models\Kuis;
 use App\Models\Pengajaran;
 use App\Services\KuisService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class KuisController extends Controller
 {
@@ -73,11 +76,10 @@ class KuisController extends Controller
                 ->first();
 
             if ($existingSession) {
-                // Cek apakah waktu sudah kedaluwarsa
-                $deadline = $existingSession->mulai_at->copy()->addMinutes($lockedKuis->durasi_menit);
+                // Cek apakah waktu efektif sudah kedaluwarsa
+                $deadline = $existingSession->getEffectiveDeadline($lockedKuis);
                 if (now()->greaterThan($deadline)) {
-                    $existingSession->update(['selesai_at' => now()]);
-                    app(KuisService::class)->hitungNilaiAkhir($existingSession);
+                    app(KuisService::class)->autoScore($existingSession, [], true);
                 } else {
                     // Lanjutkan sesi aktif yang masih berjalan
                     return redirect()->route('siswa.kuis.kerjakan', [$lockedKuis, $existingSession]);
@@ -121,22 +123,102 @@ class KuisController extends Controller
             return redirect()->route('siswa.kuis.selesai', [$kuis, $hasilKuis]);
         }
 
-        // Cek durasi pengerjaan
-        $waktuMulai = $hasilKuis->mulai_at;
-        $waktuSelesaiMaks = $waktuMulai->copy()->addMinutes($kuis->durasi_menit);
+        // Cek batas waktu efektif (yang lebih awal antara mulai_at + durasi dan waktu_selesai kuis)
+        $waktuSelesaiMaks = $hasilKuis->getEffectiveDeadline($kuis);
 
         if (now()->greaterThan($waktuSelesaiMaks)) {
-            // Waktu habis, auto submit
-            app(KuisService::class)->autoScore($hasilKuis, []);
+            // Waktu habis, selesaikan dengan jawaban yang sudah tersimpan otomatis
+            app(KuisService::class)->autoScore($hasilKuis, [], true);
             return redirect()->route('siswa.kuis.selesai', [$kuis, $hasilKuis])
                 ->with('warning', 'Waktu pengerjaan kuis telah habis.');
         }
 
-        $sisaDetik = now()->diffInSeconds($waktuSelesaiMaks, false);
+        $sisaDetik = max(0, now()->diffInSeconds($waktuSelesaiMaks, false));
 
         $soalList = $kuis->soal()->with('pilihanJawaban')->get();
+        $savedJawaban = $hasilKuis->jawaban()->get()->keyBy('soal_id');
 
-        return view('siswa.kuis.kerjakan', compact('kuis', 'hasilKuis', 'soalList', 'sisaDetik', 'waktuSelesaiMaks'));
+        return view('siswa.kuis.kerjakan', compact('kuis', 'hasilKuis', 'soalList', 'savedJawaban', 'sisaDetik', 'waktuSelesaiMaks'));
+    }
+
+    public function autosave(Request $request, Kuis $kuis, HasilKuis $hasilKuis): JsonResponse
+    {
+        $user = auth()->user();
+
+        if ($hasilKuis->siswa_id !== $user->id || $hasilKuis->kuis_id !== $kuis->id) {
+            return response()->json(['ok' => false, 'message' => 'Akses sesi kuis tidak valid.'], 403);
+        }
+
+        $validated = $request->validate([
+            'soal_id'      => ['required', 'integer'],
+            'pilihan_id'   => ['nullable', 'integer'],
+            'teks_jawaban' => ['nullable', 'string'],
+        ]);
+
+        $soal = $kuis->soal()->with('pilihanJawaban')->where('id', $validated['soal_id'])->first();
+        if (!$soal) {
+            return response()->json(['ok' => false, 'message' => 'Soal tidak ditemukan pada kuis ini.'], 422);
+        }
+
+        $pilihanId = null;
+        $teksJawaban = null;
+
+        if ($soal->isPilihanGanda()) {
+            if (!empty($validated['pilihan_id'])) {
+                $pilihan = $soal->pilihanJawaban->firstWhere('id', (int) $validated['pilihan_id']);
+                if (!$pilihan) {
+                    return response()->json(['ok' => false, 'message' => 'Pilihan jawaban tidak valid untuk soal ini.'], 422);
+                }
+                $pilihanId = $pilihan->id;
+            }
+        } else {
+            $teksJawaban = isset($validated['teks_jawaban']) && is_string($validated['teks_jawaban'])
+                ? trim($validated['teks_jawaban'])
+                : null;
+        }
+
+        $status = DB::transaction(function () use ($hasilKuis, $kuis, $soal, $pilihanId, $teksJawaban) {
+            $lockedHasil = HasilKuis::where('id', $hasilKuis->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedHasil->selesai_at !== null) {
+                return 'finished';
+            }
+
+            if (now()->greaterThan($lockedHasil->getSubmitDeadline($kuis))) {
+                return 'expired';
+            }
+
+            JawabanKuis::updateOrCreate(
+                [
+                    'hasil_kuis_id' => $lockedHasil->id,
+                    'soal_id'       => $soal->id,
+                ],
+                [
+                    'kuis_id'        => $kuis->id,
+                    'siswa_id'       => $lockedHasil->siswa_id,
+                    'pilihan_id'     => $pilihanId,
+                    'teks_jawaban'   => $teksJawaban,
+                    'is_benar'       => null,
+                    'poin_diperoleh' => null,
+                ]
+            );
+
+            return 'saved';
+        });
+
+        if ($status === 'finished') {
+            return response()->json(['ok' => false, 'message' => 'Sesi kuis sudah selesai.'], 409);
+        }
+
+        if ($status === 'expired') {
+            return response()->json(['ok' => false, 'expired' => true, 'message' => 'Waktu pengerjaan kuis telah habis.'], 422);
+        }
+
+        return response()->json([
+            'ok'       => true,
+            'soal_id'  => $soal->id,
+            'saved_at' => now()->toIso8601String(),
+        ]);
     }
 
     public function submit(Request $request, Kuis $kuis, HasilKuis $hasilKuis, KuisService $kuisService)
@@ -149,6 +231,13 @@ class KuisController extends Controller
 
         if ($hasilKuis->selesai_at !== null) {
             return redirect()->route('siswa.kuis.selesai', [$kuis, $hasilKuis]);
+        }
+
+        if (now()->greaterThan($hasilKuis->getSubmitDeadline($kuis))) {
+            $kuisService->autoScore($hasilKuis, [], true);
+
+            return redirect()->route('siswa.kuis.selesai', [$kuis, $hasilKuis])
+                ->with('warning', 'Batas waktu pengerjaan telah terlewati. Jawaban terakhir yang dikirim tidak diterima; sesi diselesaikan menggunakan jawaban yang sudah tersimpan otomatis.');
         }
 
         $jawabanInputs = $request->input('jawaban', []);
