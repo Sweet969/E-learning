@@ -20,6 +20,7 @@
             @csrf
             <x-form-section title="Konfigurasi Kuis Baru" icon="bi-patch-question">
                 @include('guru.mapel._context-fields', ['contextUid' => 'kuis-create'])
+                @include('guru.kuis._ujian-fields')
 
                 <div class="mb-3">
                     <label for="judul" class="form-label required">Judul Kuis</label>

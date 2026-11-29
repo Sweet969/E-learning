@@ -21,7 +21,7 @@
     <li class="nav-item {{ request()->routeIs('siswa.kuis.*') ? 'active' : '' }}">
         <a class="nav-link" href="{{ Route::has('siswa.kuis.index') ? route('siswa.kuis.index') : '#' }}">
             <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="bi bi-patch-question"></i></span>
-            <span class="nav-link-title">Kuis</span>
+            <span class="nav-link-title">Kuis &amp; Ujian</span>
         </a>
     </li>
     <li class="nav-item {{ request()->routeIs('siswa.nilai.*') ? 'active' : '' }}">

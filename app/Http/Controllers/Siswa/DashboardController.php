@@ -104,6 +104,7 @@ class DashboardController extends Controller
                 ->whereIn('pengajaran_id', $pengajaranKelasIds)
                 ->where('waktu_mulai', '<=', now())
                 ->where('waktu_selesai', '>=', now())
+                ->when(\Illuminate\Support\Facades\Schema::hasColumn('kuis', 'is_published'), fn($q) => $q->where('is_published', true))
                 ->orderBy('waktu_selesai')
                 ->take(5)
                 ->get();

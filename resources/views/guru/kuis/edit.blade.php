@@ -21,6 +21,7 @@
             @method('PUT')
             <x-form-section title="Detail Kuis Online" icon="bi-pencil-square">
                 @include('guru.mapel._context-fields', ['model' => $kuis, 'contextUid' => 'kuis-edit'])
+                @include('guru.kuis._ujian-fields', ['kuis' => $kuis, 'hasStartedAttempts' => $hasStartedAttempts ?? false])
 
                 <div class="mb-3">
                     <label for="judul" class="form-label required">Judul Kuis</label>
@@ -42,7 +43,7 @@
                     <div class="col-md-6">
                         <label for="durasi_menit" class="form-label required">Durasi Waktu (Menit)</label>
                         <div class="input-group">
-                            <input type="number" name="durasi_menit" id="durasi_menit" class="form-control @error('durasi_menit') is-invalid @enderror" value="{{ old('durasi_menit', $kuis->durasi_menit) }}" min="1" max="360" required>
+                            <input type="number" name="durasi_menit" id="durasi_menit" class="form-control @error('durasi_menit') is-invalid @enderror" value="{{ old('durasi_menit', $kuis->durasi_menit) }}" min="1" max="360" {{ !empty($hasStartedAttempts) ? 'readonly' : '' }} required>
                             <span class="input-group-text">Menit</span>
                         </div>
                         @error('durasi_menit')
@@ -53,7 +54,7 @@
                     <div class="col-md-6">
                         <label for="max_percobaan" class="form-label required">Batas Percobaan Pengerjaan</label>
                         <div class="input-group">
-                            <input type="number" name="max_percobaan" id="max_percobaan" class="form-control @error('max_percobaan') is-invalid @enderror" value="{{ old('max_percobaan', $kuis->max_percobaan) }}" min="1" max="10" required>
+                            <input type="number" name="max_percobaan" id="max_percobaan" class="form-control @error('max_percobaan') is-invalid @enderror" value="{{ old('max_percobaan', $kuis->max_percobaan) }}" min="1" max="10" {{ !empty($hasStartedAttempts) ? 'readonly' : '' }} required>
                             <span class="input-group-text">Kali</span>
                         </div>
                         @error('max_percobaan')
@@ -65,7 +66,7 @@
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label for="waktu_mulai" class="form-label required">Waktu Mulai Kuis</label>
-                        <input type="datetime-local" name="waktu_mulai" id="waktu_mulai" class="form-control @error('waktu_mulai') is-invalid @enderror" value="{{ old('waktu_mulai', $kuis->waktu_mulai ? $kuis->waktu_mulai->format('Y-m-d\TH:i') : '') }}" required>
+                        <input type="datetime-local" name="waktu_mulai" id="waktu_mulai" class="form-control @error('waktu_mulai') is-invalid @enderror" value="{{ old('waktu_mulai', $kuis->waktu_mulai ? $kuis->waktu_mulai->format('Y-m-d\TH:i') : '') }}" {{ !empty($hasStartedAttempts) ? 'readonly' : '' }} required>
                         @error('waktu_mulai')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror

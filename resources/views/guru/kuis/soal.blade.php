@@ -26,6 +26,57 @@
 @endsection
 
 @section('content')
+@if ($kuis->isUjianResmi())
+    @php
+        $ujianLocked = $kuis->hasStartedAttempts();
+        $canPublish = $kuis->canPublishUjian();
+    @endphp
+    <div class="card mb-3 border-primary">
+        <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge bg-primary text-white">{{ $kuis->jenis_label }}</span>
+                @if ($kuis->is_published)
+                    <span class="badge bg-success-lt text-success">Terbit</span>
+                @else
+                    <span class="badge bg-warning text-dark">Belum Terbit</span>
+                @endif
+                <span class="small text-secondary">{{ $soalList->count() }} Butir Soal</span>
+                @if ($kuis->token_akses)
+                    <span class="badge bg-light text-dark border font-monospace">
+                        Token: <strong>{{ $kuis->token_akses }}</strong>
+                    </span>
+                @endif
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @if ($kuis->token_akses && !$ujianLocked)
+                    <form action="{{ route('guru.kuis.regenerate-token', $kuis) }}" method="POST" class="d-inline">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-arrow-clockwise me-1"></i> Buat Ulang Token
+                        </button>
+                    </form>
+                @endif
+
+                @if (!$kuis->is_published)
+                    <form action="{{ route('guru.kuis.terbitkan', $kuis) }}" method="POST" class="d-inline">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-success" {{ $canPublish ? '' : 'disabled' }} title="{{ $canPublish ? 'Terbitkan Ujian ke Siswa' : 'Tambahkan minimal 1 soal sebelum menerbitkan' }}">
+                            <i class="bi bi-send-check me-1"></i> Terbitkan {{ $kuis->jenis_label }}
+                        </button>
+                    </form>
+                @elseif (!$ujianLocked)
+                    <form action="{{ route('guru.kuis.tarik', $kuis) }}" method="POST" class="d-inline">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-outline-warning">
+                            <i class="bi bi-eye-slash me-1"></i> Tarik Publikasi
+                        </button>
+                    </form>
+                @endif
+            </div>
+        </div>
+    </div>
+@endif
+
 <div class="row row-cards">
     <!-- Form Tambah Soal Baru -->
     <div class="col-lg-5">

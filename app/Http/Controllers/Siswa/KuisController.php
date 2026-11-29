@@ -12,6 +12,9 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 
 class KuisController extends Controller
 {
@@ -36,7 +39,8 @@ class KuisController extends Controller
 
         $selectedPengajaranId = $request->query('pengajaran_id');
 
-        $kuisList = Kuis::whereHas('pengajaran', function ($q) use ($kelas, $selectedPengajaranId) {
+        $kuisList = Kuis::when(Schema::hasColumn('kuis', 'is_published'), fn($q) => $q->where('is_published', true))
+            ->whereHas('pengajaran', function ($q) use ($kelas, $selectedPengajaranId) {
             $q->where('kelas_id', $kelas->id);
             if ($selectedPengajaranId) {
                 $q->where('id', $selectedPengajaranId);
@@ -55,7 +59,7 @@ class KuisController extends Controller
         return view('siswa.kuis.index', compact('kelas', 'pengajaranList', 'kuisList', 'selectedPengajaranId'));
     }
 
-    public function mulai(Kuis $kuis)
+    public function mulai(Request $request, Kuis $kuis)
     {
         $user = auth()->user();
         $kelas = $user->kelasAktif;
@@ -64,7 +68,13 @@ class KuisController extends Controller
             abort(403, 'Anda tidak terdaftar di kelas untuk kuis ini.');
         }
 
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($kuis, $user) {
+        // Cek rate limit token terlebih dahulu sebelum masuk transaksi jika ujian bertoken
+        $rateKey = "ujian_token:{$user->id}:{$request->ip()}";
+        if ($kuis->isUjianResmi() && !empty($kuis->token_akses) && RateLimiter::tooManyAttempts($rateKey, 5)) {
+            abort(429, 'Terlalu banyak percobaan token ujian. Silakan tunggu 1 menit.');
+        }
+
+        return DB::transaction(function () use ($request, $kuis, $user, $rateKey) {
             // Level 1 Lock: Kuis (menjaga serialisasi terhadap publikasi dan perubahan kuis)
             $lockedKuis = Kuis::where('id', $kuis->id)->lockForUpdate()->firstOrFail();
 
@@ -81,12 +91,17 @@ class KuisController extends Controller
                 if (now()->greaterThan($deadline)) {
                     app(KuisService::class)->autoScore($existingSession, [], true);
                 } else {
-                    // Lanjutkan sesi aktif yang masih berjalan
+                    // Lanjutkan sesi aktif yang masih berjalan (tanpa meminta ulang token)
                     return redirect()->route('siswa.kuis.kerjakan', [$lockedKuis, $existingSession]);
                 }
             }
 
-            // Validasi apakah kuis sudah dipublikasikan (tidak boleh memulai attempt baru setelah publikasi)
+            if ($lockedKuis->isUjianResmi() && (!$lockedKuis->is_published || $lockedKuis->soal()->count() === 0)) {
+                return redirect()->route('siswa.kuis.index')
+                    ->with('error', 'Ujian ini belum diterbitkan atau belum memiliki soal.');
+            }
+
+            // Validasi apakah kuis sudah dipublikasikan nilainya (tidak boleh memulai attempt baru setelah publikasi)
             if ($lockedKuis->is_nilai_published) {
                 return redirect()->route('siswa.kuis.index')
                     ->with('error', 'Kuis ini telah selesai dan nilainya telah dipublikasikan.');
@@ -98,14 +113,53 @@ class KuisController extends Controller
                     ->with('error', 'Anda tidak dapat memulai kuis ini (periode kuis belum/sudah berakhir atau batas percobaan telah habis).');
             }
 
+            // 3. Verifikasi token akses bila ujian bertoken
+            if ($lockedKuis->isUjianResmi() && !empty($lockedKuis->token_akses)) {
+                if (!$lockedKuis->verifyToken($request->input('token'))) {
+                    RateLimiter::hit($rateKey, 60);
+                    Log::warning('Percobaan token ujian gagal', [
+                        'kuis_id'  => $lockedKuis->id,
+                        'siswa_id' => $user->id,
+                    ]);
+
+                    return redirect()->route('siswa.kuis.index')
+                        ->with('error', 'Token akses ujian salah atau belum diisi.');
+                }
+                RateLimiter::clear($rateKey);
+            }
+
             $attemptNumber = $lockedKuis->getJumlahPercobaanSiswa($user->id) + 1;
 
-            $hasilKuis = HasilKuis::create([
+            $attemptData = [
                 'kuis_id'      => $lockedKuis->id,
                 'siswa_id'     => $user->id,
                 'percobaan_ke' => $attemptNumber,
                 'mulai_at'     => now(),
-            ]);
+            ];
+
+            if (Schema::hasColumn('hasil_kuis', 'urutan_soal_json') && ($lockedKuis->acak_soal || $lockedKuis->acak_opsi)) {
+                $soalAll = $lockedKuis->soal()->with('pilihanJawaban')->get();
+
+                if ($lockedKuis->acak_soal) {
+                    $soalIds = $soalAll->pluck('id')->all();
+                    shuffle($soalIds);
+                    $attemptData['urutan_soal_json'] = $soalIds;
+                }
+
+                if ($lockedKuis->acak_opsi) {
+                    $opsiMap = [];
+                    foreach ($soalAll as $s) {
+                        if ($s->isPilihanGanda()) {
+                            $pIds = $s->pilihanJawaban->pluck('id')->all();
+                            shuffle($pIds);
+                            $opsiMap[$s->id] = $pIds;
+                        }
+                    }
+                    $attemptData['urutan_opsi_json'] = $opsiMap;
+                }
+            }
+
+            $hasilKuis = HasilKuis::create($attemptData);
 
             return redirect()->route('siswa.kuis.kerjakan', [$lockedKuis, $hasilKuis]);
         });
@@ -135,7 +189,7 @@ class KuisController extends Controller
 
         $sisaDetik = max(0, now()->diffInSeconds($waktuSelesaiMaks, false));
 
-        $soalList = $kuis->soal()->with('pilihanJawaban')->get();
+        $soalList = $hasilKuis->orderSoalAndPilihan($kuis->soal()->with('pilihanJawaban')->get());
         $savedJawaban = $hasilKuis->jawaban()->get()->keyBy('soal_id');
 
         return view('siswa.kuis.kerjakan', compact('kuis', 'hasilKuis', 'soalList', 'savedJawaban', 'sisaDetik', 'waktuSelesaiMaks'));

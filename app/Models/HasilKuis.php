@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class HasilKuis extends Model
 {
@@ -18,13 +19,17 @@ class HasilKuis extends Model
         'nilai',
         'mulai_at',
         'selesai_at',
+        'urutan_soal_json',
+        'urutan_opsi_json',
     ];
 
     protected $casts = [
-        'percobaan_ke' => 'integer',
-        'nilai'        => 'decimal:2',
-        'mulai_at'     => 'datetime',
-        'selesai_at'   => 'datetime',
+        'percobaan_ke'     => 'integer',
+        'nilai'            => 'decimal:2',
+        'mulai_at'         => 'datetime',
+        'selesai_at'       => 'datetime',
+        'urutan_soal_json' => 'array',
+        'urutan_opsi_json' => 'array',
     ];
 
     // ===================== RELASI =====================
@@ -65,5 +70,37 @@ class HasilKuis extends Model
     public function getSubmitDeadline(?Kuis $kuis = null): Carbon
     {
         return $this->getEffectiveDeadline($kuis)->addSeconds(self::SUBMIT_GRACE_SECONDS);
+    }
+
+    /**
+     * Terapkan urutan soal & pilihan tersimpan pada koleksi SoalKuis (jika ada).
+     * Untuk percobaan lama (urutan kosong), kembalikan urutan default tanpa error.
+     */
+    public function orderSoalAndPilihan(Collection $soalList): Collection
+    {
+        $soalOrder = is_array($this->urutan_soal_json) ? $this->urutan_soal_json : [];
+        $opsiOrderMap = is_array($this->urutan_opsi_json) ? $this->urutan_opsi_json : [];
+
+        if (!empty($soalOrder)) {
+            $posMap = array_flip(array_map('intval', $soalOrder));
+            $soalList = $soalList->sortBy(function ($soal) use ($posMap) {
+                return $posMap[(int) $soal->id] ?? PHP_INT_MAX;
+            })->values();
+        }
+
+        if (!empty($opsiOrderMap)) {
+            foreach ($soalList as $soal) {
+                $opsiOrder = $opsiOrderMap[$soal->id] ?? $opsiOrderMap[(string) $soal->id] ?? null;
+                if (is_array($opsiOrder) && !empty($opsiOrder) && $soal->relationLoaded('pilihanJawaban')) {
+                    $opsiPos = array_flip(array_map('intval', $opsiOrder));
+                    $sortedOpsi = $soal->pilihanJawaban->sortBy(function ($p) use ($opsiPos) {
+                        return $opsiPos[(int) $p->id] ?? PHP_INT_MAX;
+                    })->values();
+                    $soal->setRelation('pilihanJawaban', $sortedOpsi);
+                }
+            }
+        }
+
+        return $soalList;
     }
 }

@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Guru;
 
+use App\Models\Kuis;
 use App\Models\Pengajaran;
 use App\Support\GuruMapelContext;
+use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -31,12 +33,17 @@ class KuisRequest extends FormRequest
         return [
             'pengajaran_id'       => ['required', 'exists:pengajaran,id'],
             'jadwal_pertemuan_id' => ['nullable', 'integer', 'exists:jadwal_pertemuan,id'],
+            'jenis'               => ['nullable', 'in:kuis,ujian_uts,ujian_uas'],
             'judul'               => ['required', 'string', 'max:200'],
             'deskripsi'           => ['nullable', 'string'],
             'durasi_menit'        => ['required', 'integer', 'min:1', 'max:360'],
             'max_percobaan'       => ['required', 'integer', 'min:1', 'max:10'],
             'waktu_mulai'         => ['required', 'date'],
             'waktu_selesai'       => ['required', 'date', 'after:waktu_mulai'],
+            'acak_soal'           => ['nullable', 'boolean'],
+            'acak_opsi'           => ['nullable', 'boolean'],
+            'pakai_token'         => ['nullable', 'boolean'],
+            'token_akses'         => ['nullable', 'string', 'max:12'],
         ];
     }
 
@@ -48,6 +55,17 @@ class KuisRequest extends FormRequest
                 $this->input('pengajaran_id'),
                 $this->input('jadwal_pertemuan_id')
             );
+
+            /** @var Kuis|null $kuis */
+            $kuis = $this->route('kuis');
+            if ($kuis && $kuis->isUjianResmi() && $kuis->hasStartedAttempts()) {
+                if ($this->filled('waktu_selesai') && $kuis->waktu_selesai) {
+                    $newEnd = Carbon::parse($this->input('waktu_selesai'));
+                    if ($newEnd->lt($kuis->waktu_selesai)) {
+                        $validator->errors()->add('waktu_selesai', 'Waktu selesai ujian tidak boleh dipersingkat setelah ada siswa yang mulai mengerjakan.');
+                    }
+                }
+            }
         });
     }
 

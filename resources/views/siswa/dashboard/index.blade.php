@@ -334,7 +334,12 @@
                         @foreach ($kuisRingkas as $k)
                             <div class="list-group-item siswa-list-item py-2 d-flex justify-content-between align-items-center gap-2">
                                 <div class="min-w-0">
-                                    <div class="fw-semibold text-body text-truncate">{{ $k->judul }}</div>
+                                    <div class="d-flex align-items-center gap-1">
+                                        @if ($k->isUjianResmi())
+                                            <span class="badge bg-primary text-white flex-shrink-0">{{ $k->jenis_label }}</span>
+                                        @endif
+                                        <div class="fw-semibold text-body text-truncate">{{ $k->judul }}</div>
+                                    </div>
                                     <div class="small text-secondary">{{ $k->pengajaran?->mataPelajaran?->nama }}</div>
                                 </div>
                                 <a href="{{ route('siswa.kuis.index') }}" class="btn btn-sm btn-outline-primary flex-shrink-0">

@@ -141,6 +141,7 @@ class MapelController extends Controller
             ->get();
 
         $kuisAll = Kuis::where('pengajaran_id', $pengajaran->id)
+            ->when(Schema::hasColumn('kuis', 'is_published'), fn($q) => $q->where('is_published', true))
             ->with(['hasilKuis' => fn($q) => $q->where('siswa_id', $user->id)->orderByDesc('percobaan_ke')])
             ->withCount('soal')
             ->orderBy('waktu_mulai')

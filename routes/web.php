@@ -200,6 +200,9 @@ Route::middleware(['auth', 'role:guru'])
         Route::get('kuis/{kuis}/jawaban/{jawaban}/riwayat', [GuruKuisController::class, 'riwayatNilai'])->name('kuis.riwayat-nilai');
         Route::post('kuis/{kuis}/publish', [GuruKuisController::class, 'publish'])->name('kuis.publish');
         Route::post('kuis/{kuis}/unpublish', [GuruKuisController::class, 'unpublish'])->name('kuis.unpublish');
+        Route::post('kuis/{kuis}/terbitkan', [GuruKuisController::class, 'terbitkan'])->name('kuis.terbitkan');
+        Route::post('kuis/{kuis}/tarik', [GuruKuisController::class, 'tarik'])->name('kuis.tarik');
+        Route::post('kuis/{kuis}/regenerate-token', [GuruKuisController::class, 'regenerateToken'])->name('kuis.regenerate-token');
         Route::resource('kuis', GuruKuisController::class)->parameters(['kuis' => 'kuis'])->except(['show']);
 
         // Nilai Guru
@@ -254,8 +257,12 @@ Route::middleware(['auth', 'role:siswa'])
         Route::get('kuis', [SiswaKuisController::class, 'index'])->name('kuis.index');
         Route::post('kuis/{kuis}/mulai', [SiswaKuisController::class, 'mulai'])->name('kuis.mulai');
         Route::get('kuis/{kuis}/kerjakan/{hasilKuis}', [SiswaKuisController::class, 'kerjakan'])->name('kuis.kerjakan');
-        Route::post('kuis/{kuis}/kerjakan/{hasilKuis}/autosave', [SiswaKuisController::class, 'autosave'])->name('kuis.autosave');
-        Route::post('kuis/{kuis}/kerjakan/{hasilKuis}', [SiswaKuisController::class, 'submit'])->name('kuis.submit');
+        Route::post('kuis/{kuis}/kerjakan/{hasilKuis}/autosave', [SiswaKuisController::class, 'autosave'])
+            ->middleware('throttle:kuis-autosave')
+            ->name('kuis.autosave');
+        Route::post('kuis/{kuis}/kerjakan/{hasilKuis}', [SiswaKuisController::class, 'submit'])
+            ->middleware('throttle:kuis-submit')
+            ->name('kuis.submit');
         Route::get('kuis/{kuis}/selesai/{hasilKuis}', [SiswaKuisController::class, 'selesai'])->name('kuis.selesai');
 
         // Nilai Siswa

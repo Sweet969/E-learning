@@ -49,6 +49,79 @@
         </div>
     </div>
 
+    {{-- Bagian Ujian Resmi (UTS / UAS) --}}
+    @php
+        $ujianList = collect();
+        foreach ([$umum['kuis'] ?? collect()] as $kList) {
+            $ujianList = $ujianList->merge($kList->filter(fn($k) => $k->isUjianResmi()));
+        }
+        foreach ($pertemuanItems as $pItem) {
+            $ujianList = $ujianList->merge($pItem['kuis']->filter(fn($k) => $k->isUjianResmi()));
+        }
+    @endphp
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2 py-2 px-3">
+            <div>
+                <h3 class="card-title mb-0">Ujian Resmi (UTS / UAS)</h3>
+                <div class="text-secondary small">Ujian terstruktur yang dikelola untuk kelas ini.</div>
+            </div>
+            <a href="{{ route('guru.kuis.create', ['pengajaran_id' => $pengajaran->id, 'dari_mapel' => $pengajaran->id, 'jenis' => 'ujian_uts']) }}" class="btn btn-sm btn-primary">
+                <i class="bi bi-plus-lg me-1"></i> Buat Ujian
+            </a>
+        </div>
+        @if ($ujianList->isEmpty())
+            <div class="text-secondary small px-3 py-3">
+                Belum ada ujian UTS/UAS untuk pengajaran ini.
+            </div>
+        @else
+            <div class="list-group list-group-flush">
+                @foreach ($ujianList as $u)
+                    <div class="list-group-item guru-list-item py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="min-w-0">
+                            <div class="d-flex flex-wrap align-items-center gap-1">
+                                <span class="badge bg-primary text-white">{{ $u->jenis_label }}</span>
+                                <span class="fw-semibold text-body">{{ $u->judul }}</span>
+                                @if ($u->is_published)
+                                    <span class="badge bg-success-lt text-success">Terbit</span>
+                                @else
+                                    <span class="badge bg-warning text-dark">Belum Terbit</span>
+                                @endif
+                                @if ($u->token_akses)
+                                    <span class="badge bg-light text-dark border font-monospace">Token: {{ $u->token_akses }}</span>
+                                @endif
+                            </div>
+                            <div class="small text-secondary mt-1">
+                                {{ $u->soal_count }} Soal &bull; {{ $u->durasi_menit }} Menit
+                                @if ($u->waktu_mulai && $u->waktu_selesai)
+                                    &bull; {{ $u->waktu_mulai->locale('id')->translatedFormat('d M Y H:i') }} - {{ $u->waktu_selesai->locale('id')->translatedFormat('d M Y H:i') }} WIB
+                                @endif
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-1 flex-shrink-0 flex-wrap">
+                            @if (!$u->is_published && $u->canPublishUjian())
+                                <form action="{{ route('guru.kuis.terbitkan', $u) }}" method="POST" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-success">
+                                        <i class="bi bi-send-check me-1"></i> Terbitkan
+                                    </button>
+                                </form>
+                            @endif
+                            <a href="{{ route('guru.kuis.soal', [$u, 'dari_mapel' => $pengajaran->id]) }}" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-list-ol me-1"></i> Soal
+                            </a>
+                            <a href="{{ route('guru.kuis.hasil', $u) }}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-bar-chart me-1"></i> Hasil
+                            </a>
+                            <a href="{{ route('guru.kuis.edit', [$u, 'dari_mapel' => $pengajaran->id]) }}" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-pencil me-1"></i> Kelola
+                            </a>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </div>
+
     {{-- Bagian Materi & Tugas Umum (tertutup default) --}}
     @php
         $countUmum = $umum['materi']->count() + $umum['video']->count() + $umum['tugas']->count() + $umum['kuis']->count();

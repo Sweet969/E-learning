@@ -118,7 +118,11 @@
         @endphp
         <div class="list-group-item siswa-list-item py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
-                <span class="badge bg-success-lt text-success me-1">Kuis</span>
+                @if ($k->isUjianResmi())
+                    <span class="badge bg-primary text-white me-1">{{ $k->jenis_label }}</span>
+                @else
+                    <span class="badge bg-success-lt text-success me-1">Kuis</span>
+                @endif
                 <span class="fw-semibold text-body">{{ $k->judul }}</span>
                 <div class="small text-secondary">
                     {{ $k->soal_count }} Soal &bull; {{ $k->durasi_menit }} Menit
