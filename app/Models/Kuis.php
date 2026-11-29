@@ -13,8 +13,8 @@ class Kuis extends Model
     public const JENIS_UTS = 'ujian_uts';
     public const JENIS_UAS = 'ujian_uas';
 
-    private const TOKEN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    private const TOKEN_LENGTH = 6;
+    public const TOKEN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    public const TOKEN_LENGTH = 6;
 
     protected $table = 'kuis';
 

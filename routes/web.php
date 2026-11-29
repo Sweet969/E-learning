@@ -202,6 +202,7 @@ Route::middleware(['auth', 'role:guru'])
         Route::post('kuis/{kuis}/unpublish', [GuruKuisController::class, 'unpublish'])->name('kuis.unpublish');
         Route::post('kuis/{kuis}/terbitkan', [GuruKuisController::class, 'terbitkan'])->name('kuis.terbitkan');
         Route::post('kuis/{kuis}/tarik', [GuruKuisController::class, 'tarik'])->name('kuis.tarik');
+        Route::post('kuis/generate-token', [GuruKuisController::class, 'generateToken'])->name('kuis.generate-token');
         Route::post('kuis/{kuis}/regenerate-token', [GuruKuisController::class, 'regenerateToken'])->name('kuis.regenerate-token');
         Route::resource('kuis', GuruKuisController::class)->parameters(['kuis' => 'kuis'])->except(['show']);
 

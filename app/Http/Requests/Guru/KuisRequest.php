@@ -17,10 +17,16 @@ class KuisRequest extends FormRequest
             return false;
         }
 
+        /** @var Kuis|null $kuis */
+        $kuis = $this->route('kuis');
+        if ($kuis && (!$kuis->pengajaran || (int) $kuis->pengajaran->guru_id !== (int) auth()->id())) {
+            return false;
+        }
+
         $pengajaranId = $this->input('pengajaran_id');
         if ($pengajaranId) {
             $pengajaran = Pengajaran::find($pengajaranId);
-            if (!$pengajaran || $pengajaran->guru_id !== auth()->id()) {
+            if (!$pengajaran || (int) $pengajaran->guru_id !== (int) auth()->id()) {
                 return false;
             }
         }
@@ -28,8 +34,24 @@ class KuisRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('token_akses')) {
+            $trimmed = strtoupper(trim((string) $this->input('token_akses')));
+            $this->merge([
+                'token_akses' => $trimmed === '' ? null : $trimmed,
+            ]);
+        }
+    }
+
     public function rules(): array
     {
+        $isUjian = in_array($this->input('jenis', Kuis::JENIS_KUIS), [Kuis::JENIS_UTS, Kuis::JENIS_UAS], true);
+        $pakaiToken = $this->boolean('pakai_token', false);
+        $tokenRules = ($isUjian && $pakaiToken)
+            ? ['nullable', 'string', 'size:' . Kuis::TOKEN_LENGTH, 'regex:/^[' . Kuis::TOKEN_ALPHABET . ']{' . Kuis::TOKEN_LENGTH . '}$/']
+            : ['nullable', 'string', 'max:12'];
+
         return [
             'pengajaran_id'       => ['required', 'exists:pengajaran,id'],
             'jadwal_pertemuan_id' => ['nullable', 'integer', 'exists:jadwal_pertemuan,id'],
@@ -43,7 +65,7 @@ class KuisRequest extends FormRequest
             'acak_soal'           => ['nullable', 'boolean'],
             'acak_opsi'           => ['nullable', 'boolean'],
             'pakai_token'         => ['nullable', 'boolean'],
-            'token_akses'         => ['nullable', 'string', 'max:12'],
+            'token_akses'         => $tokenRules,
         ];
     }
 
@@ -81,6 +103,8 @@ class KuisRequest extends FormRequest
             'waktu_mulai.required' => 'Waktu kuis dimulai wajib ditentukan.',
             'waktu_selesai.required' => 'Waktu batas pengerjaan kuis wajib ditentukan.',
             'waktu_selesai.after' => 'Waktu selesai harus setelah waktu mulai.',
+            'token_akses.size' => 'Token akses harus tepat ' . Kuis::TOKEN_LENGTH . ' karakter.',
+            'token_akses.regex' => 'Token akses hanya boleh berisi huruf kapital dan angka yang diizinkan (tanpa I, O, 0, 1).',
         ];
     }
 }

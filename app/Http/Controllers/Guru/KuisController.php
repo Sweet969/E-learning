@@ -359,6 +359,13 @@ class KuisController extends Controller
         return back()->with('success', "{$kuis->jenis_label} \"{$kuis->judul}\" dikembalikan ke status Belum Terbit.");
     }
 
+    public function generateToken(Request $request)
+    {
+        return response()->json([
+            'token' => Kuis::generateRandomToken(),
+        ]);
+    }
+
     public function regenerateToken(Request $request, Kuis $kuis)
     {
         if (!$kuis->pengajaran || (int) $kuis->pengajaran->guru_id !== (int) auth()->id()) {
@@ -366,10 +373,20 @@ class KuisController extends Controller
         }
 
         if ($kuis->hasStartedAttempts()) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'message' => 'Token ujian tidak dapat diubah setelah ada siswa yang mulai mengerjakan.',
+                ], 403);
+            }
             return back()->with('error', 'Token ujian tidak dapat diubah setelah ada siswa yang mulai mengerjakan.');
         }
 
-        $kuis->update(['token_akses' => Kuis::generateRandomToken()]);
+        $newToken = Kuis::generateRandomToken();
+        $kuis->update(['token_akses' => $newToken]);
+
+        if ($request->wantsJson()) {
+            return response()->json(['token' => $newToken]);
+        }
 
         return back()->with('success', 'Token akses ujian berhasil dibuat ulang.');
     }

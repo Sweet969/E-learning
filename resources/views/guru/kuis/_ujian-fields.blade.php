@@ -88,14 +88,29 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnRegen = document.getElementById('btnRegenerateTokenClient');
     const isLocked = @json($isLocked);
     const isEdit = @json($isEdit);
+    const tokenEndpoint = @json($isEdit ? route('guru.kuis.regenerate-token', $kuis) : route('guru.kuis.generate-token'));
+    const csrfToken = @json(csrf_token());
 
-    function randomToken() {
-        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        let out = '';
-        for (let i = 0; i < 6; i++) {
-            out += chars.charAt(Math.floor(Math.random() * chars.length));
+    async function fetchServerToken() {
+        if (!tokenInput || !btnRegen) return;
+        btnRegen.disabled = true;
+        try {
+            const res = await fetch(tokenEndpoint, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (data.token) {
+                    tokenInput.value = data.token;
+                }
+            }
+        } finally {
+            btnRegen.disabled = false;
         }
-        return out;
     }
 
     function syncJenisUI(fromChange) {
@@ -112,7 +127,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (fromChange && isUjian && !isEdit && pakaiToken) {
             pakaiToken.checked = true;
             if (tokenInput && tokenInput.value.trim() === '') {
-                tokenInput.value = randomToken();
+                fetchServerToken();
             }
         }
         syncTokenUI();
@@ -130,9 +145,7 @@ document.addEventListener('DOMContentLoaded', function () {
             pakaiToken.addEventListener('change', syncTokenUI);
         }
         if (btnRegen && tokenInput) {
-            btnRegen.addEventListener('click', function () {
-                tokenInput.value = randomToken();
-            });
+            btnRegen.addEventListener('click', fetchServerToken);
         }
     }
 });
