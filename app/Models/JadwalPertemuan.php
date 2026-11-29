@@ -69,6 +69,25 @@ class JadwalPertemuan extends Model
         return $this->status_konfirmasi === self::STATUS_DIBATALKAN;
     }
 
+    public function countBoundContent(): int
+    {
+        return Materi::where('jadwal_pertemuan_id', $this->id)->count()
+            + VideoPembelajaran::where('jadwal_pertemuan_id', $this->id)->count()
+            + Tugas::where('jadwal_pertemuan_id', $this->id)->count()
+            + Kuis::where('jadwal_pertemuan_id', $this->id)->count();
+    }
+
+    public function detachBoundContent(): int
+    {
+        $moved = 0;
+        $moved += Materi::where('jadwal_pertemuan_id', $this->id)->update(['jadwal_pertemuan_id' => null]);
+        $moved += VideoPembelajaran::where('jadwal_pertemuan_id', $this->id)->update(['jadwal_pertemuan_id' => null]);
+        $moved += Tugas::where('jadwal_pertemuan_id', $this->id)->update(['jadwal_pertemuan_id' => null]);
+        $moved += Kuis::where('jadwal_pertemuan_id', $this->id)->update(['jadwal_pertemuan_id' => null]);
+
+        return $moved;
+    }
+
     /**
      * Dapatkan batas akhir toleransi pengisian/pengubahan absensi oleh guru.
      * Dihitung dari waktu selesai jadwal ditambah toleransi dinamis dari Pengaturan (default 12 jam WIB).

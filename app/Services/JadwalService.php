@@ -2,9 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\Absensi;
 use App\Models\JadwalPertemuan;
+use App\Models\Kuis;
+use App\Models\Materi;
 use App\Models\Pengajaran;
 use App\Models\PolaJadwal;
+use App\Models\Tugas;
+use App\Models\VideoPembelajaran;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -24,19 +29,101 @@ class JadwalService
 
     /**
      * Generate jadwal pertemuan berulang mingguan dari sebuah pola jadwal.
-     * Pertemuan baru yang dihasilkan selalu berstatus DRAFT.
      *
      * @param PolaJadwal $pola
-     * @return int Jumlah pertemuan draft baru yang berhasil digenerate
+     * @param bool $langsungKonfirmasi Jika true, pertemuan baru langsung berstatus dikonfirmasi; default false (draft).
+     * @return int Jumlah pertemuan baru yang berhasil digenerate
      */
-    public function generateFromPola(PolaJadwal $pola): int
+    public function generateFromPola(PolaJadwal $pola, bool $langsungKonfirmasi = false): int
+    {
+        return $this->executePatternSync($pola, $langsungKonfirmasi, false)['created'];
+    }
+
+    /**
+     * Generate jadwal pertemuan beserta ringkasan jumlah bentrok yang dilewati.
+     *
+     * @return array{created: int, updated: int, skipped_conflict: int, preserved: int}
+     */
+    public function generateFromPolaWithStats(PolaJadwal $pola, bool $langsungKonfirmasi = false): array
+    {
+        return $this->executePatternSync($pola, $langsungKonfirmasi, false);
+    }
+
+    /**
+     * Sinkronkan pertemuan MENDATANG yang masih kosong (tanpa absensi & tanpa konten) dari pola jadwal.
+     *
+     * @return array{created: int, updated: int, skipped_conflict: int, preserved: int}
+     */
+    public function syncFromPola(PolaJadwal $pola, bool $langsungKonfirmasi = true): array
+    {
+        return $this->executePatternSync($pola, $langsungKonfirmasi, true);
+    }
+
+    /**
+     * Hitung perkiraan jumlah tanggal pertemuan yang cocok dengan rentang pola.
+     */
+    public function countExpectedDates(PolaJadwal $pola): int
     {
         $targetDay = self::$dayMap[strtolower($pola->hari)] ?? null;
         if ($targetDay === null) {
             return 0;
         }
 
-        return DB::transaction(function () use ($pola, $targetDay) {
+        $ta = $pola->pengajaran?->tahunAjaran;
+        [$startDate, $endDate] = $this->resolveEffectiveDateRange($pola, $ta);
+        if ($startDate->gt($endDate)) {
+            return 0;
+        }
+
+        $currentDate = $startDate->copy();
+        if ($currentDate->dayOfWeek !== $targetDay) {
+            $currentDate->next($targetDay);
+        }
+
+        $count = 0;
+        while ($currentDate->lessThanOrEqualTo($endDate)) {
+            $count++;
+            $currentDate->addWeek();
+        }
+
+        return $count;
+    }
+
+    private function resolveEffectiveDateRange(PolaJadwal $pola, $ta): array
+    {
+        $startDate = Carbon::parse($pola->tanggal_mulai);
+        $endDate   = Carbon::parse($pola->tanggal_selesai);
+
+        if ($ta) {
+            if ($ta->tanggal_mulai) {
+                $taStart = Carbon::parse($ta->tanggal_mulai);
+                if ($startDate->lt($taStart)) {
+                    $startDate = $taStart->copy();
+                }
+            }
+            if ($ta->tanggal_selesai) {
+                $taEnd = Carbon::parse($ta->tanggal_selesai);
+                if ($endDate->gt($taEnd)) {
+                    $endDate = $taEnd->copy();
+                }
+            }
+        }
+
+        return [$startDate, $endDate];
+    }
+
+    /**
+     * @return array{created: int, updated: int, skipped_conflict: int, preserved: int}
+     */
+    private function executePatternSync(PolaJadwal $pola, bool $langsungKonfirmasi, bool $syncMode): array
+    {
+        $emptyStats = ['created' => 0, 'updated' => 0, 'skipped_conflict' => 0, 'preserved' => 0];
+        $targetDay = self::$dayMap[strtolower($pola->hari)] ?? null;
+        if ($targetDay === null) {
+            return $emptyStats;
+        }
+
+        return DB::transaction(function () use ($pola, $targetDay, $langsungKonfirmasi, $syncMode, $emptyStats) {
             // 1. Ambil data induk pengajaran
             $pengajaran = Pengajaran::with('tahunAjaran')->where('id', $pola->pengajaran_id)->firstOrFail();
             $ta = $pengajaran->tahunAjaran;
@@ -55,27 +142,9 @@ class JadwalService
             // 3. Kunci pola jadwal
             $lockedPola = PolaJadwal::where('id', $pola->id)->lockForUpdate()->firstOrFail();
 
-            $startDate = Carbon::parse($lockedPola->tanggal_mulai);
-            $endDate   = Carbon::parse($lockedPola->tanggal_selesai);
-
-            // Batasi rentang tanggal efektif agar berada dalam periode tahun ajaran yang berlaku
-            if ($ta) {
-                if ($ta->tanggal_mulai) {
-                    $taStart = Carbon::parse($ta->tanggal_mulai);
-                    if ($startDate->lt($taStart)) {
-                        $startDate = $taStart->copy();
-                    }
-                }
-                if ($ta->tanggal_selesai) {
-                    $taEnd = Carbon::parse($ta->tanggal_selesai);
-                    if ($endDate->gt($taEnd)) {
-                        $endDate = $taEnd->copy();
-                    }
-                }
-            }
-
+            [$startDate, $endDate] = $this->resolveEffectiveDateRange($lockedPola, $ta);
             if ($startDate->gt($endDate)) {
-                return 0;
+                return $emptyStats;
             }
 
             // Cari tanggal pertama yang cocok dengan hari pola
@@ -90,32 +159,55 @@ class JadwalService
                 ->lockForUpdate()
                 ->get();
 
+            $existingIds = $existingJadwals->pluck('id')->all();
+            $absensiJadwalIds = empty($existingIds)
+                ? []
+                : Absensi::whereIn('jadwal_pertemuan_id', $existingIds)->distinct()->pluck('jadwal_pertemuan_id')->all();
+
+            $contentJadwalIds = [];
+            if ($syncMode && !empty($existingIds)) {
+                $contentJadwalIds = array_unique(array_merge(
+                    Materi::whereIn('jadwal_pertemuan_id', $existingIds)->pluck('jadwal_pertemuan_id')->all(),
+                    VideoPembelajaran::whereIn('jadwal_pertemuan_id', $existingIds)->pluck('jadwal_pertemuan_id')->all(),
+                    Tugas::whereIn('jadwal_pertemuan_id', $existingIds)->pluck('jadwal_pertemuan_id')->all(),
+                    Kuis::whereIn('jadwal_pertemuan_id', $existingIds)->pluck('jadwal_pertemuan_id')->all()
+                ));
+            }
+
+            $nowWib = Carbon::now('Asia/Jakarta');
+            $todayStr = $nowWib->toDateString();
+            $nowTimeStr = $nowWib->format('H:i:s');
+
             $usedNumbers = $existingJadwals->pluck('pertemuan_ke')->all();
-            $createdCount = 0;
+            $stats = $emptyStats;
             $nextPertemuan = 1;
+            $targetStatus = $langsungKonfirmasi ? JadwalPertemuan::STATUS_DIKONFIRMASI : JadwalPertemuan::STATUS_DRAFT;
 
             while ($currentDate->lessThanOrEqualTo($endDate)) {
                 $tanggalStr = $currentDate->format('Y-m-d');
-
-                // Filter pertemuan eksisting pada tanggal ini
                 $meetingsOnDate = $existingJadwals->filter(fn($j) => $j->tanggal->format('Y-m-d') === $tanggalStr);
-
-                // Cek apakah sudah ada pertemuan yang berasal DARI POLA INI
                 $polaMeeting = $meetingsOnDate->firstWhere('pola_jadwal_id', $lockedPola->id);
 
-                if ($polaMeeting) {
-                    // Pertemuan dari pola ini sudah ada
-                    // A. Jika sudah dikonfirmasi atau sudah memiliki absensi: JANGAN UBAH (Preservasi total)
-                    if ($polaMeeting->isDikonfirmasi() || $polaMeeting->absensi()->exists()) {
-                        $currentDate->addWeek();
-                        continue;
-                    }
+                $isUpcomingDate = $tanggalStr > $todayStr
+                    || ($tanggalStr === $todayStr && $lockedPola->jam_mulai > $nowTimeStr);
 
-                    // B. Jika masih draft dan belum ada absensi: sesuaikan waktu jika pola berubah
-                    if ($polaMeeting->isDraft()) {
+                if ($polaMeeting) {
+                    $hasAbsensi = in_array($polaMeeting->id, $absensiJadwalIds, true);
+                    $hasContent = in_array($polaMeeting->id, $contentJadwalIds, true);
+
+                    if ($syncMode) {
+                        $mDate = $polaMeeting->tanggal->format('Y-m-d');
+                        $isUpcomingMeeting = $mDate > $todayStr
+                            || ($mDate === $todayStr && $polaMeeting->jam_mulai > $nowTimeStr);
+
+                        if (!$isUpcomingMeeting || $polaMeeting->isDibatalkan() || $hasAbsensi || $hasContent) {
+                            $stats['preserved']++;
+                            $currentDate->addWeek();
+                            continue;
+                        }
+
                         $timeChanged = ($polaMeeting->jam_mulai !== $lockedPola->jam_mulai || $polaMeeting->jam_selesai !== $lockedPola->jam_selesai);
                         if ($timeChanged) {
-                            // Validasi bentrok sebelum menerapkan perubahan jam pada draft
                             $conflict = $this->validateConflict(
                                 $lockedPola->pengajaran_id,
                                 $tanggalStr,
@@ -124,18 +216,54 @@ class JadwalService
                                 $polaMeeting->id
                             );
 
-                            if (!$conflict) {
+                            if ($conflict) {
+                                $stats['skipped_conflict']++;
+                            } else {
                                 $polaMeeting->update([
                                     'jam_mulai'   => $lockedPola->jam_mulai,
                                     'jam_selesai' => $lockedPola->jam_selesai,
                                 ]);
+                                $stats['updated']++;
+                            }
+                        } else {
+                            $stats['preserved']++;
+                        }
+                    } else {
+                        if ($polaMeeting->isDikonfirmasi() || $hasAbsensi) {
+                            $stats['preserved']++;
+                            $currentDate->addWeek();
+                            continue;
+                        }
+
+                        if ($polaMeeting->isDraft()) {
+                            $timeChanged = ($polaMeeting->jam_mulai !== $lockedPola->jam_mulai || $polaMeeting->jam_selesai !== $lockedPola->jam_selesai);
+                            if ($timeChanged) {
+                                $conflict = $this->validateConflict(
+                                    $lockedPola->pengajaran_id,
+                                    $tanggalStr,
+                                    $lockedPola->jam_mulai,
+                                    $lockedPola->jam_selesai,
+                                    $polaMeeting->id
+                                );
+
+                                if ($conflict) {
+                                    $stats['skipped_conflict']++;
+                                } else {
+                                    $polaMeeting->update([
+                                        'jam_mulai'   => $lockedPola->jam_mulai,
+                                        'jam_selesai' => $lockedPola->jam_selesai,
+                                    ]);
+                                    $stats['updated']++;
+                                }
                             }
                         }
                     }
                 } else {
-                    // Belum ada pertemuan untuk pola ini pada tanggal tersebut.
-                    // Periksa apakah waktu pola ini bertabrakan dengan jadwal lain yang sudah ada pada tanggal yang sama
-                    // (misalnya manual, dari pola lain, atau jadwal guru/kelas lain).
+                    if ($syncMode && !$isUpcomingDate) {
+                        $currentDate->addWeek();
+                        continue;
+                    }
+
                     $conflict = $this->validateConflict(
                         $lockedPola->pengajaran_id,
                         $tanggalStr,
@@ -143,9 +271,9 @@ class JadwalService
                         $lockedPola->jam_selesai
                     );
 
-                    // Jika tidak ada bentrok, buat draft baru!
-                    // Ini memungkinkan satu pengajaran memiliki beberapa pertemuan pada tanggal yang sama dari pola berbeda.
-                    if (!$conflict) {
+                    if ($conflict) {
+                        $stats['skipped_conflict']++;
+                    } else {
                         while (in_array($nextPertemuan, $usedNumbers, true)) {
                             $nextPertemuan++;
                         }
@@ -163,18 +291,18 @@ class JadwalService
                             'jam_selesai'       => $lockedPola->jam_selesai,
                             'topik'             => "Pertemuan {$pertemuanKe}",
                             'is_generated'      => true,
-                            'status_konfirmasi' => JadwalPertemuan::STATUS_DRAFT,
+                            'status_konfirmasi' => $targetStatus,
                         ]);
 
                         $existingJadwals->push($newJadwal);
-                        $createdCount++;
+                        $stats['created']++;
                     }
                 }
 
                 $currentDate->addWeek();
             }
 
-            return $createdCount;
+            return $stats;
         });
     }
 

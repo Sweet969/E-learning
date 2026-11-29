@@ -108,7 +108,10 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('jadwal/pola', [JadwalPertemuanController::class, 'polaIndex'])->name('jadwal.pola.index');
         Route::get('jadwal/pola/create', [JadwalPertemuanController::class, 'polaCreate'])->name('jadwal.pola.create');
         Route::post('jadwal/pola', [JadwalPertemuanController::class, 'polaStore'])->name('jadwal.pola.store');
+        Route::get('jadwal/pola/{pola}/edit', [JadwalPertemuanController::class, 'polaEdit'])->name('jadwal.pola.edit');
+        Route::put('jadwal/pola/{pola}', [JadwalPertemuanController::class, 'polaUpdate'])->name('jadwal.pola.update');
         Route::post('jadwal/pola/{pola}/generate', [JadwalPertemuanController::class, 'polaGenerate'])->name('jadwal.pola.generate');
+        Route::post('jadwal/pola/{pola}/sync', [JadwalPertemuanController::class, 'polaSync'])->name('jadwal.pola.sync');
         Route::delete('jadwal/pola/{pola}', [JadwalPertemuanController::class, 'polaDestroy'])->name('jadwal.pola.destroy');
         Route::post('jadwal/bulk-konfirmasi', [JadwalPertemuanController::class, 'bulkKonfirmasi'])->name('jadwal.bulk-konfirmasi');
         Route::post('jadwal/{jadwal}/konfirmasi', [JadwalPertemuanController::class, 'konfirmasi'])->name('jadwal.konfirmasi');
