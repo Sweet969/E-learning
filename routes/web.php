@@ -42,6 +42,21 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
+// Demo loopback-only health check
+Route::get('/_demo-health', function (\Illuminate\Http\Request $request) {
+    if (!app()->environment('demo') || !in_array($request->ip(), ['127.0.0.1', '::1'], true)) {
+        abort(404);
+    }
+    $actualDb = \Illuminate\Support\Facades\DB::selectOne('SELECT DATABASE() AS db')->db ?? null;
+
+    return response()->json([
+        'status'      => $actualDb === 'elearning_ui_stress_20261129' ? 'ok' : 'mismatch',
+        'mode'        => 'DEMO',
+        'environment' => app()->environment(),
+        'database'    => $actualDb,
+    ]);
+})->name('demo.health');
+
 // Root redirect
 Route::get('/', function () {
     if (Auth::check()) {
@@ -196,6 +211,9 @@ Route::middleware(['auth', 'role:guru'])
         Route::delete('kuis/{kuis}/soal/{soal}', [GuruKuisController::class, 'destroySoal'])->name('kuis.soal.destroy');
         Route::get('kuis/{kuis}/hasil', [GuruKuisController::class, 'hasil'])->name('kuis.hasil');
         Route::get('kuis/{kuis}/hasil/{hasilKuis}', [GuruKuisController::class, 'detailHasil'])->name('kuis.hasil.detail');
+        Route::post('kuis/{kuis}/hasil/{hasilKuis}/reset-sesi', [GuruKuisController::class, 'resetSesi'])
+            ->middleware('throttle:ujian-reset-sesi')
+            ->name('kuis.reset-sesi');
         Route::post('kuis/{kuis}/hasil/nilai/{jawaban}', [GuruKuisController::class, 'nilaiIsian'])->name('kuis.nilai.isian');
         Route::get('kuis/{kuis}/jawaban/{jawaban}/riwayat', [GuruKuisController::class, 'riwayatNilai'])->name('kuis.riwayat-nilai');
         Route::post('kuis/{kuis}/publish', [GuruKuisController::class, 'publish'])->name('kuis.publish');

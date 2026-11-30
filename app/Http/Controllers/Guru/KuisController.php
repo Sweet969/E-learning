@@ -11,12 +11,14 @@ use App\Models\JawabanKuis;
 use App\Models\Kuis;
 use App\Models\Pengajaran;
 use App\Models\PilihanJawaban;
+use App\Models\SiswaKelas;
 use App\Models\SoalKuis;
 use App\Services\KuisService;
 use App\Services\NilaiService;
 use App\Support\GuruMapelContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 class KuisController extends Controller
@@ -282,15 +284,64 @@ class KuisController extends Controller
         $nilaiTerendah = $kuis->hasilKuis()->whereNotNull('nilai')->min('nilai');
         $canPublish = $nilaiService->canPublishNilaiKuis($kuis);
 
+        $siswaStatusList = collect();
+        if ($kuis->isUjianResmi()) {
+            $hasilBySiswa = $kuis->hasilKuis()->with('jawaban')->get()->keyBy('siswa_id');
+            $siswaStatusList = SiswaKelas::with('siswa')
+                ->where('kelas_id', $kuis->pengajaran->kelas_id)
+                ->where('tahun_ajaran_id', $kuis->pengajaran->tahun_ajaran_id)
+                ->get()
+                ->filter(fn($sk) => $sk->siswa !== null)
+                ->sortBy(fn($sk) => $sk->siswa->name)
+                ->values()
+                ->map(fn($sk) => (object) [
+                    'siswa' => $sk->siswa,
+                    'hasil' => $hasilBySiswa->get($sk->siswa_id),
+                ]);
+        }
+
         return view('guru.kuis.hasil', compact(
             'kuis',
             'hasilList',
+            'siswaStatusList',
             'totalPeserta',
             'nilaiRataRata',
             'nilaiTertinggi',
             'nilaiTerendah',
             'canPublish'
         ));
+    }
+
+    public function resetSesi(Request $request, Kuis $kuis, HasilKuis $hasilKuis)
+    {
+        if (!$kuis->pengajaran || (int) $kuis->pengajaran->guru_id !== (int) auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mereset sesi ujian ini.');
+        }
+
+        if ((int) $hasilKuis->kuis_id !== (int) $kuis->id) {
+            abort(403, 'Sesi percobaan tidak berasal dari ujian ini.');
+        }
+
+        if (!$kuis->isUjianResmi()) {
+            return back()->with('error', 'Reset sesi hanya berlaku untuk ujian resmi (UTS/UAS).');
+        }
+
+        if ($hasilKuis->selesai_at !== null) {
+            return back()->with('error', 'Sesi tidak dapat direset karena percobaan siswa sudah selesai.');
+        }
+
+        if (Schema::hasColumn('hasil_kuis', 'session_token')) {
+            $hasilKuis->update(['session_token' => null]);
+        }
+
+        Log::info('Reset sesi ujian oleh guru', [
+            'guru_id'       => auth()->id(),
+            'kuis_id'       => $kuis->id,
+            'hasil_kuis_id' => $hasilKuis->id,
+            'waktu'         => now()->toIso8601String(),
+        ]);
+
+        return back()->with('success', 'Sesi ujian siswa berhasil direset. Siswa dapat melanjutkan dari perangkat atau browser baru.');
     }
 
     public function publish(Request $request, Kuis $kuis, NilaiService $nilaiService)

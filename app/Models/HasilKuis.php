@@ -21,6 +21,11 @@ class HasilKuis extends Model
         'selesai_at',
         'urutan_soal_json',
         'urutan_opsi_json',
+        'session_token',
+    ];
+
+    protected $hidden = [
+        'session_token',
     ];
 
     protected $casts = [
@@ -70,6 +75,25 @@ class HasilKuis extends Model
     public function getSubmitDeadline(?Kuis $kuis = null): Carbon
     {
         return $this->getEffectiveDeadline($kuis)->addSeconds(self::SUBMIT_GRACE_SECONDS);
+    }
+
+    public function getSessionCookieName(): string
+    {
+        return 'kuis_session_' . $this->id;
+    }
+
+    public static function generateSessionToken(): string
+    {
+        return bin2hex(random_bytes(32));
+    }
+
+    public function hasMatchingSessionToken(?string $cookieToken): bool
+    {
+        if (empty($this->session_token) || !is_string($cookieToken) || $cookieToken === '') {
+            return false;
+        }
+
+        return hash_equals($this->session_token, $cookieToken);
     }
 
     /**

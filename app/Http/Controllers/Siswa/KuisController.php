@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
+use Symfony\Component\HttpFoundation\Cookie;
 
 class KuisController extends Controller
 {
@@ -74,7 +75,7 @@ class KuisController extends Controller
             abort(429, 'Terlalu banyak percobaan token ujian. Silakan tunggu 1 menit.');
         }
 
-        return DB::transaction(function () use ($request, $kuis, $user, $rateKey) {
+        $result = DB::transaction(function () use ($request, $kuis, $user, $rateKey) {
             // Level 1 Lock: Kuis (menjaga serialisasi terhadap publikasi dan perubahan kuis)
             $lockedKuis = Kuis::where('id', $kuis->id)->lockForUpdate()->firstOrFail();
 
@@ -91,26 +92,45 @@ class KuisController extends Controller
                 if (now()->greaterThan($deadline)) {
                     app(KuisService::class)->autoScore($existingSession, [], true);
                 } else {
+                    if ($lockedKuis->isUjianResmi() && Schema::hasColumn('hasil_kuis', 'session_token')) {
+                        if ($existingSession->session_token === null) {
+                            $newToken = HasilKuis::generateSessionToken();
+                            $existingSession->update(['session_token' => $newToken]);
+                            return [
+                                'redirect' => redirect()->route('siswa.kuis.kerjakan', [$lockedKuis, $existingSession])
+                                    ->withCookie($this->buildExamSessionCookie($request, $lockedKuis, $existingSession, $newToken)),
+                            ];
+                        }
+
+                        $cookieToken = $request->cookie($existingSession->getSessionCookieName());
+                        if (!$existingSession->hasMatchingSessionToken($cookieToken)) {
+                            return [
+                                'redirect' => redirect()->route('siswa.kuis.index')
+                                    ->with('error', 'Ujian ini sedang aktif di perangkat atau browser lain. Hubungi pengawas atau guru untuk mereset sesi.'),
+                            ];
+                        }
+                    }
+
                     // Lanjutkan sesi aktif yang masih berjalan (tanpa meminta ulang token)
-                    return redirect()->route('siswa.kuis.kerjakan', [$lockedKuis, $existingSession]);
+                    return ['redirect' => redirect()->route('siswa.kuis.kerjakan', [$lockedKuis, $existingSession])];
                 }
             }
 
             if ($lockedKuis->isUjianResmi() && (!$lockedKuis->is_published || $lockedKuis->soal()->count() === 0)) {
-                return redirect()->route('siswa.kuis.index')
-                    ->with('error', 'Ujian ini belum diterbitkan atau belum memiliki soal.');
+                return ['redirect' => redirect()->route('siswa.kuis.index')
+                    ->with('error', 'Ujian ini belum diterbitkan atau belum memiliki soal.')];
             }
 
             // Validasi apakah kuis sudah dipublikasikan nilainya (tidak boleh memulai attempt baru setelah publikasi)
             if ($lockedKuis->is_nilai_published) {
-                return redirect()->route('siswa.kuis.index')
-                    ->with('error', 'Kuis ini telah selesai dan nilainya telah dipublikasikan.');
+                return ['redirect' => redirect()->route('siswa.kuis.index')
+                    ->with('error', 'Kuis ini telah selesai dan nilainya telah dipublikasikan.')];
             }
 
             // 2. Jika tidak ada sesi aktif, baru validasi kelayakan membuat percobaan baru
             if (!$lockedKuis->canAttempt($user->id)) {
-                return redirect()->route('siswa.kuis.index')
-                    ->with('error', 'Anda tidak dapat memulai kuis ini (periode kuis belum/sudah berakhir atau batas percobaan telah habis).');
+                return ['redirect' => redirect()->route('siswa.kuis.index')
+                    ->with('error', 'Anda tidak dapat memulai kuis ini (periode kuis belum/sudah berakhir atau batas percobaan telah habis).')];
             }
 
             // 3. Verifikasi token akses bila ujian bertoken
@@ -122,8 +142,8 @@ class KuisController extends Controller
                         'siswa_id' => $user->id,
                     ]);
 
-                    return redirect()->route('siswa.kuis.index')
-                        ->with('error', 'Token akses ujian salah atau belum diisi.');
+                    return ['redirect' => redirect()->route('siswa.kuis.index')
+                        ->with('error', 'Token akses ujian salah atau belum diisi.')];
                 }
                 RateLimiter::clear($rateKey);
             }
@@ -136,6 +156,10 @@ class KuisController extends Controller
                 'percobaan_ke' => $attemptNumber,
                 'mulai_at'     => now(),
             ];
+
+            if ($lockedKuis->isUjianResmi() && Schema::hasColumn('hasil_kuis', 'session_token')) {
+                $attemptData['session_token'] = HasilKuis::generateSessionToken();
+            }
 
             if (Schema::hasColumn('hasil_kuis', 'urutan_soal_json') && ($lockedKuis->acak_soal || $lockedKuis->acak_opsi)) {
                 $soalAll = $lockedKuis->soal()->with('pilihanJawaban')->get();
@@ -161,11 +185,18 @@ class KuisController extends Controller
 
             $hasilKuis = HasilKuis::create($attemptData);
 
-            return redirect()->route('siswa.kuis.kerjakan', [$lockedKuis, $hasilKuis]);
+            $redirect = redirect()->route('siswa.kuis.kerjakan', [$lockedKuis, $hasilKuis]);
+            if (!empty($attemptData['session_token'])) {
+                $redirect->withCookie($this->buildExamSessionCookie($request, $lockedKuis, $hasilKuis, $attemptData['session_token']));
+            }
+
+            return ['redirect' => $redirect];
         });
+
+        return $result['redirect'];
     }
 
-    public function kerjakan(Kuis $kuis, HasilKuis $hasilKuis)
+    public function kerjakan(Request $request, Kuis $kuis, HasilKuis $hasilKuis)
     {
         $user = auth()->user();
 
@@ -175,6 +206,12 @@ class KuisController extends Controller
 
         if ($hasilKuis->selesai_at !== null) {
             return redirect()->route('siswa.kuis.selesai', [$kuis, $hasilKuis]);
+        }
+
+        $sessionCheck = $this->ensureExamSession($request, $kuis, $hasilKuis);
+        if (!$sessionCheck['ok']) {
+            return redirect()->route('siswa.kuis.index')
+                ->with('error', 'Ujian ini sedang aktif di perangkat atau browser lain. Hubungi pengawas atau guru untuk mereset sesi.');
         }
 
         // Cek batas waktu efektif (yang lebih awal antara mulai_at + durasi dan waktu_selesai kuis)
@@ -192,7 +229,12 @@ class KuisController extends Controller
         $soalList = $hasilKuis->orderSoalAndPilihan($kuis->soal()->with('pilihanJawaban')->get());
         $savedJawaban = $hasilKuis->jawaban()->get()->keyBy('soal_id');
 
-        return view('siswa.kuis.kerjakan', compact('kuis', 'hasilKuis', 'soalList', 'savedJawaban', 'sisaDetik', 'waktuSelesaiMaks'));
+        $response = response()->view('siswa.kuis.kerjakan', compact('kuis', 'hasilKuis', 'soalList', 'savedJawaban', 'sisaDetik', 'waktuSelesaiMaks'));
+        if ($sessionCheck['cookie']) {
+            $response->withCookie($sessionCheck['cookie']);
+        }
+
+        return $response;
     }
 
     public function autosave(Request $request, Kuis $kuis, HasilKuis $hasilKuis): JsonResponse
@@ -201,6 +243,14 @@ class KuisController extends Controller
 
         if ($hasilKuis->siswa_id !== $user->id || $hasilKuis->kuis_id !== $kuis->id) {
             return response()->json(['ok' => false, 'message' => 'Akses sesi kuis tidak valid.'], 403);
+        }
+
+        $sessionCheck = $this->ensureExamSession($request, $kuis, $hasilKuis);
+        if (!$sessionCheck['ok']) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Ujian ini sedang aktif di perangkat atau browser lain. Hubungi pengawas atau guru untuk mereset sesi.',
+            ], 409);
         }
 
         $validated = $request->validate([
@@ -268,11 +318,17 @@ class KuisController extends Controller
             return response()->json(['ok' => false, 'expired' => true, 'message' => 'Waktu pengerjaan kuis telah habis.'], 422);
         }
 
-        return response()->json([
+        $response = response()->json([
             'ok'       => true,
             'soal_id'  => $soal->id,
             'saved_at' => now()->toIso8601String(),
         ]);
+
+        if ($sessionCheck['cookie']) {
+            $response->withCookie($sessionCheck['cookie']);
+        }
+
+        return $response;
     }
 
     public function submit(Request $request, Kuis $kuis, HasilKuis $hasilKuis, KuisService $kuisService)
@@ -285,6 +341,12 @@ class KuisController extends Controller
 
         if ($hasilKuis->selesai_at !== null) {
             return redirect()->route('siswa.kuis.selesai', [$kuis, $hasilKuis]);
+        }
+
+        $sessionCheck = $this->ensureExamSession($request, $kuis, $hasilKuis);
+        if (!$sessionCheck['ok']) {
+            return redirect()->route('siswa.kuis.index')
+                ->with('error', 'Ujian ini sedang aktif di perangkat atau browser lain. Hubungi pengawas atau guru untuk mereset sesi.');
         }
 
         if (now()->greaterThan($hasilKuis->getSubmitDeadline($kuis))) {
@@ -335,5 +397,61 @@ class KuisController extends Controller
             'pgBenarCount',
             'adaIsianPending'
         ));
+    }
+
+    private function buildExamSessionCookie(Request $request, Kuis $kuis, HasilKuis $hasilKuis, string $token): Cookie
+    {
+        $minutes = max(1, (int) ceil(now()->diffInSeconds($hasilKuis->getEffectiveDeadline($kuis), false) / 60) + 5);
+
+        return cookie(
+            $hasilKuis->getSessionCookieName(),
+            $token,
+            $minutes,
+            '/',
+            null,
+            $request->isSecure(),
+            true,
+            false,
+            'lax'
+        );
+    }
+
+    private function ensureExamSession(Request $request, Kuis $kuis, HasilKuis $hasilKuis): array
+    {
+        if (!$kuis->isUjianResmi() || !Schema::hasColumn('hasil_kuis', 'session_token')) {
+            return ['ok' => true, 'cookie' => null];
+        }
+
+        if ($hasilKuis->session_token === null) {
+            $boundToken = DB::transaction(function () use ($hasilKuis) {
+                $locked = HasilKuis::where('id', $hasilKuis->id)->lockForUpdate()->first();
+                if (!$locked) {
+                    return null;
+                }
+                if ($locked->session_token === null) {
+                    $newToken = HasilKuis::generateSessionToken();
+                    $locked->update(['session_token' => $newToken]);
+                    return $newToken;
+                }
+                return false;
+            });
+
+            if (is_string($boundToken)) {
+                $hasilKuis->session_token = $boundToken;
+                return [
+                    'ok'     => true,
+                    'cookie' => $this->buildExamSessionCookie($request, $kuis, $hasilKuis, $boundToken),
+                ];
+            }
+
+            $hasilKuis->refresh();
+        }
+
+        $cookieToken = $request->cookie($hasilKuis->getSessionCookieName());
+        if (!$hasilKuis->hasMatchingSessionToken($cookieToken)) {
+            return ['ok' => false, 'cookie' => null];
+        }
+
+        return ['ok' => true, 'cookie' => null];
     }
 }
