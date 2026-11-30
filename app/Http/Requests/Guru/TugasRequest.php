@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Guru;
 
 use App\Models\Pengajaran;
+use App\Support\GuruMapelContext;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class TugasRequest extends FormRequest
 {
@@ -27,18 +29,30 @@ class TugasRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'pengajaran_id' => ['required', 'exists:pengajaran,id'],
-            'judul' => ['required', 'string', 'max:200'],
-            'deskripsi' => ['required', 'string'],
-            'tipe_pengumpulan' => ['required', 'in:file,teks,link_youtube'],
-            'batas_pengumpulan' => ['required', 'date'],
-            'file_soal' => [
+            'pengajaran_id'       => ['required', 'exists:pengajaran,id'],
+            'jadwal_pertemuan_id' => ['nullable', 'integer', 'exists:jadwal_pertemuan,id'],
+            'judul'               => ['required', 'string', 'max:200'],
+            'deskripsi'           => ['required', 'string'],
+            'tipe_pengumpulan'    => ['required', 'in:file,teks,link_youtube'],
+            'batas_pengumpulan'   => ['required', 'date'],
+            'file_soal'           => [
                 'nullable',
                 'file',
                 'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,rar,txt,jpg,jpeg,png',
                 'max:20480',
             ],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            GuruMapelContext::validatePertemuan(
+                $validator,
+                $this->input('pengajaran_id'),
+                $this->input('jadwal_pertemuan_id')
+            );
+        });
     }
 
     public function messages(): array

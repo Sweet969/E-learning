@@ -19,6 +19,7 @@ use App\Http\Controllers\Guru\ForumController as GuruForumController;
 use App\Http\Controllers\Guru\JadwalController as GuruJadwalController;
 use App\Http\Controllers\Guru\KuisController as GuruKuisController;
 use App\Http\Controllers\Guru\MateriController as GuruMateriController;
+use App\Http\Controllers\Guru\MapelController as GuruMapelController;
 use App\Http\Controllers\Guru\NilaiController as GuruNilaiController;
 use App\Http\Controllers\Guru\TugasController as GuruTugasController;
 use App\Http\Controllers\Guru\VideoController as GuruVideoController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\Siswa\DashboardController as SiswaDashboardController;
 use App\Http\Controllers\Siswa\ForumController as SiswaForumController;
 use App\Http\Controllers\Siswa\JadwalController as SiswaJadwalController;
 use App\Http\Controllers\Siswa\KuisController as SiswaKuisController;
+use App\Http\Controllers\Siswa\MapelController as SiswaMapelController;
 use App\Http\Controllers\Siswa\MateriController as SiswaMateriController;
 use App\Http\Controllers\Siswa\NilaiController as SiswaNilaiController;
 use App\Http\Controllers\Siswa\TugasController as SiswaTugasController;
@@ -39,6 +41,21 @@ use Illuminate\Support\Facades\Route;
 | Web Routes — E-Learning MH YASIN
 |--------------------------------------------------------------------------
 */
+
+// Demo loopback-only health check
+Route::get('/_demo-health', function (\Illuminate\Http\Request $request) {
+    if (!app()->environment('demo') || !in_array($request->ip(), ['127.0.0.1', '::1'], true)) {
+        abort(404);
+    }
+    $actualDb = \Illuminate\Support\Facades\DB::selectOne('SELECT DATABASE() AS db')->db ?? null;
+
+    return response()->json([
+        'status'      => $actualDb === 'elearning_ui_stress_20261129' ? 'ok' : 'mismatch',
+        'mode'        => 'DEMO',
+        'environment' => app()->environment(),
+        'database'    => $actualDb,
+    ]);
+})->name('demo.health');
 
 // Root redirect
 Route::get('/', function () {
@@ -106,7 +123,10 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('jadwal/pola', [JadwalPertemuanController::class, 'polaIndex'])->name('jadwal.pola.index');
         Route::get('jadwal/pola/create', [JadwalPertemuanController::class, 'polaCreate'])->name('jadwal.pola.create');
         Route::post('jadwal/pola', [JadwalPertemuanController::class, 'polaStore'])->name('jadwal.pola.store');
+        Route::get('jadwal/pola/{pola}/edit', [JadwalPertemuanController::class, 'polaEdit'])->name('jadwal.pola.edit');
+        Route::put('jadwal/pola/{pola}', [JadwalPertemuanController::class, 'polaUpdate'])->name('jadwal.pola.update');
         Route::post('jadwal/pola/{pola}/generate', [JadwalPertemuanController::class, 'polaGenerate'])->name('jadwal.pola.generate');
+        Route::post('jadwal/pola/{pola}/sync', [JadwalPertemuanController::class, 'polaSync'])->name('jadwal.pola.sync');
         Route::delete('jadwal/pola/{pola}', [JadwalPertemuanController::class, 'polaDestroy'])->name('jadwal.pola.destroy');
         Route::post('jadwal/bulk-konfirmasi', [JadwalPertemuanController::class, 'bulkKonfirmasi'])->name('jadwal.bulk-konfirmasi');
         Route::post('jadwal/{jadwal}/konfirmasi', [JadwalPertemuanController::class, 'konfirmasi'])->name('jadwal.konfirmasi');
@@ -152,6 +172,10 @@ Route::middleware(['auth', 'role:guru'])
     ->group(function () {
         Route::get('/dashboard', [GuruDashboardController::class, 'index'])->name('dashboard');
 
+        // Ruang Mapel Guru (Kelas & Mapel Saya)
+        Route::get('mapel', [GuruMapelController::class, 'index'])->name('mapel.index');
+        Route::get('mapel/{pengajaran}', [GuruMapelController::class, 'show'])->name('mapel.show');
+
         // Jadwal Mengajar Guru
         Route::get('jadwal', [GuruJadwalController::class, 'index'])->name('jadwal.index');
 
@@ -168,6 +192,7 @@ Route::middleware(['auth', 'role:guru'])
         Route::resource('materi', GuruMateriController::class)->except(['show']);
 
         // Video Pembelajaran Guru
+        Route::get('video/{video}/stream', [GuruVideoController::class, 'stream'])->name('video.stream');
         Route::resource('video', GuruVideoController::class)->except(['show']);
 
         // Tugas Guru
@@ -186,10 +211,17 @@ Route::middleware(['auth', 'role:guru'])
         Route::delete('kuis/{kuis}/soal/{soal}', [GuruKuisController::class, 'destroySoal'])->name('kuis.soal.destroy');
         Route::get('kuis/{kuis}/hasil', [GuruKuisController::class, 'hasil'])->name('kuis.hasil');
         Route::get('kuis/{kuis}/hasil/{hasilKuis}', [GuruKuisController::class, 'detailHasil'])->name('kuis.hasil.detail');
+        Route::post('kuis/{kuis}/hasil/{hasilKuis}/reset-sesi', [GuruKuisController::class, 'resetSesi'])
+            ->middleware('throttle:ujian-reset-sesi')
+            ->name('kuis.reset-sesi');
         Route::post('kuis/{kuis}/hasil/nilai/{jawaban}', [GuruKuisController::class, 'nilaiIsian'])->name('kuis.nilai.isian');
         Route::get('kuis/{kuis}/jawaban/{jawaban}/riwayat', [GuruKuisController::class, 'riwayatNilai'])->name('kuis.riwayat-nilai');
         Route::post('kuis/{kuis}/publish', [GuruKuisController::class, 'publish'])->name('kuis.publish');
         Route::post('kuis/{kuis}/unpublish', [GuruKuisController::class, 'unpublish'])->name('kuis.unpublish');
+        Route::post('kuis/{kuis}/terbitkan', [GuruKuisController::class, 'terbitkan'])->name('kuis.terbitkan');
+        Route::post('kuis/{kuis}/tarik', [GuruKuisController::class, 'tarik'])->name('kuis.tarik');
+        Route::post('kuis/generate-token', [GuruKuisController::class, 'generateToken'])->name('kuis.generate-token');
+        Route::post('kuis/{kuis}/regenerate-token', [GuruKuisController::class, 'regenerateToken'])->name('kuis.regenerate-token');
         Route::resource('kuis', GuruKuisController::class)->parameters(['kuis' => 'kuis'])->except(['show']);
 
         // Nilai Guru
@@ -215,6 +247,10 @@ Route::middleware(['auth', 'role:siswa'])
     ->group(function () {
         Route::get('/dashboard', [SiswaDashboardController::class, 'index'])->name('dashboard');
 
+        // Ruang Mapel Siswa
+        Route::get('mapel', [SiswaMapelController::class, 'index'])->name('mapel.index');
+        Route::get('mapel/{pengajaran}', [SiswaMapelController::class, 'show'])->name('mapel.show');
+
         // Jadwal Pelajaran Siswa
         Route::get('jadwal', [SiswaJadwalController::class, 'index'])->name('jadwal.index');
 
@@ -227,6 +263,7 @@ Route::middleware(['auth', 'role:siswa'])
 
         // Video Pembelajaran Siswa
         Route::get('video', [SiswaVideoController::class, 'index'])->name('video.index');
+        Route::get('video/{video}/stream', [SiswaVideoController::class, 'stream'])->name('video.stream');
 
         // Tugas Siswa
         Route::get('tugas', [SiswaTugasController::class, 'index'])->name('tugas.index');
@@ -239,7 +276,12 @@ Route::middleware(['auth', 'role:siswa'])
         Route::get('kuis', [SiswaKuisController::class, 'index'])->name('kuis.index');
         Route::post('kuis/{kuis}/mulai', [SiswaKuisController::class, 'mulai'])->name('kuis.mulai');
         Route::get('kuis/{kuis}/kerjakan/{hasilKuis}', [SiswaKuisController::class, 'kerjakan'])->name('kuis.kerjakan');
-        Route::post('kuis/{kuis}/kerjakan/{hasilKuis}', [SiswaKuisController::class, 'submit'])->name('kuis.submit');
+        Route::post('kuis/{kuis}/kerjakan/{hasilKuis}/autosave', [SiswaKuisController::class, 'autosave'])
+            ->middleware('throttle:kuis-autosave')
+            ->name('kuis.autosave');
+        Route::post('kuis/{kuis}/kerjakan/{hasilKuis}', [SiswaKuisController::class, 'submit'])
+            ->middleware('throttle:kuis-submit')
+            ->name('kuis.submit');
         Route::get('kuis/{kuis}/selesai/{hasilKuis}', [SiswaKuisController::class, 'selesai'])->name('kuis.selesai');
 
         // Nilai Siswa

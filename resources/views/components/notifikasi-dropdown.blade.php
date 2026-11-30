@@ -6,10 +6,10 @@
 @endphp
 
 <div class="nav-item dropdown d-flex me-2">
-    <a href="#" class="nav-link px-2 position-relative" id="notifDropdown" data-bs-toggle="dropdown" tabindex="-1" aria-label="Tampilkan pemberitahuan">
+    <a href="#" class="nav-link mhy-notif-trigger position-relative" id="notifDropdown" data-bs-toggle="dropdown" tabindex="-1" aria-label="Tampilkan pemberitahuan">
         <i class="bi bi-bell fs-5"></i>
         @if ($unreadCount > 0)
-            <span class="badge bg-red badge-notification badge-pill">{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
+            <span class="badge bg-danger text-white rounded-pill mhy-notif-badge">{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
         @endif
     </a>
     <div class="dropdown-menu dropdown-menu-arrow dropdown-menu-end dropdown-menu-card" aria-labelledby="notifDropdown" style="width: 340px; max-width: 90vw;">

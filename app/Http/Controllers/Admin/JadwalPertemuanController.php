@@ -285,9 +285,14 @@ class JadwalPertemuanController extends Controller
                 return 'parent_mismatch';
             }
 
-            // Periksa keberadaan absensi di dalam transaksi setelah lock diperoleh
+            // Periksa keberadaan absensi & konten di dalam transaksi setelah lock diperoleh
             if ($lockedJadwal->absensi()->exists()) {
                 return 'has_absensi';
+            }
+
+            $contentCount = $lockedJadwal->countBoundContent();
+            if ($contentCount > 0) {
+                return 'has_content:' . $contentCount;
             }
 
             $pengajaran = $currentPengajaran;
@@ -302,6 +307,11 @@ class JadwalPertemuanController extends Controller
 
         if ($result === 'has_absensi') {
             return back()->with('error', 'Jadwal pertemuan tidak dapat dihapus karena sudah memiliki data absensi siswa.');
+        }
+
+        if (str_starts_with((string) $result, 'has_content:')) {
+            $count = (int) substr((string) $result, strlen('has_content:'));
+            return back()->with('error', "Jadwal pertemuan tidak dapat dihapus karena masih memiliki {$count} konten (materi/video/tugas/kuis). Gunakan tombol Batalkan untuk membatalkan pertemuan dan memindahkan konten ke Materi & Tugas Umum.");
         }
 
         if ($result === 'not_found') {
@@ -528,11 +538,13 @@ class JadwalPertemuanController extends Controller
                 return 'has_absensi';
             }
 
+            $movedCount = $lockedJadwal->detachBoundContent();
+
             $lockedJadwal->update([
                 'status_konfirmasi' => JadwalPertemuan::STATUS_DIBATALKAN,
             ]);
 
-            return 'success';
+            return 'success:' . $movedCount;
         });
 
         if ($result === 'parent_mismatch') {
@@ -543,21 +555,31 @@ class JadwalPertemuanController extends Controller
             return back()->with('error', 'Jadwal pertemuan yang sudah memiliki data absensi siswa tidak dapat dibatalkan.');
         }
 
-        return back()->with('success', "Jadwal Pertemuan ke-{$jadwal->pertemuan_ke} berhasil dibatalkan.");
+        $movedCount = str_starts_with((string) $result, 'success:')
+            ? (int) substr((string) $result, strlen('success:'))
+            : 0;
+
+        $pesan = "Jadwal Pertemuan ke-{$jadwal->pertemuan_ke} berhasil dibatalkan.";
+        if ($movedCount > 0) {
+            $pesan .= " {$movedCount} konten dipindahkan ke Materi & Tugas Umum.";
+        }
+
+        return back()->with('success', $pesan);
     }
 
     // ==========================================
     // POLA JADWAL & GENERATE OTOMATIS
     // ==========================================
 
-    public function polaIndex(Request $request): View
+    public function polaIndex(Request $request, JadwalService $jadwalService): View
     {
         $tahunAjaranAktif = TahunAjaran::where('is_aktif', true)->first();
         $selectedTahunId = $request->get('tahun_ajaran_id', $tahunAjaranAktif?->id);
 
         $tahunAjaranList = TahunAjaran::orderBy('id', 'desc')->get();
 
-        $polaList = PolaJadwal::with(['pengajaran.kelas', 'pengajaran.mataPelajaran', 'pengajaran.guru'])
+        $polaList = PolaJadwal::with(['pengajaran.kelas', 'pengajaran.mataPelajaran', 'pengajaran.guru', 'pengajaran.tahunAjaran'])
+            ->withCount('jadwalPertemuan')
             ->when($selectedTahunId, function ($q) use ($selectedTahunId) {
                 $q->whereHas('pengajaran', fn($sub) => $sub->where('tahun_ajaran_id', $selectedTahunId));
             })
@@ -566,7 +588,11 @@ class JadwalPertemuanController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('admin.jadwal-pertemuan.pola-index', compact('polaList', 'tahunAjaranList', 'selectedTahunId'));
+        $expectedCounts = $polaList->getCollection()
+            ->mapWithKeys(fn(PolaJadwal $p) => [$p->id => $jadwalService->countExpectedDates($p)])
+            ->all();
+
+        return view('admin.jadwal-pertemuan.pola-index', compact('polaList', 'tahunAjaranList', 'selectedTahunId', 'expectedCounts'));
     }
 
     public function polaCreate(Request $request): View
@@ -588,8 +614,13 @@ class JadwalPertemuanController extends Controller
         $pesan = 'Pola jadwal mingguan berhasil disimpan.';
 
         if ($request->boolean('auto_generate')) {
-            $count = $jadwalService->generateFromPola($pola);
-            $pesan .= " Sebanyak {$count} pertemuan otomatis (status: Draft) berhasil digenerate.";
+            $langsungKonfirmasi = $request->boolean('langsung_konfirmasi');
+            $stats = $jadwalService->generateFromPolaWithStats($pola, $langsungKonfirmasi);
+            $statusLabel = $langsungKonfirmasi ? 'Dikonfirmasi' : 'Draft';
+            $pesan .= " Sebanyak {$stats['created']} pertemuan otomatis (status: {$statusLabel}) berhasil digenerate.";
+            if ($stats['skipped_conflict'] > 0) {
+                $pesan .= " {$stats['skipped_conflict']} tanggal dilewati karena bentrok jadwal.";
+            }
         }
 
         return redirect()->route('admin.jadwal.pola.index', [
@@ -597,11 +628,49 @@ class JadwalPertemuanController extends Controller
         ])->with('success', $pesan);
     }
 
-    public function polaGenerate(PolaJadwal $pola, JadwalService $jadwalService): RedirectResponse
+    public function polaEdit(PolaJadwal $pola): View
     {
-        $count = $jadwalService->generateFromPola($pola);
+        $pola->load('pengajaran.tahunAjaran');
+        $tahunAjaranId = $pola->pengajaran?->tahun_ajaran_id;
 
-        return back()->with('success', "Generate berhasil: {$count} jadwal pertemuan baru (Draft) ditambahkan.");
+        $pengajaranList = Pengajaran::with(['kelas', 'mataPelajaran', 'guru'])
+            ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
+            ->get();
+
+        return view('admin.jadwal-pertemuan.pola-edit', compact('pola', 'pengajaranList'));
+    }
+
+    public function polaUpdate(PolaJadwalRequest $request, PolaJadwal $pola): RedirectResponse
+    {
+        $pola->update($request->validated());
+
+        return redirect()->route('admin.jadwal.pola.index', [
+            'tahun_ajaran_id' => $pola->pengajaran?->tahun_ajaran_id,
+        ])->with('success', 'Pola jadwal berhasil diperbarui. Klik Sinkronkan pada baris pola untuk menyesuaikan pertemuan mendatang yang masih kosong.');
+    }
+
+    public function polaGenerate(Request $request, PolaJadwal $pola, JadwalService $jadwalService): RedirectResponse
+    {
+        $langsungKonfirmasi = $request->boolean('langsung_konfirmasi', true);
+        $stats = $jadwalService->generateFromPolaWithStats($pola, $langsungKonfirmasi);
+        $statusLabel = $langsungKonfirmasi ? 'Dikonfirmasi' : 'Draft';
+
+        $pesan = "Generate berhasil: {$stats['created']} jadwal pertemuan baru ({$statusLabel}) ditambahkan.";
+        if ($stats['skipped_conflict'] > 0) {
+            $pesan .= " {$stats['skipped_conflict']} tanggal dilewati karena bentrok jadwal.";
+        }
+
+        return back()->with('success', $pesan);
+    }
+
+    public function polaSync(Request $request, PolaJadwal $pola, JadwalService $jadwalService): RedirectResponse
+    {
+        $langsungKonfirmasi = $request->boolean('langsung_konfirmasi', true);
+        $stats = $jadwalService->syncFromPola($pola, $langsungKonfirmasi);
+
+        $pesan = "Sinkronisasi selesai: {$stats['created']} dibuat, {$stats['updated']} diubah, {$stats['skipped_conflict']} dilewati karena bentrok, {$stats['preserved']} dipertahankan.";
+
+        return back()->with('success', $pesan);
     }
 
     public function polaDestroy(PolaJadwal $pola): RedirectResponse

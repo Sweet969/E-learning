@@ -84,15 +84,28 @@
                             <div class="small text-secondary mt-1">{{ $v->pengajaran->mataPelajaran->nama }}</div>
                         </td>
                         <td>
-                            <a href="{{ $v->url_video }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">
-                                <i class="bi bi-box-arrow-up-right me-1"></i> Buka Tautan
-                            </a>
+                            @if ($v->source_type === 'file')
+                                <span class="badge bg-info-lt text-info">
+                                    <i class="bi bi-file-earmark-play me-1"></i> MP4 Lokal
+                                </span>
+                                @if ($v->original_filename)
+                                    <div class="small text-secondary text-truncate mt-1" style="max-width: 180px;">
+                                        {{ $v->original_filename }}
+                                    </div>
+                                @endif
+                            @elseif ($v->url_video)
+                                <a href="{{ $v->url_video }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-box-arrow-up-right me-1"></i> Buka Tautan
+                                </a>
+                            @endif
                         </td>
                         <td>
                             <x-action-buttons>
-                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#previewVideo{{ $v->id }}" title="Putar Video">
-                                    <i class="bi bi-play-fill"></i>
-                                </button>
+                                @if ($v->embed_url || $v->source_type === 'file')
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#previewVideo{{ $v->id }}" title="Putar Video">
+                                        <i class="bi bi-play-fill"></i>
+                                    </button>
+                                @endif
                                 <a href="{{ route('guru.video.edit', $v) }}" class="btn btn-sm btn-outline-secondary" title="Edit Video">
                                     <i class="bi bi-pencil"></i>
                                 </a>
@@ -109,9 +122,7 @@
                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                                         </div>
                                         <div class="modal-body p-0">
-                                            <div class="ratio ratio-16x9">
-                                                <iframe src="{{ $v->embed_url }}" title="{{ $v->judul }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-                                            </div>
+                                            <x-video-player :video="$v" :stream-url="route('guru.video.stream', $v)" />
                                             @if ($v->deskripsi)
                                                 <div class="p-3 text-start">
                                                     <div class="fw-semibold mb-1">Deskripsi:</div>

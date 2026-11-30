@@ -75,7 +75,12 @@
                         <tr>
                             <td class="text-secondary">{{ $loop->iteration }}</td>
                             <td>
-                                <div class="fw-semibold text-body">{{ $k->judul }}</div>
+                                <div class="d-flex flex-wrap align-items-center gap-1">
+                                    @if ($k->isUjianResmi())
+                                        <span class="badge bg-primary text-white">{{ $k->jenis_label }}</span>
+                                    @endif
+                                    <span class="fw-semibold text-body">{{ $k->judul }}</span>
+                                </div>
                                 <div class="small text-secondary">{{ $k->soal_count }} Butir Soal</div>
                             </td>
                             <td>
@@ -122,12 +127,18 @@
                                         <i class="bi bi-play-fill me-1"></i> Lanjutkan
                                     </a>
                                 @elseif ($canAttempt)
-                                    <form action="{{ route('siswa.kuis.mulai', $k) }}" method="POST" onsubmit="return confirm('Apakah Anda siap memulai kuis sekarang? Waktu pengerjaan akan langsung berjalan.')">
-                                        @csrf
-                                        <button type="submit" class="btn btn-sm btn-primary">
-                                            <i class="bi bi-pencil-square me-1"></i> Mulai Kuis
+                                    @if ($k->isUjianResmi() && !empty($k->token_akses))
+                                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modalTokenUjian{{ $k->id }}">
+                                            <i class="bi bi-key me-1"></i> Mulai {{ $k->jenis_label }}
                                         </button>
-                                    </form>
+                                    @else
+                                        <form action="{{ route('siswa.kuis.mulai', $k) }}" method="POST" onsubmit="return confirm('Apakah Anda siap memulai {{ $k->isUjianResmi() ? $k->jenis_label : 'kuis' }} sekarang? Waktu pengerjaan akan langsung berjalan.')">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-primary">
+                                                <i class="bi bi-pencil-square me-1"></i> {{ $k->isUjianResmi() ? 'Mulai ' . $k->jenis_label : 'Mulai Kuis' }}
+                                            </button>
+                                        </form>
+                                    @endif
                                 @else
                                     <button type="button" class="btn btn-sm btn-secondary" disabled>
                                         @if ($attemptCount >= $k->max_percobaan)
@@ -158,5 +169,34 @@
             </div>
         @endif
     </div>
+
+    @foreach ($kuisList as $k)
+        @php
+            $hasOngoing = $k->hasilKuis->whereNull('selesai_at')->first();
+            $canAttempt = $k->canAttempt(auth()->id());
+        @endphp
+        @if (!$hasOngoing && $canAttempt && $k->isUjianResmi() && !empty($k->token_akses))
+            <div class="modal fade text-start" id="modalTokenUjian{{ $k->id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-sm modal-dialog-centered">
+                    <form action="{{ route('siswa.kuis.mulai', $k) }}" method="POST" class="modal-content bg-white shadow">
+                        @csrf
+                        <div class="modal-header">
+                            <h5 class="modal-title fw-bold">Masukkan Token {{ $k->jenis_label }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="small text-secondary mb-2">{{ $k->judul }}</p>
+                            <label for="tokenInput{{ $k->id }}" class="form-label required">Token Akses</label>
+                            <input type="text" name="token" id="tokenInput{{ $k->id }}" class="form-control font-monospace text-uppercase" placeholder="6 karakter token" required maxlength="12" autocomplete="off">
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Mulai Ujian</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+    @endforeach
 @endif
 @endsection

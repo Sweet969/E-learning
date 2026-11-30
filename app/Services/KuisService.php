@@ -17,21 +17,37 @@ class KuisService
     /**
      * Memproses dan menilai jawaban kuis siswa dalam satu sesi percobaan.
      * Soal PG langsung dinilai (auto-score), sedangkan soal Isian masuk status antrean penilaian guru.
+     *
+     * Lock hanya pada baris HasilKuis milik sesi siswa ini (bukan baris induk Kuis)
+     * agar submit banyak siswa paralel tidak saling mengantre, sambil tetap menjamin
+     * idempotensi (tidak ada submit/penilaian ganda untuk sesi yang sama).
      */
-    public function autoScore(HasilKuis $hasilKuis, array $jawabanInputs): HasilKuis
+    public function autoScore(HasilKuis $hasilKuis, array $jawabanInputs, bool $useSavedOnly = false): HasilKuis
     {
-        return DB::transaction(function () use ($hasilKuis, $jawabanInputs) {
-            $kuis = $hasilKuis->kuis;
-
-            // LANGKAH 1 (Canonical Lock Hierarchy Level 1): Kunci Baris Induk kuis
-            if ($kuis) {
-                Kuis::where('id', $kuis->id)->lockForUpdate()->first();
-            }
-
-            // LANGKAH 2 (Canonical Lock Hierarchy Level 2): Kunci Baris Induk hasil_kuis
+        return DB::transaction(function () use ($hasilKuis, $jawabanInputs, $useSavedOnly) {
+            // Kunci HANYA baris HasilKuis sesi ini agar submit banyak siswa paralel tanpa antre di baris Kuis
             $lockedHasil = HasilKuis::where('id', $hasilKuis->id)->lockForUpdate()->firstOrFail();
 
+            // Idempotensi: jika sesi sudah selesai oleh request bersamaan sebelumnya, jangan hitung ulang
+            if ($lockedHasil->selesai_at !== null) {
+                return $lockedHasil;
+            }
+
+            $kuis = $lockedHasil->kuis;
             $soalList = $kuis->soal()->with('pilihanJawaban')->orderBy('id')->get();
+
+            if ($useSavedOnly) {
+                $savedMap = JawabanKuis::where('hasil_kuis_id', $lockedHasil->id)->get()->keyBy('soal_id');
+                $jawabanInputs = [];
+                foreach ($soalList as $soal) {
+                    $saved = $savedMap->get($soal->id);
+                    if ($saved) {
+                        $jawabanInputs[$soal->id] = $soal->isPilihanGanda()
+                            ? $saved->pilihan_id
+                            : $saved->teks_jawaban;
+                    }
+                }
+            }
 
             // LANGKAH 3 (Canonical Lock Hierarchy Level 3): Simpan / kunci jawaban_kuis
             foreach ($soalList as $soal) {

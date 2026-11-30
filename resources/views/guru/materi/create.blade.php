@@ -19,20 +19,7 @@
         <form action="{{ route('guru.materi.store') }}" method="POST" enctype="multipart/form-data">
             @csrf
             <x-form-section title="Form Unggah Materi Pembelajaran" icon="bi-cloud-arrow-up">
-                <div class="mb-3">
-                    <label for="pengajaran_id" class="form-label required">Rombel Kelas &amp; Mata Pelajaran</label>
-                    <select name="pengajaran_id" id="pengajaran_id" class="form-select @error('pengajaran_id') is-invalid @enderror" required>
-                        <option value="">-- Pilih Kelas &amp; Mapel yang Diampu --</option>
-                        @foreach ($pengajaranList as $p)
-                            <option value="{{ $p->id }}" {{ old('pengajaran_id', $selectedPengajaranId) == $p->id ? 'selected' : '' }}>
-                                Kelas {{ $p->kelas->jenjang }} {{ $p->kelas->tingkat }} - {{ $p->kelas->nama }} | {{ $p->mataPelajaran->nama }}
-                            </option>
-                        @endforeach
-                    </select>
-                    @error('pengajaran_id')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
-                </div>
+                @include('guru.mapel._context-fields', ['contextUid' => 'materi-create'])
 
                 <div class="row g-3 mb-3">
                     <div class="col-md-9">
@@ -59,7 +46,7 @@
                     @enderror
                 </div>
 
-                <div>
+                <div class="mb-3">
                     <label for="file_materi" class="form-label required">Berkas File Materi</label>
                     <input type="file" name="file_materi" id="file_materi" class="form-control @error('file_materi') is-invalid @enderror" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.rar,.txt,.jpg,.jpeg,.png" required>
                     <div class="form-hint">Format didukung: PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, ZIP, RAR, Gambar (Maks. 20 MB).</div>
@@ -68,8 +55,14 @@
                     @enderror
                 </div>
 
+                <div class="form-check form-switch">
+                    <input type="hidden" name="is_published" value="0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="is_published" name="is_published" value="1" {{ old('is_published', '1') == '1' ? 'checked' : '' }}>
+                    <label class="form-check-label" for="is_published">Terbitkan materi untuk siswa</label>
+                </div>
+
                 <x-slot:footer>
-                    <a href="{{ route('guru.materi.index') }}" class="btn btn-outline-secondary btn-sm">Batal</a>
+                    <a href="{{ !empty($dariMapelId) ? route('guru.mapel.show', $dariMapelId) : route('guru.materi.index') }}" class="btn btn-outline-secondary btn-sm">Batal</a>
                     <button type="submit" class="btn btn-primary btn-sm">
                         <i class="bi bi-cloud-arrow-up me-1"></i> Simpan &amp; Unggah Materi
                     </button>

@@ -18,6 +18,9 @@
             <div class="text-center text-secondary small mt-3">
                 {{ config('branding.footer') }}
             </div>
+            <div class="text-center mt-2">
+                @include('layouts._db-mode-indicator')
+            </div>
         </div>
     </div>
 

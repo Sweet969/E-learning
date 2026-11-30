@@ -3,17 +3,31 @@
 @section('title', 'Detail Tugas — ' . $tugas->judul)
 
 @section('page-header')
+@php
+    $fromMapelId = request()->query('from') === 'mapel' && is_numeric(request()->query('mapel_id'))
+        ? (int) request()->query('mapel_id')
+        : null;
+    $backUrl = $fromMapelId ? route('siswa.mapel.show', $fromMapelId) : route('siswa.tugas.index');
+    $backLabel = $fromMapelId ? 'Kembali ke Ruang Mapel' : 'Kembali';
+    $breadcrumbs = $fromMapelId
+        ? [
+            ['label' => 'Mapel Saya', 'url' => route('siswa.mapel.index')],
+            ['label' => $tugas->pengajaran->mataPelajaran->nama, 'url' => $backUrl],
+            ['label' => 'Detail Tugas', 'url' => ''],
+        ]
+        : [
+            ['label' => 'Tugas Saya', 'url' => route('siswa.tugas.index')],
+            ['label' => 'Detail Tugas', 'url' => ''],
+        ];
+@endphp
 <x-page-header
     title="{{ $tugas->judul }}"
     subtitle="{{ $tugas->pengajaran->mataPelajaran->nama }} • Guru: {{ $tugas->pengajaran->guru->name }}"
-    :breadcrumbs="[
-        ['label' => 'Tugas Saya', 'url' => route('siswa.tugas.index')],
-        ['label' => 'Detail Tugas', 'url' => ''],
-    ]"
+    :breadcrumbs="$breadcrumbs"
 >
     <x-slot:actions>
-        <a href="{{ route('siswa.tugas.index') }}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrow-left me-1"></i> Kembali
+        <a href="{{ $backUrl }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> {{ $backLabel }}
         </a>
     </x-slot:actions>
 </x-page-header>

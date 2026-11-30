@@ -95,77 +95,173 @@
 </div>
 
 <div class="card">
-    <div class="card-header py-2">
-        <h3 class="card-title mb-0">Daftar Sesi Percobaan Siswa</h3>
+    <div class="card-header py-2 d-flex align-items-center justify-content-between">
+        <h3 class="card-title mb-0">{{ $kuis->isUjianResmi() ? 'Status & Sesi Peserta Ujian' : 'Daftar Sesi Percobaan Siswa' }}</h3>
+        @if ($kuis->isUjianResmi())
+            <span class="badge bg-primary-lt text-primary">{{ $kuis->jenis_label }}</span>
+        @endif
     </div>
     <div class="table-responsive">
-        <table class="table table-vcenter card-table table-hover">
-            <thead>
-                <tr>
-                    <th style="width: 50px;">No</th>
-                    <th>NIS</th>
-                    <th>Nama Siswa</th>
-                    <th class="text-center">Percobaan Ke</th>
-                    <th>Mulai</th>
-                    <th>Selesai</th>
-                    <th class="text-center">Nilai Akhir</th>
-                    <th class="text-end" style="width: 150px;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($hasilList as $h)
-                    @php
-                        $pendingIsian = $h->jawaban->whereNull('poin_diperoleh')->where('teks_jawaban', '!=', null)->count();
-                    @endphp
+        @if ($kuis->isUjianResmi())
+            <table class="table table-vcenter card-table table-hover">
+                <thead>
                     <tr>
-                        <td class="text-secondary">{{ $loop->iteration + ($hasilList->currentPage() - 1) * $hasilList->perPage() }}</td>
-                        <td><span class="badge bg-light text-dark border font-monospace">{{ $h->siswa->nip_nis }}</span></td>
-                        <td class="fw-semibold text-body">{{ $h->siswa->name }}</td>
-                        <td class="text-center">
-                            <span class="badge bg-secondary-lt text-secondary">{{ $h->percobaan_ke }} / {{ $kuis->max_percobaan }}</span>
-                        </td>
-                        <td class="text-nowrap">
-                            <div class="small">{{ $h->mulai_at->locale('id')->translatedFormat('d M Y') }}</div>
-                            <div class="text-secondary small">{{ $h->mulai_at->format('H:i') }} WIB</div>
-                        </td>
-                        <td class="text-nowrap">
-                            @if ($h->selesai_at)
-                                <div class="small">{{ $h->selesai_at->locale('id')->translatedFormat('d M Y') }}</div>
-                                <div class="text-secondary small">{{ $h->selesai_at->format('H:i') }} WIB</div>
-                            @else
-                                <span class="badge bg-warning-lt text-warning">Sedang Berjalan</span>
-                            @endif
-                        </td>
-                        <td class="text-center">
-                            @if ($h->nilai !== null)
-                                <span class="badge bg-primary text-white fw-semibold px-2">{{ $h->nilai }}</span>
-                            @elseif ($pendingIsian > 0)
-                                <span class="badge bg-warning-lt text-warning">Perlu Koreksi ({{ $pendingIsian }})</span>
-                            @elseif ($h->selesai_at)
-                                <span class="badge bg-secondary-lt text-secondary">0.00</span>
-                            @else
-                                <span class="text-secondary">-</span>
-                            @endif
-                        </td>
-                        <td class="text-end">
-                            <a href="{{ route('guru.kuis.hasil.detail', [$kuis, $h]) }}" class="btn btn-sm btn-outline-primary">
-                                <i class="bi bi-card-checklist me-1"></i>
-                                {{ $pendingIsian > 0 ? 'Koreksi Isian' : 'Lihat Detail' }}
-                            </a>
-                        </td>
+                        <th style="width: 50px;">No</th>
+                        <th>NIS</th>
+                        <th>Nama Siswa</th>
+                        <th>Status</th>
+                        <th>Mulai</th>
+                        <th>Selesai</th>
+                        <th class="text-center">Nilai Akhir</th>
+                        <th class="text-end" style="width: 240px;">Aksi</th>
                     </tr>
-                @empty
+                </thead>
+                <tbody>
+                    @forelse ($siswaStatusList as $row)
+                        @php
+                            $s = $row->siswa;
+                            $h = $row->hasil;
+                            $pendingIsian = $h ? $h->jawaban->whereNull('poin_diperoleh')->where('teks_jawaban', '!=', null)->count() : 0;
+                        @endphp
+                        <tr>
+                            <td class="text-secondary">{{ $loop->iteration }}</td>
+                            <td><span class="badge bg-light text-dark border font-monospace">{{ $s->nip_nis }}</span></td>
+                            <td class="fw-semibold text-body">{{ $s->name }}</td>
+                            <td>
+                                @if (!$h)
+                                    <span class="badge bg-secondary-lt text-secondary">Belum Mulai</span>
+                                @elseif ($h->selesai_at === null)
+                                    <span class="badge bg-warning-lt text-warning">Sedang Mengerjakan</span>
+                                @else
+                                    <span class="badge bg-success-lt text-success">Selesai</span>
+                                @endif
+                            </td>
+                            <td class="text-nowrap">
+                                @if ($h)
+                                    <div class="small">{{ $h->mulai_at->locale('id')->translatedFormat('d M Y') }}</div>
+                                    <div class="text-secondary small">{{ $h->mulai_at->format('H:i') }} WIB</div>
+                                @else
+                                    <span class="text-secondary">-</span>
+                                @endif
+                            </td>
+                            <td class="text-nowrap">
+                                @if ($h && $h->selesai_at)
+                                    <div class="small">{{ $h->selesai_at->locale('id')->translatedFormat('d M Y') }}</div>
+                                    <div class="text-secondary small">{{ $h->selesai_at->format('H:i') }} WIB</div>
+                                @elseif ($h)
+                                    <span class="text-warning small fw-medium">Aktif</span>
+                                @else
+                                    <span class="text-secondary">-</span>
+                                @endif
+                            </td>
+                            <td class="text-center">
+                                @if ($h && $h->nilai !== null)
+                                    <span class="badge bg-primary text-white fw-semibold px-2">{{ $h->nilai }}</span>
+                                @elseif ($h && $pendingIsian > 0)
+                                    <span class="badge bg-warning-lt text-warning">Perlu Koreksi ({{ $pendingIsian }})</span>
+                                @elseif ($h && $h->selesai_at)
+                                    <span class="badge bg-secondary-lt text-secondary">0.00</span>
+                                @else
+                                    <span class="text-secondary">-</span>
+                                @endif
+                            </td>
+                            <td class="text-end text-nowrap">
+                                @if ($h && $h->selesai_at === null)
+                                    <form method="POST" action="{{ route('guru.kuis.reset-sesi', [$kuis, $h]) }}" class="d-inline" onsubmit="return confirm('Reset sesi ujian untuk {{ addslashes($s->name) }}? Perangkat lama akan langsung ditolak dan perangkat baru dapat melanjutkan sisa waktu.')">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-outline-warning me-1">
+                                            <i class="bi bi-arrow-repeat me-1"></i> Reset Sesi
+                                        </button>
+                                    </form>
+                                @endif
+                                @if ($h)
+                                    <a href="{{ route('guru.kuis.hasil.detail', [$kuis, $h]) }}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-card-checklist me-1"></i>
+                                        {{ $pendingIsian > 0 ? 'Koreksi Isian' : 'Lihat Detail' }}
+                                    </a>
+                                @else
+                                    <span class="text-secondary small">-</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="8">
+                                <x-empty-state icon="bi-inbox" title="Belum ada siswa pada kelas ini." />
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        @else
+            <table class="table table-vcenter card-table table-hover">
+                <thead>
                     <tr>
-                        <td colspan="8">
-                            <x-empty-state icon="bi-inbox" title="Belum ada siswa yang mengerjakan kuis ini." />
-                        </td>
+                        <th style="width: 50px;">No</th>
+                        <th>NIS</th>
+                        <th>Nama Siswa</th>
+                        <th class="text-center">Percobaan Ke</th>
+                        <th>Mulai</th>
+                        <th>Selesai</th>
+                        <th class="text-center">Nilai Akhir</th>
+                        <th class="text-end" style="width: 150px;">Aksi</th>
                     </tr>
-                @endforelse
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @forelse ($hasilList as $h)
+                        @php
+                            $pendingIsian = $h->jawaban->whereNull('poin_diperoleh')->where('teks_jawaban', '!=', null)->count();
+                        @endphp
+                        <tr>
+                            <td class="text-secondary">{{ $loop->iteration + ($hasilList->currentPage() - 1) * $hasilList->perPage() }}</td>
+                            <td><span class="badge bg-light text-dark border font-monospace">{{ $h->siswa->nip_nis }}</span></td>
+                            <td class="fw-semibold text-body">{{ $h->siswa->name }}</td>
+                            <td class="text-center">
+                                <span class="badge bg-secondary-lt text-secondary">{{ $h->percobaan_ke }} / {{ $kuis->max_percobaan }}</span>
+                            </td>
+                            <td class="text-nowrap">
+                                <div class="small">{{ $h->mulai_at->locale('id')->translatedFormat('d M Y') }}</div>
+                                <div class="text-secondary small">{{ $h->mulai_at->format('H:i') }} WIB</div>
+                            </td>
+                            <td class="text-nowrap">
+                                @if ($h->selesai_at)
+                                    <div class="small">{{ $h->selesai_at->locale('id')->translatedFormat('d M Y') }}</div>
+                                    <div class="text-secondary small">{{ $h->selesai_at->format('H:i') }} WIB</div>
+                                @else
+                                    <span class="badge bg-warning-lt text-warning">Sedang Berjalan</span>
+                                @endif
+                            </td>
+                            <td class="text-center">
+                                @if ($h->nilai !== null)
+                                    <span class="badge bg-primary text-white fw-semibold px-2">{{ $h->nilai }}</span>
+                                @elseif ($pendingIsian > 0)
+                                    <span class="badge bg-warning-lt text-warning">Perlu Koreksi ({{ $pendingIsian }})</span>
+                                @elseif ($h->selesai_at)
+                                    <span class="badge bg-secondary-lt text-secondary">0.00</span>
+                                @else
+                                    <span class="text-secondary">-</span>
+                                @endif
+                            </td>
+                            <td class="text-end">
+                                <a href="{{ route('guru.kuis.hasil.detail', [$kuis, $h]) }}" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-card-checklist me-1"></i>
+                                    {{ $pendingIsian > 0 ? 'Koreksi Isian' : 'Lihat Detail' }}
+                                </a>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="8">
+                                <x-empty-state icon="bi-inbox" title="Belum ada siswa yang mengerjakan kuis ini." />
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        @endif
     </div>
 
-    @if ($hasilList->hasPages())
+    @if (!$kuis->isUjianResmi() && $hasilList->hasPages())
         <div class="card-footer">
             <x-pagination :paginator="$hasilList" />
         </div>

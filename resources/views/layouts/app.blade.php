@@ -12,12 +12,21 @@
 </head>
 <body class="antialiased">
     <div class="page">
+        @php
+            $currentUser = auth()->user();
+        @endphp
         <!-- Tabler Vertical Sidebar -->
         <aside class="navbar navbar-vertical navbar-expand-lg mhy-sidebar" data-bs-theme="dark">
             <div class="container-fluid">
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu" aria-controls="sidebar-menu" aria-expanded="false" aria-label="Buka navigasi">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
+                @if ($currentUser->isSiswa())
+                    <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar-siswa-offcanvas" aria-controls="sidebar-siswa-offcanvas" aria-label="Buka navigasi">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                @else
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu" aria-controls="sidebar-menu" aria-expanded="false" aria-label="Buka navigasi">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                @endif
 
                 <!-- Brand Logo MH YASIN -->
                 <div class="navbar-brand navbar-brand-autodark py-2">
@@ -31,9 +40,6 @@
                 </div>
 
                 <!-- Mobile Quick Actions (Tampil di < lg) -->
-                @php
-                    $currentUser = auth()->user();
-                @endphp
                 <div class="navbar-nav flex-row d-lg-none align-items-center gap-1">
                     <x-notifikasi-dropdown />
 
@@ -61,15 +67,28 @@
                 </div>
 
                 <!-- Menu Navigasi Role -->
-                <div class="collapse navbar-collapse" id="sidebar-menu">
-                    @if ($currentUser->isAdmin())
-                        @include('layouts._sidebar-admin')
-                    @elseif ($currentUser->isGuru())
-                        @include('layouts._sidebar-guru')
-                    @else
-                        @include('layouts._sidebar-siswa')
-                    @endif
-                </div>
+                @if ($currentUser->isSiswa())
+                    <div class="offcanvas-lg offcanvas-start mhy-sidebar-offcanvas" tabindex="-1" id="sidebar-siswa-offcanvas" aria-labelledby="sidebarSiswaLabel">
+                        <div class="offcanvas-header d-lg-none border-bottom border-white border-opacity-10">
+                            <div class="d-flex align-items-center gap-2" id="sidebarSiswaLabel">
+                                <img src="{{ asset(config('branding.logo')) }}" alt="Logo {{ config('branding.name') }}" class="mhy-logo-seal flex-shrink-0" style="width: 30px; height: 30px;">
+                                <span class="fw-bold text-white small">{{ config('branding.name') }}</span>
+                            </div>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#sidebar-siswa-offcanvas" aria-label="Tutup menu"></button>
+                        </div>
+                        <div class="offcanvas-body flex-column p-0">
+                            @include('layouts._sidebar-siswa')
+                        </div>
+                    </div>
+                @else
+                    <div class="collapse navbar-collapse" id="sidebar-menu">
+                        @if ($currentUser->isAdmin())
+                            @include('layouts._sidebar-admin')
+                        @elseif ($currentUser->isGuru())
+                            @include('layouts._sidebar-guru')
+                        @endif
+                    </div>
+                @endif
             </div>
         </aside>
 

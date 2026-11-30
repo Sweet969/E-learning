@@ -20,9 +20,10 @@ class PolaJadwalRequest extends FormRequest
             'hari'            => ['required', 'in:senin,selasa,rabu,kamis,jumat,sabtu'],
             'jam_mulai'       => ['required', 'date_format:H:i'],
             'jam_selesai'     => ['required', 'date_format:H:i', 'after:jam_mulai'],
-            'tanggal_mulai'   => ['required', 'date'],
-            'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
-            'auto_generate'   => ['nullable', 'boolean'],
+            'tanggal_mulai'       => ['required', 'date'],
+            'tanggal_selesai'     => ['required', 'date', 'after_or_equal:tanggal_mulai'],
+            'auto_generate'       => ['nullable', 'boolean'],
+            'langsung_konfirmasi' => ['nullable', 'boolean'],
         ];
     }
 

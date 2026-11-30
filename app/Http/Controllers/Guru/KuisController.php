@@ -11,10 +11,15 @@ use App\Models\JawabanKuis;
 use App\Models\Kuis;
 use App\Models\Pengajaran;
 use App\Models\PilihanJawaban;
+use App\Models\SiswaKelas;
 use App\Models\SoalKuis;
 use App\Services\KuisService;
 use App\Services\NilaiService;
+use App\Support\GuruMapelContext;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class KuisController extends Controller
 {
@@ -51,28 +56,52 @@ class KuisController extends Controller
             ->whereHas('tahunAjaran', fn($q) => $q->where('is_aktif', true))
             ->get();
 
-        $selectedPengajaranId = $request->query('pengajaran_id');
+        $context = GuruMapelContext::buildFormContext($request, $guruId, $pengajaranList, true);
 
-        return view('guru.kuis.create', compact('pengajaranList', 'selectedPengajaranId'));
+        return view('guru.kuis.create', array_merge(compact('pengajaranList'), $context));
     }
 
     public function store(KuisRequest $request)
     {
-        $kuis = Kuis::create([
-            'pengajaran_id' => $request->pengajaran_id,
-            'judul' => $request->judul,
-            'deskripsi' => $request->deskripsi,
-            'durasi_menit' => $request->durasi_menit,
-            'max_percobaan' => $request->max_percobaan,
-            'waktu_mulai' => $request->waktu_mulai,
-            'waktu_selesai' => $request->waktu_selesai,
-        ]);
+        $dariMapelId = GuruMapelContext::resolveReturnMapelId($request);
 
-        return redirect()->route('guru.kuis.soal', $kuis)
-            ->with('success', 'Kuis berhasil dibuat. Silakan tambahkan butir soal kuis.');
+        $jenis = $request->input('jenis', Kuis::JENIS_KUIS);
+        $isUjian = in_array($jenis, [Kuis::JENIS_UTS, Kuis::JENIS_UAS], true);
+
+        $data = [
+            'pengajaran_id'       => $request->pengajaran_id,
+            'jadwal_pertemuan_id' => $request->filled('jadwal_pertemuan_id') ? $request->jadwal_pertemuan_id : null,
+            'judul'               => $request->judul,
+            'deskripsi'           => $request->deskripsi,
+            'durasi_menit'        => $request->durasi_menit,
+            'max_percobaan'       => $isUjian ? 1 : $request->max_percobaan,
+            'waktu_mulai'         => $request->waktu_mulai,
+            'waktu_selesai'       => $request->waktu_selesai,
+        ];
+
+        if (Schema::hasColumn('kuis', 'jenis')) {
+            $pakaiToken = $request->boolean('pakai_token', $isUjian);
+            $rawToken = strtoupper(trim((string) $request->input('token_akses', '')));
+            $tokenAkses = ($isUjian && $pakaiToken)
+                ? ($rawToken !== '' ? $rawToken : Kuis::generateRandomToken())
+                : null;
+
+            $data['jenis'] = $jenis;
+            $data['is_published'] = !$isUjian;
+            $data['token_akses'] = $tokenAkses;
+            $data['acak_soal'] = $request->boolean('acak_soal', false);
+            $data['acak_opsi'] = $request->boolean('acak_opsi', false);
+        }
+
+        $kuis = Kuis::create($data);
+
+        $soalParams = $dariMapelId ? ['kuis' => $kuis, 'dari_mapel' => $dariMapelId] : $kuis;
+
+        return redirect()->route('guru.kuis.soal', $soalParams)
+            ->with('success', ($isUjian ? $kuis->jenis_label : 'Kuis') . ' berhasil dibuat. Silakan tambahkan butir soal.');
     }
 
-    public function edit(Kuis $kuis)
+    public function edit(Request $request, Kuis $kuis)
     {
         if ($kuis->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
@@ -84,7 +113,10 @@ class KuisController extends Controller
             ->whereHas('tahunAjaran', fn($q) => $q->where('is_aktif', true))
             ->get();
 
-        return view('guru.kuis.edit', compact('kuis', 'pengajaranList'));
+        $context = GuruMapelContext::buildFormContext($request, $guruId, $pengajaranList, false);
+        $hasStartedAttempts = $kuis->isUjianResmi() && $kuis->hasStartedAttempts();
+
+        return view('guru.kuis.edit', array_merge(compact('kuis', 'pengajaranList', 'hasStartedAttempts'), $context));
     }
 
     public function update(KuisRequest $request, Kuis $kuis)
@@ -93,48 +125,96 @@ class KuisController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
         }
 
-        $kuis->update([
-            'pengajaran_id' => $request->pengajaran_id,
-            'judul' => $request->judul,
-            'deskripsi' => $request->deskripsi,
-            'durasi_menit' => $request->durasi_menit,
-            'max_percobaan' => $request->max_percobaan,
-            'waktu_mulai' => $request->waktu_mulai,
-            'waktu_selesai' => $request->waktu_selesai,
-        ]);
+        GuruMapelContext::resolveReturnMapelId($request);
 
-        return redirect()->route('guru.kuis.index', ['pengajaran_id' => $kuis->pengajaran_id])
-            ->with('success', 'Data kuis berhasil diperbarui.');
+        $isLockedUjian = $kuis->isUjianResmi() && $kuis->hasStartedAttempts();
+
+        if ($isLockedUjian) {
+            $kuis->update([
+                'pengajaran_id'       => $kuis->pengajaran_id,
+                'jadwal_pertemuan_id' => $request->filled('jadwal_pertemuan_id') ? $request->jadwal_pertemuan_id : null,
+                'judul'               => $request->judul,
+                'deskripsi'           => $request->deskripsi,
+                'waktu_selesai'       => $request->waktu_selesai,
+            ]);
+        } else {
+            $jenis = $request->input('jenis', $kuis->jenis ?? Kuis::JENIS_KUIS);
+            $isUjian = in_array($jenis, [Kuis::JENIS_UTS, Kuis::JENIS_UAS], true);
+
+            $data = [
+                'pengajaran_id'       => $request->pengajaran_id,
+                'jadwal_pertemuan_id' => $request->filled('jadwal_pertemuan_id') ? $request->jadwal_pertemuan_id : null,
+                'judul'               => $request->judul,
+                'deskripsi'           => $request->deskripsi,
+                'durasi_menit'        => $request->durasi_menit,
+                'max_percobaan'       => $isUjian ? 1 : $request->max_percobaan,
+                'waktu_mulai'         => $request->waktu_mulai,
+                'waktu_selesai'       => $request->waktu_selesai,
+            ];
+
+            if (Schema::hasColumn('kuis', 'jenis')) {
+                $pakaiToken = $request->boolean('pakai_token', !empty($kuis->token_akses));
+                $rawToken = strtoupper(trim((string) $request->input('token_akses', '')));
+                $tokenAkses = ($isUjian && $pakaiToken)
+                    ? ($rawToken !== '' ? $rawToken : ($kuis->token_akses ?: Kuis::generateRandomToken()))
+                    : null;
+
+                $data['jenis'] = $jenis;
+                $data['token_akses'] = $tokenAkses;
+                $data['acak_soal'] = $request->boolean('acak_soal', false);
+                $data['acak_opsi'] = $request->boolean('acak_opsi', false);
+            }
+
+            $kuis->update($data);
+        }
+
+        return GuruMapelContext::redirectAfterAction(
+            $request,
+            'guru.kuis.index',
+            ['pengajaran_id' => $kuis->pengajaran_id],
+            'Data kuis berhasil diperbarui.'
+        );
     }
 
-    public function destroy(Kuis $kuis)
+    public function destroy(Request $request, Kuis $kuis)
     {
         if ($kuis->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
         }
+
+        GuruMapelContext::resolveReturnMapelId($request);
 
         $pengajaranId = $kuis->pengajaran_id;
         $kuis->delete();
 
-        return redirect()->route('guru.kuis.index', ['pengajaran_id' => $pengajaranId])
-            ->with('success', 'Kuis berhasil dihapus.');
+        return GuruMapelContext::redirectAfterAction(
+            $request,
+            'guru.kuis.index',
+            ['pengajaran_id' => $pengajaranId],
+            'Kuis berhasil dihapus.'
+        );
     }
 
-    public function soal(Kuis $kuis)
+    public function soal(Request $request, Kuis $kuis)
     {
         if ($kuis->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses untuk kuis ini.');
         }
 
+        $dariMapelId = GuruMapelContext::resolveReturnMapelId($request);
         $soalList = $kuis->soal()->with('pilihanJawaban')->get();
 
-        return view('guru.kuis.soal', compact('kuis', 'soalList'));
+        return view('guru.kuis.soal', compact('kuis', 'soalList', 'dariMapelId'));
     }
 
     public function storeSoal(SoalKuisRequest $request, Kuis $kuis)
     {
         if ($kuis->pengajaran->guru_id !== auth()->id()) {
             abort(403, 'Anda tidak memiliki hak akses.');
+        }
+
+        if ($kuis->isUjianResmi() && $kuis->hasStartedAttempts()) {
+            abort(403, 'Soal ujian tidak dapat ditambah setelah ada siswa yang mulai mengerjakan.');
         }
 
         $nextUrutan = ($kuis->soal()->max('urutan') ?? 0) + 1;
@@ -160,19 +240,29 @@ class KuisController extends Controller
             }
         }
 
-        return redirect()->route('guru.kuis.soal', $kuis)
+        $dariMapelId = GuruMapelContext::resolveReturnMapelId($request);
+        $soalParams = $dariMapelId ? ['kuis' => $kuis, 'dari_mapel' => $dariMapelId] : $kuis;
+
+        return redirect()->route('guru.kuis.soal', $soalParams)
             ->with('success', 'Butir soal kuis berhasil ditambahkan.');
     }
 
-    public function destroySoal(Kuis $kuis, SoalKuis $soal)
+    public function destroySoal(Request $request, Kuis $kuis, SoalKuis $soal)
     {
         if ($kuis->pengajaran->guru_id !== auth()->id() || $soal->kuis_id !== $kuis->id) {
             abort(403, 'Anda tidak memiliki hak akses.');
         }
 
+        if ($kuis->isUjianResmi() && $kuis->hasStartedAttempts()) {
+            abort(403, 'Soal ujian tidak dapat dihapus setelah ada siswa yang mulai mengerjakan.');
+        }
+
+        $dariMapelId = GuruMapelContext::resolveReturnMapelId($request);
         $soal->delete();
 
-        return redirect()->route('guru.kuis.soal', $kuis)
+        $soalParams = $dariMapelId ? ['kuis' => $kuis, 'dari_mapel' => $dariMapelId] : $kuis;
+
+        return redirect()->route('guru.kuis.soal', $soalParams)
             ->with('success', 'Butir soal kuis berhasil dihapus.');
     }
 
@@ -194,15 +284,64 @@ class KuisController extends Controller
         $nilaiTerendah = $kuis->hasilKuis()->whereNotNull('nilai')->min('nilai');
         $canPublish = $nilaiService->canPublishNilaiKuis($kuis);
 
+        $siswaStatusList = collect();
+        if ($kuis->isUjianResmi()) {
+            $hasilBySiswa = $kuis->hasilKuis()->with('jawaban')->get()->keyBy('siswa_id');
+            $siswaStatusList = SiswaKelas::with('siswa')
+                ->where('kelas_id', $kuis->pengajaran->kelas_id)
+                ->where('tahun_ajaran_id', $kuis->pengajaran->tahun_ajaran_id)
+                ->get()
+                ->filter(fn($sk) => $sk->siswa !== null)
+                ->sortBy(fn($sk) => $sk->siswa->name)
+                ->values()
+                ->map(fn($sk) => (object) [
+                    'siswa' => $sk->siswa,
+                    'hasil' => $hasilBySiswa->get($sk->siswa_id),
+                ]);
+        }
+
         return view('guru.kuis.hasil', compact(
             'kuis',
             'hasilList',
+            'siswaStatusList',
             'totalPeserta',
             'nilaiRataRata',
             'nilaiTertinggi',
             'nilaiTerendah',
             'canPublish'
         ));
+    }
+
+    public function resetSesi(Request $request, Kuis $kuis, HasilKuis $hasilKuis)
+    {
+        if (!$kuis->pengajaran || (int) $kuis->pengajaran->guru_id !== (int) auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mereset sesi ujian ini.');
+        }
+
+        if ((int) $hasilKuis->kuis_id !== (int) $kuis->id) {
+            abort(403, 'Sesi percobaan tidak berasal dari ujian ini.');
+        }
+
+        if (!$kuis->isUjianResmi()) {
+            return back()->with('error', 'Reset sesi hanya berlaku untuk ujian resmi (UTS/UAS).');
+        }
+
+        if ($hasilKuis->selesai_at !== null) {
+            return back()->with('error', 'Sesi tidak dapat direset karena percobaan siswa sudah selesai.');
+        }
+
+        if (Schema::hasColumn('hasil_kuis', 'session_token')) {
+            $hasilKuis->update(['session_token' => null]);
+        }
+
+        Log::info('Reset sesi ujian oleh guru', [
+            'guru_id'       => auth()->id(),
+            'kuis_id'       => $kuis->id,
+            'hasil_kuis_id' => $hasilKuis->id,
+            'waktu'         => now()->toIso8601String(),
+        ]);
+
+        return back()->with('success', 'Sesi ujian siswa berhasil direset. Siswa dapat melanjutkan dari perangkat atau browser baru.');
     }
 
     public function publish(Request $request, Kuis $kuis, NilaiService $nilaiService)
@@ -239,6 +378,68 @@ class KuisController extends Controller
         $nilaiService->unpublishNilaiKuis($kuis);
 
         return back()->with('success', 'Publikasi nilai kuis berhasil dibatalkan.');
+    }
+
+    public function terbitkan(Request $request, Kuis $kuis)
+    {
+        if (!$kuis->pengajaran || (int) $kuis->pengajaran->guru_id !== (int) auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk menerbitkan ujian ini.');
+        }
+
+        if (!$kuis->canPublishUjian()) {
+            return back()->with('error', 'Ujian belum dapat diterbitkan. Pastikan minimal terdapat 1 butir soal, durasi, serta jadwal buka-tutup terisi.');
+        }
+
+        $kuis->update(['is_published' => true]);
+
+        return back()->with('success', "{$kuis->jenis_label} \"{$kuis->judul}\" berhasil diterbitkan dan sekarang terlihat oleh siswa.");
+    }
+
+    public function tarik(Request $request, Kuis $kuis)
+    {
+        if (!$kuis->pengajaran || (int) $kuis->pengajaran->guru_id !== (int) auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk menarik ujian ini.');
+        }
+
+        if ($kuis->hasStartedAttempts()) {
+            return back()->with('error', 'Ujian tidak dapat ditarik kembali karena sudah ada siswa yang mulai mengerjakan.');
+        }
+
+        $kuis->update(['is_published' => false]);
+
+        return back()->with('success', "{$kuis->jenis_label} \"{$kuis->judul}\" dikembalikan ke status Belum Terbit.");
+    }
+
+    public function generateToken(Request $request)
+    {
+        return response()->json([
+            'token' => Kuis::generateRandomToken(),
+        ]);
+    }
+
+    public function regenerateToken(Request $request, Kuis $kuis)
+    {
+        if (!$kuis->pengajaran || (int) $kuis->pengajaran->guru_id !== (int) auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mengubah token ujian ini.');
+        }
+
+        if ($kuis->hasStartedAttempts()) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'message' => 'Token ujian tidak dapat diubah setelah ada siswa yang mulai mengerjakan.',
+                ], 403);
+            }
+            return back()->with('error', 'Token ujian tidak dapat diubah setelah ada siswa yang mulai mengerjakan.');
+        }
+
+        $newToken = Kuis::generateRandomToken();
+        $kuis->update(['token_akses' => $newToken]);
+
+        if ($request->wantsJson()) {
+            return response()->json(['token' => $newToken]);
+        }
+
+        return back()->with('success', 'Token akses ujian berhasil dibuat ulang.');
     }
 
     public function detailHasil(Kuis $kuis, HasilKuis $hasilKuis)

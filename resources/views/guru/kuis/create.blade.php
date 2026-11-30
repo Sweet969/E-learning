@@ -19,20 +19,8 @@
         <form action="{{ route('guru.kuis.store') }}" method="POST">
             @csrf
             <x-form-section title="Konfigurasi Kuis Baru" icon="bi-patch-question">
-                <div class="mb-3">
-                    <label for="pengajaran_id" class="form-label required">Rombel Kelas &amp; Mata Pelajaran</label>
-                    <select name="pengajaran_id" id="pengajaran_id" class="form-select @error('pengajaran_id') is-invalid @enderror" required>
-                        <option value="">-- Pilih Kelas &amp; Mapel yang Diampu --</option>
-                        @foreach ($pengajaranList as $p)
-                            <option value="{{ $p->id }}" {{ old('pengajaran_id', $selectedPengajaranId) == $p->id ? 'selected' : '' }}>
-                                Kelas {{ $p->kelas->jenjang }} {{ $p->kelas->tingkat }} - {{ $p->kelas->nama }} | {{ $p->mataPelajaran->nama }}
-                            </option>
-                        @endforeach
-                    </select>
-                    @error('pengajaran_id')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
-                </div>
+                @include('guru.mapel._context-fields', ['contextUid' => 'kuis-create'])
+                @include('guru.kuis._ujian-fields')
 
                 <div class="mb-3">
                     <label for="judul" class="form-label required">Judul Kuis</label>
@@ -95,7 +83,7 @@
                 </div>
 
                 <x-slot:footer>
-                    <a href="{{ route('guru.kuis.index') }}" class="btn btn-outline-secondary btn-sm">Batal</a>
+                    <a href="{{ !empty($dariMapelId) ? route('guru.mapel.show', $dariMapelId) : route('guru.kuis.index') }}" class="btn btn-outline-secondary btn-sm">Batal</a>
                     <button type="submit" class="btn btn-primary btn-sm">
                         <i class="bi bi-arrow-right-circle me-1"></i> Simpan &amp; Lanjut Buat Soal
                     </button>

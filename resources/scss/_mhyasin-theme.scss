@@ -117,3 +117,207 @@ aside.navbar-vertical.mhy-sidebar {
 .bg-danger-subtle { background-color: rgba(201, 54, 54, 0.12) !important; }
 .bg-info-subtle { background-color: rgba(2, 132, 199, 0.12) !important; }
 .bg-secondary-subtle { background-color: rgba(113, 128, 150, 0.12) !important; }
+
+// Lencana notifikasi lonceng agar tidak terpotong di tepi atas navbar/mobile header
+.mhy-notif-trigger {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0.375rem 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: visible !important;
+}
+
+.mhy-notif-badge {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    font-size: 0.65rem;
+    line-height: 1;
+    padding: 0.22rem 0.4rem;
+    min-width: 1.15rem;
+    text-align: center;
+    border: 2px solid #FFFFFF;
+}
+
+aside.navbar-vertical.mhy-sidebar .mhy-notif-badge {
+    border-color: #122C53;
+}
+
+// Offcanvas Sidebar Khusus Siswa di Layar Kecil (< lg)
+aside.navbar-vertical.mhy-sidebar .mhy-sidebar-offcanvas {
+    background-color: #122C53;
+    color: #FFFFFF;
+    width: 270px;
+
+    @media (min-width: 992px) {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: hidden;
+
+        .offcanvas-body {
+            width: 100%;
+            min-width: 0;
+        }
+    }
+}
+
+.mhy-siswa-nav {
+    width: 100%;
+
+    .nav-link {
+        max-width: calc(100% - 0.75rem);
+    }
+}
+
+@media (max-width: 991.98px) {
+    .mhy-siswa-nav .nav-link {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+    }
+}
+
+// ==========================================================================
+// DASHBOARD KHUSUS SISWA (.siswa-dashboard)
+// ==========================================================================
+.siswa-dashboard {
+    .siswa-hero-card {
+        background-color: #193B70;
+        color: #FFFFFF;
+        border: 1px solid #122C53;
+        border-left: 4px solid #D6AD32;
+        box-shadow: 0 4px 12px rgba(18, 44, 83, 0.12);
+    }
+
+    .siswa-hero-badge {
+        background-color: #D6AD32;
+        color: #122C53;
+        font-weight: 700;
+    }
+
+    .siswa-hero-title {
+        color: #FFFFFF;
+    }
+
+    .siswa-hero-meta {
+        color: rgba(255, 255, 255, 0.85);
+    }
+
+    .btn-siswa-gold {
+        background-color: #D6AD32;
+        border-color: #D6AD32;
+        color: #122C53;
+        font-weight: 700;
+        min-height: 44px;
+
+        &:hover,
+        &:focus,
+        &:active {
+            background-color: #c29b25 !important;
+            border-color: #c29b25 !important;
+            color: #122C53 !important;
+        }
+    }
+
+    .siswa-stat-card {
+        background-color: #FFFFFF;
+        border: 1px solid #E1E6EC;
+        box-shadow: 0 1px 3px rgba(18, 44, 83, 0.04);
+    }
+
+    .siswa-stat-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 0.5rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+        flex-shrink: 0;
+    }
+
+    .siswa-list-item {
+        min-height: 44px;
+    }
+
+    .siswa-pertemuan-accordion {
+        .accordion-button {
+            font-size: 0.9375rem;
+            box-shadow: none;
+
+            &::after {
+                display: none;
+            }
+        }
+
+        .siswa-pertemuan-title {
+            font-size: 0.95rem;
+            line-height: 1.35;
+        }
+    }
+
+    .siswa-accordion-chevron {
+        transition: transform 0.2s ease;
+        font-size: 0.875rem;
+    }
+
+    [aria-expanded='true'] .siswa-accordion-chevron {
+        transform: rotate(180deg);
+    }
+
+    @media (max-width: 767.98px) {
+        .btn,
+        .list-group-item-action {
+            min-height: 44px;
+        }
+    }
+}
+
+// ==========================================================================
+// RUANG MAPEL KHUSUS GURU (.guru-mapel)
+// ==========================================================================
+.guru-mapel {
+    .guru-stat-card {
+        background-color: #FFFFFF;
+        border: 1px solid #E1E6EC;
+        box-shadow: 0 1px 3px rgba(18, 44, 83, 0.04);
+    }
+
+    .guru-list-item {
+        min-height: 44px;
+    }
+
+    .guru-pertemuan-accordion {
+        .accordion-button {
+            font-size: 0.9375rem;
+            box-shadow: none;
+
+            &::after {
+                display: none;
+            }
+        }
+
+        .guru-pertemuan-title {
+            font-size: 0.95rem;
+            line-height: 1.35;
+        }
+    }
+
+    .guru-accordion-chevron {
+        transition: transform 0.2s ease;
+        font-size: 0.875rem;
+    }
+
+    [aria-expanded='true'] .guru-accordion-chevron {
+        transform: rotate(180deg);
+    }
+
+    @media (max-width: 767.98px) {
+        .btn,
+        .list-group-item-action {
+            min-height: 44px;
+        }
+    }
+}

@@ -34,11 +34,14 @@
                     <th>Guru Pengampu</th>
                     <th>Hari &amp; Jam</th>
                     <th>Rentang Periode</th>
-                    <th class="text-end" style="width: 190px;">Aksi</th>
+                    <th class="text-end" style="width: 280px;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse ($polaList as $index => $p)
+                    @php
+                        $expectedCount = $expectedCounts[$p->id] ?? 0;
+                    @endphp
                     <tr>
                         <td class="text-secondary">{{ $polaList->firstItem() + $index }}</td>
                         <td class="fw-semibold text-body">
@@ -55,15 +58,27 @@
                         </td>
                         <td class="small text-secondary">
                             {{ \Carbon\Carbon::parse($p->tanggal_mulai)->format('d/m/Y') }} s/d {{ \Carbon\Carbon::parse($p->tanggal_selesai)->format('d/m/Y') }}
+                            <div class="text-muted">({{ $p->jadwal_pertemuan_count }}/{{ $expectedCount }} pertemuan)</div>
                         </td>
                         <td>
                             <x-action-buttons>
-                                <form method="POST" action="{{ route('admin.jadwal.pola.generate', $p) }}" class="d-inline">
+                                <button type="button" class="btn btn-outline-success btn-sm"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#generateModal{{ $p->id }}"
+                                    title="Generate Jadwal Pertemuan">
+                                    <i class="bi bi-magic me-1"></i> Generate
+                                </button>
+
+                                <form method="POST" action="{{ route('admin.jadwal.pola.sync', $p) }}" class="d-inline" onsubmit="return confirm('Sinkronkan pertemuan mendatang yang masih kosong (tanpa absensi & konten) sesuai pola ini?');">
                                     @csrf
-                                    <button type="submit" class="btn btn-outline-success btn-sm" title="Generate Jadwal Pertemuan">
-                                        <i class="bi bi-magic me-1"></i> Generate
+                                    <button type="submit" class="btn btn-outline-primary btn-sm" title="Sinkronkan Pertemuan Mendatang">
+                                        <i class="bi bi-arrow-repeat me-1"></i> Sinkronkan
                                     </button>
                                 </form>
+
+                                <a href="{{ route('admin.jadwal.pola.edit', $p) }}" class="btn btn-outline-secondary btn-sm" title="Edit Pola">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
 
                                 <button type="button" class="btn btn-outline-danger btn-sm"
                                     data-bs-toggle="modal"
@@ -72,6 +87,47 @@
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </x-action-buttons>
+
+                            {{-- Modal Konfirmasi Generate --}}
+                            <div class="modal fade text-start" id="generateModal{{ $p->id }}" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title fw-bold">Generate Jadwal Pertemuan</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <p class="mb-2">
+                                                Pola <strong>{{ ucfirst($p->hari) }} {{ substr($p->jam_mulai, 0, 5) }}-{{ substr($p->jam_selesai, 0, 5) }}</strong>
+                                                untuk <strong>{{ $p->pengajaran?->mataPelajaran?->nama }}</strong> ({{ $p->pengajaran?->kelas?->nama }}) mencakup perkiraan
+                                                <strong>{{ $expectedCount }} pertemuan</strong>.
+                                            </p>
+                                            <p class="text-secondary small mb-0">
+                                                Secara default, pertemuan baru akan berstatus <strong>Dikonfirmasi</strong> (langsung terlihat oleh guru dan siswa). Tanggal yang bentrok akan dilewati.
+                                            </p>
+                                        </div>
+                                        <div class="modal-footer justify-content-between">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                                            <div class="d-flex gap-2">
+                                                <form method="POST" action="{{ route('admin.jadwal.pola.generate', $p) }}">
+                                                    @csrf
+                                                    <input type="hidden" name="langsung_konfirmasi" value="0">
+                                                    <button type="submit" class="btn btn-outline-secondary btn-sm">
+                                                        Generate sebagai Draft
+                                                    </button>
+                                                </form>
+                                                <form method="POST" action="{{ route('admin.jadwal.pola.generate', $p) }}">
+                                                    @csrf
+                                                    <input type="hidden" name="langsung_konfirmasi" value="1">
+                                                    <button type="submit" class="btn btn-success btn-sm">
+                                                        <i class="bi bi-check2-circle me-1"></i> Generate &amp; Konfirmasi
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
 
                             <x-modal-confirm
                                 id="deleteModal{{ $p->id }}"
