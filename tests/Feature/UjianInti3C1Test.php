@@ -186,19 +186,27 @@ class UjianInti3C1Test extends TestCase
         ])->assertStatus(429);
 
         // Siswa 2 dengan token benar (case-insensitive) berhasil masuk
-        $this->actingAs($f['siswa2'])->post(route('siswa.kuis.mulai', $uts), [
+        $start2 = $this->actingAs($f['siswa2'])->post(route('siswa.kuis.mulai', $uts), [
             'token' => 'abcd23',
-        ])->assertRedirect();
+        ]);
+        $start2->assertRedirect();
 
         $hasil2 = HasilKuis::where('kuis_id', $uts->id)->where('siswa_id', $f['siswa2']->id)->firstOrFail();
+        $cookieName2 = $hasil2->getSessionCookieName();
+        $cookieVal2 = $start2->getCookie($cookieName2)?->getValue() ?? '';
 
-        $kerjakanRes = $this->actingAs($f['siswa2'])->get(route('siswa.kuis.kerjakan', [$uts, $hasil2]));
+        $kerjakanRes = $this->actingAs($f['siswa2'])
+            ->withCookie($cookieName2, $cookieVal2)
+            ->get(route('siswa.kuis.kerjakan', [$uts, $hasil2]));
         $kerjakanRes->assertOk()->assertDontSee('ABCD23');
 
-        $autosaveRes = $this->actingAs($f['siswa2'])->postJson(route('siswa.kuis.autosave', [$uts, $hasil2]), [
-            'soal_id'    => $soal->id,
-            'pilihan_id' => $opsi->id,
-        ]);
+        $autosaveRes = $this->actingAs($f['siswa2'])
+            ->withCredentials()
+            ->withCookie($cookieName2, $cookieVal2)
+            ->postJson(route('siswa.kuis.autosave', [$uts, $hasil2]), [
+                'soal_id'    => $soal->id,
+                'pilihan_id' => $opsi->id,
+            ]);
         $autosaveRes->assertOk();
         $this->assertStringNotContainsString('ABCD23', $autosaveRes->getContent());
     }
@@ -289,7 +297,8 @@ class UjianInti3C1Test extends TestCase
             }
         }
 
-        $this->actingAs($f['siswa1'])->post(route('siswa.kuis.mulai', $uts))->assertRedirect();
+        $start1 = $this->actingAs($f['siswa1'])->post(route('siswa.kuis.mulai', $uts));
+        $start1->assertRedirect();
         $this->actingAs($f['siswa2'])->post(route('siswa.kuis.mulai', $uts))->assertRedirect();
 
         $hasil1 = HasilKuis::where('kuis_id', $uts->id)->where('siswa_id', $f['siswa1']->id)->firstOrFail();
@@ -299,9 +308,12 @@ class UjianInti3C1Test extends TestCase
         $this->assertCount(10, $hasil2->urutan_soal_json);
         $this->assertNotSame($hasil1->urutan_soal_json, $hasil2->urutan_soal_json);
 
+        $cookieName1 = $hasil1->getSessionCookieName();
+        $cookieVal1 = $start1->getCookie($cookieName1)?->getValue() ?? '';
+
         // Refresh berulang menghasilkan urutan HTML soal & opsi yang identik untuk siswa1
-        $html1 = $this->actingAs($f['siswa1'])->get(route('siswa.kuis.kerjakan', [$uts, $hasil1]))->assertOk()->getContent();
-        $html2 = $this->actingAs($f['siswa1'])->get(route('siswa.kuis.kerjakan', [$uts, $hasil1]))->assertOk()->getContent();
+        $html1 = $this->actingAs($f['siswa1'])->withCookie($cookieName1, $cookieVal1)->get(route('siswa.kuis.kerjakan', [$uts, $hasil1]))->assertOk()->getContent();
+        $html2 = $this->actingAs($f['siswa1'])->withCookie($cookieName1, $cookieVal1)->get(route('siswa.kuis.kerjakan', [$uts, $hasil1]))->assertOk()->getContent();
 
         preg_match_all('/PertanyaanAcak_\d+_/', $html1, $mSoal1);
         preg_match_all('/PertanyaanAcak_\d+_/', $html2, $mSoal2);
@@ -350,14 +362,19 @@ class UjianInti3C1Test extends TestCase
             'urutan_opsi_json' => null,
         ]);
 
-        $this->actingAs($f['siswa1'])->get(route('siswa.kuis.kerjakan', [$uts, $hasil]))
-            ->assertOk()
+        $kerjakanRes = $this->actingAs($f['siswa1'])->get(route('siswa.kuis.kerjakan', [$uts, $hasil]));
+        $kerjakanRes->assertOk()
             ->assertSee('Soal Lama Tanpa Urutan')
             ->assertSee('Opsi Lama');
 
-        $this->actingAs($f['siswa1'])->post(route('siswa.kuis.submit', [$uts, $hasil]), [
-            'jawaban' => [$soal->id => $opsi->id],
-        ])->assertRedirect();
+        $cookieName = $hasil->getSessionCookieName();
+        $cookieVal = $kerjakanRes->getCookie($cookieName)?->getValue() ?? '';
+
+        $this->actingAs($f['siswa1'])
+            ->withCookie($cookieName, $cookieVal)
+            ->post(route('siswa.kuis.submit', [$uts, $hasil]), [
+                'jawaban' => [$soal->id => $opsi->id],
+            ])->assertRedirect();
 
         $this->assertNotNull($hasil->fresh()->selesai_at);
     }
