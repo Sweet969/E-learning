@@ -15,6 +15,24 @@ $app = new Illuminate\Foundation\Application(
     $_ENV['APP_BASE_PATH'] ?? dirname(__DIR__)
 );
 
+if (($_SERVER['APP_ENV'] ?? $_ENV['APP_ENV'] ?? getenv('APP_ENV')) === 'demo') {
+    $demoStorage = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'storage_demo';
+    foreach ([
+        $demoStorage,
+        $demoStorage . '/app/private',
+        $demoStorage . '/app/public',
+        $demoStorage . '/framework/cache/data',
+        $demoStorage . '/framework/sessions',
+        $demoStorage . '/framework/views',
+        $demoStorage . '/logs',
+    ] as $dir) {
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+    }
+    $app->useStoragePath($demoStorage);
+}
+
 /*
 |--------------------------------------------------------------------------
 | Bind Important Interfaces

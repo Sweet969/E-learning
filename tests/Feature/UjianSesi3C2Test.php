@@ -140,7 +140,7 @@ class UjianSesi3C2Test extends TestCase
         $this->assertNotEmpty($hasil->session_token);
         $cookieName = $hasil->getSessionCookieName();
         $startRes->assertCookie($cookieName);
-        $cookieVal = $startRes->getCookie($cookieName, false)?->getValue();
+        $cookieVal = $startRes->getCookie($cookieName)?->getValue();
 
         // Dengan cookie cocok -> kerjakan & autosave sukses, dan session_token tidak bocor
         $kerjakanOk = $this->actingAs($f['siswa1'])
@@ -149,6 +149,7 @@ class UjianSesi3C2Test extends TestCase
         $kerjakanOk->assertOk()->assertDontSee($hasil->session_token);
 
         $autosaveOk = $this->actingAs($f['siswa1'])
+            ->withCredentials()
             ->withCookie($cookieName, $cookieVal)
             ->postJson(route('siswa.kuis.autosave', [$uts, $hasil]), [
                 'soal_id'    => $soal->id,
@@ -159,11 +160,13 @@ class UjianSesi3C2Test extends TestCase
 
         // Tanpa cookie atau cookie berbeda -> kerjakan, autosave (409), dan submit ditolak
         $this->actingAs($f['siswa1'])
+            ->withCookie($cookieName, '')
             ->get(route('siswa.kuis.kerjakan', [$uts, $hasil]))
             ->assertRedirect(route('siswa.kuis.index'))
             ->assertSessionHas('error');
 
         $this->actingAs($f['siswa1'])
+            ->withCredentials()
             ->withCookie($cookieName, 'token_palsu')
             ->postJson(route('siswa.kuis.autosave', [$uts, $hasil]), [
                 'soal_id'    => $soal->id,
@@ -220,10 +223,11 @@ class UjianSesi3C2Test extends TestCase
         $hasil = HasilKuis::where('kuis_id', $uts->id)->where('siswa_id', $f['siswa1']->id)->firstOrFail();
         $oldMulaiAt = $hasil->mulai_at->format('Y-m-d H:i:s');
         $cookieName = $hasil->getSessionCookieName();
-        $oldCookie = $startRes->getCookie($cookieName, false)?->getValue();
+        $oldCookie = $startRes->getCookie($cookieName)?->getValue();
 
         // Simpan jawaban sebelum reset
         $this->actingAs($f['siswa1'])
+            ->withCredentials()
             ->withCookie($cookieName, $oldCookie)
             ->postJson(route('siswa.kuis.autosave', [$uts, $hasil]), [
                 'soal_id'    => $soal->id,
@@ -247,7 +251,7 @@ class UjianSesi3C2Test extends TestCase
         $newBind = $this->actingAs($f['siswa1'])->get(route('siswa.kuis.kerjakan', [$uts, $hasil]));
         $newBind->assertOk();
         $newBind->assertCookie($cookieName);
-        $newCookie = $newBind->getCookie($cookieName, false)?->getValue();
+        $newCookie = $newBind->getCookie($cookieName)?->getValue();
         $this->assertNotSame($oldCookie, $newCookie);
 
         // Perangkat lama ditolak
