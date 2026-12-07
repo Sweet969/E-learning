@@ -12,7 +12,7 @@
             <span class="badge bg-danger text-white rounded-pill mhy-notif-badge">{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
         @endif
     </a>
-    <div class="dropdown-menu dropdown-menu-arrow dropdown-menu-end dropdown-menu-card" aria-labelledby="notifDropdown" style="width: 340px; max-width: 90vw;">
+    <div class="dropdown-menu dropdown-menu-arrow dropdown-menu-end dropdown-menu-card" data-bs-theme="light" aria-labelledby="notifDropdown" style="width: 340px; max-width: 90vw;">
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center py-2 px-3">
                 <h3 class="card-title mb-0 fs-4">Pemberitahuan</h3>

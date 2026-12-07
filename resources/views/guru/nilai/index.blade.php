@@ -19,6 +19,7 @@
 @endsection
 
 @section('content')
+<p class="small text-secondary mb-2">Angka kecil di bawah komponen adalah kontribusi berbobot. Nilai akhir dihitung dari bobot komponen yang sudah tersedia dan dinormalisasi sementara.</p>
 <x-toolbar :action="route('guru.nilai.index')">
     <div class="col-md-5">
         <label class="form-label small text-secondary mb-1">Kelas &amp; Mata Pelajaran</label>
@@ -41,11 +42,11 @@
                         <th style="width: 50px;">No</th>
                         <th>NIS</th>
                         <th>Nama Siswa</th>
-                        <th class="text-center">Rata Tugas</th>
-                        <th class="text-center">Rata Kuis</th>
-                        <th class="text-center">Harian</th>
-                        <th class="text-center">UTS</th>
-                        <th class="text-center">UAS</th>
+                        <th class="text-center">Tugas <small class="d-block text-secondary">{{ $rekapData['weights']['tugas'] ?? 20 }}%</small></th>
+                        <th class="text-center">Kuis <small class="d-block text-secondary">{{ $rekapData['weights']['kuis'] ?? 20 }}%</small></th>
+                        <th class="text-center">Harian <small class="d-block text-secondary">{{ $rekapData['weights']['harian'] ?? 20 }}%</small></th>
+                        <th class="text-center">UTS <small class="d-block text-secondary">{{ $rekapData['weights']['uts'] ?? 20 }}%</small></th>
+                        <th class="text-center">UAS <small class="d-block text-secondary">{{ $rekapData['weights']['uas'] ?? 20 }}%</small></th>
                         <th class="text-center">Nilai Akhir</th>
                         <th class="text-center">Predikat</th>
                     </tr>
@@ -70,6 +71,7 @@
                             <td class="text-center">
                                 @if (isset($scores['avg_tugas']) && $scores['avg_tugas'] !== null)
                                     <span class="badge bg-light text-dark border">{{ $scores['avg_tugas'] }}</span>
+                                    <small class="d-block text-secondary">{{ $scores['breakdown']['tugas']['weighted_contribution'] ?? '—' }} kontribusi</small>
                                 @else
                                     <span class="text-secondary small">-</span>
                                 @endif
@@ -77,16 +79,19 @@
                             <td class="text-center">
                                 @if (isset($scores['avg_kuis']) && $scores['avg_kuis'] !== null)
                                     <span class="badge bg-light text-dark border">{{ $scores['avg_kuis'] }}</span>
+                                    <small class="d-block text-secondary">{{ $scores['breakdown']['kuis']['weighted_contribution'] ?? '—' }} kontribusi</small>
                                 @else
                                     <span class="text-secondary small">-</span>
                                 @endif
                             </td>
-                            <td class="text-center">{{ $scores['harian'] ?? '-' }}</td>
-                            <td class="text-center">{{ $scores['uts'] ?? '-' }}</td>
-                            <td class="text-center">{{ $scores['uas'] ?? '-' }}</td>
+                            <td class="text-center">{{ $scores['harian'] ?? '-' }}<small class="d-block text-secondary">{{ $scores['breakdown']['harian']['weighted_contribution'] ?? '' }}</small></td>
+                            <td class="text-center">{{ $scores['uts'] ?? '-' }}<small class="d-block text-secondary">{{ $scores['breakdown']['uts']['weighted_contribution'] ?? '' }}</small></td>
+                            <td class="text-center">{{ $scores['uas'] ?? '-' }}<small class="d-block text-secondary">{{ $scores['breakdown']['uas']['weighted_contribution'] ?? '' }}</small></td>
                             <td class="text-center">
                                 @if ($akhir !== null)
                                     <span class="badge bg-primary text-white fw-semibold px-2">{{ $akhir }}</span>
+                                    <small class="d-block text-secondary">Bobot tersedia {{ $scores['weight_used'] ?? 100 }}%</small>
+                                    @if (!empty($scores['final_is_manual']))<small class="d-block text-warning">Input akhir manual</small>@endif
                                 @else
                                     <span class="text-secondary small">-</span>
                                 @endif

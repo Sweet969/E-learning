@@ -14,6 +14,11 @@
 @endsection
 
 @section('content')
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><a class="nav-link active" href="{{ route('admin.pengaturan.absensi') }}"><i class="bi bi-clock-history me-1"></i> Absensi</a></li>
+    <li class="nav-item"><a class="nav-link" href="{{ route('admin.pengaturan.penilaian') }}"><i class="bi bi-award me-1"></i> Penilaian &amp; Kuis</a></li>
+</ul>
+
 <div class="row row-cards">
     <div class="col-lg-7">
         <form method="POST" action="{{ route('admin.pengaturan.absensi.update') }}">

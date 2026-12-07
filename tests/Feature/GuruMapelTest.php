@@ -208,19 +208,19 @@ class GuruMapelTest extends TestCase
         return compact('admin', 'guruA', 'guruB', 'siswa1', 'pengajaranA', 'pengajaranB', 'pengajaranLama');
     }
 
-    public function test_guru_mapel_index_shows_own_active_subjects_summary_and_bounded_queries(): void
+    public function test_guru_jadwal_index_shows_own_active_subjects_summary_and_bounded_queries(): void
     {
         $f = $this->createFixture();
 
         DB::flushQueryLog();
         DB::enableQueryLog();
 
-        $response = $this->actingAs($f['guruA'])->get(route('guru.mapel.index'));
+        $response = $this->actingAs($f['guruA'])->get(route('guru.jadwal.index'));
         $queryCount = count(DB::getQueryLog());
         DB::disableQueryLog();
 
         $response->assertOk();
-        $response->assertSee('Kelas & Mapel Saya');
+        $response->assertSee('Kelas & Mata Pelajaran Saya');
         $response->assertSee('Matematika Guru');
         $response->assertSee('2 Siswa');
         $response->assertSee('1/2');
@@ -228,7 +228,14 @@ class GuruMapelTest extends TestCase
         $response->assertDontSee('Fisika Guru Lain');
         $response->assertDontSee('Mapel Tahun Lama');
 
-        $this->assertLessThanOrEqual(15, $queryCount, "Query count terlalu tinggi pada guru.mapel.index: {$queryCount}");
+        $this->assertLessThanOrEqual(30, $queryCount, "Query count terlalu tinggi pada guru.jadwal.index: {$queryCount}");
+    }
+
+    public function test_legacy_guru_mapel_index_url_redirects_to_merged_schedule_page(): void
+    {
+        $f = $this->createFixture();
+
+        $this->actingAs($f['guruA'])->get(route('guru.mapel.index'))->assertRedirect(route('guru.jadwal.index'));
     }
 
     public function test_guru_mapel_show_displays_confirmed_meetings_summary_and_bounded_queries(): void

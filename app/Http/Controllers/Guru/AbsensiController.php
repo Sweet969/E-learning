@@ -20,8 +20,18 @@ class AbsensiController extends Controller
     /**
      * Daftar jadwal pertemuan yang diajar oleh guru.
      */
-    public function index(Request $request): View
+    public function index(Request $request, LaporanService $laporanService): View
     {
+        if ($request->query('tampilan') === 'rekap') {
+            return view('guru.absensi.index', array_merge(
+                [
+                    'tampilan'          => 'rekap',
+                    'tahunAjaranAktif'  => TahunAjaran::where('is_aktif', true)->first(),
+                ],
+                $this->dataRekap($request, $laporanService)
+            ));
+        }
+
         $request->validate([
             'tanggal' => ['nullable', 'date_format:Y-m-d'],
         ], [
@@ -79,9 +89,9 @@ class AbsensiController extends Controller
     }
 
     /**
-     * Halaman rekapitulasi absensi siswa untuk guru (Read-Only).
+     * Data rekapitulasi absensi siswa untuk guru (Read-Only), ditampilkan pada tab "Rekap Kehadiran".
      */
-    public function rekap(Request $request, LaporanService $laporanService): View
+    private function dataRekap(Request $request, LaporanService $laporanService): array
     {
         $request->validate([
             'tanggal_mulai'   => ['nullable', 'date_format:Y-m-d'],
@@ -101,7 +111,7 @@ class AbsensiController extends Controller
 
         // Jika guru belum pernah memiliki riwayat pengajaran sama sekali, tampilkan empty state
         if ($tahunAjaranList->isEmpty()) {
-            return view('guru.absensi.rekap', [
+            return [
                 'hasTeachingHistory' => false,
                 'tahunAjaranList'    => collect(),
                 'selectedTahunId'    => null,
@@ -118,7 +128,7 @@ class AbsensiController extends Controller
                     'total_pertemuan'     => 0,
                     'rata_rata_kehadiran' => 0,
                 ],
-            ]);
+            ];
         }
 
         // 2. Tentukan Tahun Ajaran Default Cerdas:
@@ -246,7 +256,7 @@ class AbsensiController extends Controller
             ];
         }
 
-        return view('guru.absensi.rekap', [
+        return [
             'hasTeachingHistory' => true,
             'tahunAjaranList'    => $tahunAjaranList,
             'selectedTahunId'    => $selectedTahunId,
@@ -259,7 +269,7 @@ class AbsensiController extends Controller
             'tanggalSelesai'     => $tanggalSelesai,
             'dataLaporan'        => $dataLaporan,
             'summary'            => $summary,
-        ]);
+        ];
     }
 
     /**

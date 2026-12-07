@@ -27,6 +27,7 @@
         </div>
     </div>
 @else
+    <p class="small text-secondary mb-2">Angka kecil di bawah tiap komponen adalah kontribusi bobot terhadap nilai akhir. Nilai sementara menggunakan normalisasi bobot komponen yang sudah tersedia.</p>
     <div class="card">
         <div class="table-responsive">
             <table class="table table-vcenter card-table table-hover">
@@ -35,11 +36,11 @@
                         <th style="width: 50px;">No</th>
                         <th>Mata Pelajaran</th>
                         <th>Guru Pengampu</th>
-                        <th class="text-center">Rata Tugas</th>
-                        <th class="text-center">Rata Kuis</th>
-                        <th class="text-center">Harian</th>
-                        <th class="text-center">UTS</th>
-                        <th class="text-center">UAS</th>
+                <th class="text-center">Tugas <small class="d-block text-secondary">{{ $weights['tugas'] ?? 20 }}%</small></th>
+                <th class="text-center">Kuis <small class="d-block text-secondary">{{ $weights['kuis'] ?? 20 }}%</small></th>
+                <th class="text-center">Harian <small class="d-block text-secondary">{{ $weights['harian'] ?? 20 }}%</small></th>
+                <th class="text-center">UTS <small class="d-block text-secondary">{{ $weights['uts'] ?? 20 }}%</small></th>
+                <th class="text-center">UAS <small class="d-block text-secondary">{{ $weights['uas'] ?? 20 }}%</small></th>
                         <th class="text-center">Nilai Akhir</th>
                         <th class="text-center">Predikat</th>
                     </tr>
@@ -63,6 +64,7 @@
                             <td class="text-center">
                                 @if ($ms['avg_tugas'] !== null)
                                     <span class="badge bg-light text-dark border">{{ $ms['avg_tugas'] }}</span>
+                                    <small class="d-block text-secondary">Kontribusi {{ $ms['breakdown']['tugas']['weighted_contribution'] ?? '—' }}</small>
                                 @else
                                     <span class="text-secondary small">-</span>
                                 @endif
@@ -70,16 +72,19 @@
                             <td class="text-center">
                                 @if ($ms['avg_kuis'] !== null)
                                     <span class="badge bg-light text-dark border">{{ $ms['avg_kuis'] }}</span>
+                                    <small class="d-block text-secondary">Kontribusi {{ $ms['breakdown']['kuis']['weighted_contribution'] ?? '—' }}</small>
                                 @else
                                     <span class="text-secondary small">-</span>
                                 @endif
                             </td>
-                            <td class="text-center">{{ $ms['harian'] ?? '-' }}</td>
-                            <td class="text-center">{{ $ms['uts'] ?? '-' }}</td>
-                            <td class="text-center">{{ $ms['uas'] ?? '-' }}</td>
+                            <td class="text-center">{{ $ms['harian'] ?? '-' }}<small class="d-block text-secondary">{{ $ms['breakdown']['harian']['weighted_contribution'] ?? '' }}</small></td>
+                            <td class="text-center">{{ $ms['uts'] ?? '-' }}<small class="d-block text-secondary">{{ $ms['breakdown']['uts']['weighted_contribution'] ?? '' }}</small></td>
+                            <td class="text-center">{{ $ms['uas'] ?? '-' }}<small class="d-block text-secondary">{{ $ms['breakdown']['uas']['weighted_contribution'] ?? '' }}</small></td>
                             <td class="text-center">
                                 @if ($akhir !== null)
                                     <span class="badge bg-success text-white fw-semibold px-2">{{ $akhir }}</span>
+                                    <small class="d-block text-secondary">Bobot tersedia {{ $ms['weight_used'] ?? 100 }}%</small>
+                                    @if (!empty($ms['final_is_manual']))<small class="d-block text-warning">Nilai akhir diinput manual</small>@endif
                                 @else
                                     <span class="text-secondary small">-</span>
                                 @endif

@@ -1,32 +1,3 @@
-@extends('layouts.app')
-
-@section('title', 'Rekap Absensi Siswa')
-
-@section('page-header')
-<x-page-header
-    title="Rekap Absensi Siswa"
-    subtitle="Rekapitulasi catatan presensi siswa berdasarkan kelas dan mata pelajaran yang Anda ampu."
-    :breadcrumbs="[
-        ['label' => 'Absensi Siswa', 'url' => route('guru.absensi.index')],
-        ['label' => 'Rekap Absensi', 'url' => ''],
-    ]"
->
-    @if (!empty($selectedTahunId) && $tahunAjaranList->isNotEmpty())
-        @php
-            $currentTa = $tahunAjaranList->firstWhere('id', $selectedTahunId);
-        @endphp
-        @if ($currentTa)
-            <x-slot:actions>
-                <span class="badge bg-primary-lt text-primary py-2 px-3">
-                    <i class="bi bi-calendar-check me-1"></i> TA {{ $currentTa->nama }} ({{ ucfirst($currentTa->semester) }}) {{ $currentTa->is_aktif ? '★' : '' }}
-                </span>
-            </x-slot:actions>
-        @endif
-    @endif
-</x-page-header>
-@endsection
-
-@section('content')
 @if (!$hasTeachingHistory)
     <div class="card">
         <x-empty-state
@@ -36,7 +7,9 @@
         />
     </div>
 @else
-    <x-toolbar :action="route('guru.absensi.rekap')">
+    <x-toolbar :action="route('guru.absensi.index')">
+        <input type="hidden" name="tampilan" value="rekap">
+
         <div class="col-md-4">
             <label class="form-label small text-secondary mb-1">Tahun Ajaran</label>
             <select name="tahun_ajaran_id" class="form-select form-select-sm" onchange="this.form.submit()">
@@ -97,7 +70,7 @@
                 <i class="bi bi-funnel me-1"></i> Tampilkan
             </button>
             @if ($selectedKelasId || $selectedMapelId || $tanggalMulai || $tanggalSelesai)
-                <a href="{{ route('guru.absensi.rekap', ['tahun_ajaran_id' => $selectedTahunId]) }}" class="btn btn-outline-secondary btn-sm">
+                <a href="{{ route('guru.absensi.index', ['tampilan' => 'rekap', 'tahun_ajaran_id' => $selectedTahunId]) }}" class="btn btn-outline-secondary btn-sm">
                     <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
                 </a>
             @endif
@@ -191,4 +164,3 @@
         </div>
     @endif
 @endif
-@endsection

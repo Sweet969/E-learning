@@ -278,6 +278,8 @@ class LaporanService
         $siswaList = $siswaQuery->orderBy('name')->orderBy('nip_nis')->orderBy('id')->get();
 
         $rekap = [];
+        $penilaianPolicy = app(PenilaianPolicyService::class);
+        $weights = $penilaianPolicy->weightsFor($tahunAjaranId);
         foreach ($siswaList as $siswa) {
             $mapelScores = [];
 
@@ -288,24 +290,35 @@ class LaporanService
                     ->whereNotNull('nilai')
                     ->avg('nilai');
 
-                // Rata-rata Kuis (hanya kuis yang sudah dipublish dan nilai attempt terbaik per kuis)
+                // Rata-rata nilai terbaik per kuis yang sudah dipublikasikan, dipisah menurut jenis ujian.
                 $kuisQuery = Kuis::where('pengajaran_id', $pengajaran->id);
                 if (Schema::hasColumn('kuis', 'is_nilai_published')) {
                     $kuisQuery->where('is_nilai_published', true);
                 }
-                $kuisIds = $kuisQuery->pluck('id');
+                $hasJenisKuis = Schema::hasColumn('kuis', 'jenis');
+                $quizRows = $kuisQuery->get($hasJenisKuis ? ['id', 'jenis'] : ['id']);
+                $quizScoresByType = ['kuis' => [], 'ujian_uts' => [], 'ujian_uas' => []];
 
-                $kuisScores = [];
-                foreach ($kuisIds as $kId) {
-                    $maxAttempt = HasilKuis::where('kuis_id', $kId)
+                foreach ($quizRows as $quiz) {
+                    $jenisKuis = $hasJenisKuis && isset($quiz->jenis) && array_key_exists($quiz->jenis, $quizScoresByType)
+                        ? $quiz->jenis
+                        : 'kuis';
+                    $bestAttempt = HasilKuis::where('kuis_id', $quiz->id)
                         ->where('siswa_id', $siswa->id)
+                        ->whereNotNull('selesai_at')
                         ->whereNotNull('nilai')
                         ->max('nilai');
-                    if ($maxAttempt !== null) {
-                        $kuisScores[] = (float) $maxAttempt;
+                    if ($bestAttempt !== null) {
+                        $quizScoresByType[$jenisKuis][] = (float) $bestAttempt;
                     }
                 }
-                $avgKuis = count($kuisScores) > 0 ? (array_sum($kuisScores) / count($kuisScores)) : null;
+
+                $average = static fn(array $scores): ?float => $scores
+                    ? array_sum($scores) / count($scores)
+                    : null;
+                $avgKuis = $average($quizScoresByType['kuis']);
+                $avgUtsQuiz = $average($quizScoresByType['ujian_uts']);
+                $avgUasQuiz = $average($quizScoresByType['ujian_uas']);
 
                 // Nilai manual guru (harian, uts, uas, akhir)
                 $nilaiRecords = Nilai::where('pengajaran_id', $pengajaran->id)
@@ -314,14 +327,43 @@ class LaporanService
                     ->keyBy('jenis');
 
                 $nilaiHarian = $nilaiRecords->get('harian')?->nilai;
-                $nilaiUts    = $nilaiRecords->get('uts')?->nilai;
-                $nilaiUas    = $nilaiRecords->get('uas')?->nilai;
+                $nilaiUtsManual = $nilaiRecords->get('uts')?->nilai;
+                $nilaiUasManual = $nilaiRecords->get('uas')?->nilai;
                 $nilaiAkhir  = $nilaiRecords->get('akhir')?->nilai;
 
+                // Nilai ujian resmi dipakai bila sudah dipublikasikan; input manual tetap menjadi fallback.
+                $nilaiUts = $avgUtsQuiz ?? $nilaiUtsManual;
+                $nilaiUas = $avgUasQuiz ?? $nilaiUasManual;
+
+                $componentScores = [
+                    'tugas'  => $avgTugas !== null ? (float) $avgTugas : null,
+                    'kuis'   => $avgKuis !== null ? (float) $avgKuis : null,
+                    'harian' => $nilaiHarian !== null ? (float) $nilaiHarian : null,
+                    'uts'    => $nilaiUts !== null ? (float) $nilaiUts : null,
+                    'uas'    => $nilaiUas !== null ? (float) $nilaiUas : null,
+                ];
+
+                $weightedSum = 0.0;
+                $availableWeight = 0.0;
+                $breakdown = [];
+                foreach ($componentScores as $component => $score) {
+                    $weight = (float) ($weights[$component] ?? 0);
+                    $contribution = $score !== null && $weight > 0 ? $score * $weight / 100 : null;
+                    if ($score !== null && $weight > 0) {
+                        $weightedSum += $score * $weight;
+                        $availableWeight += $weight;
+                    }
+                    $breakdown[$component] = [
+                        'score' => $score,
+                        'weight' => $weight,
+                        'weighted_contribution' => $contribution !== null ? round($contribution, 2) : null,
+                    ];
+                }
+
                 if ($nilaiAkhir === null) {
-                    $komponen = array_filter([$avgTugas, $avgKuis, $nilaiHarian, $nilaiUts, $nilaiUas], fn($v) => $v !== null);
-                    if (count($komponen) > 0) {
-                        $nilaiAkhir = round(array_sum($komponen) / count($komponen), 2);
+                    if ($availableWeight > 0) {
+                        // Interim grade uses available components and discloses the active weight below.
+                        $nilaiAkhir = round($weightedSum / $availableWeight, 2);
                     }
                 }
 
@@ -335,6 +377,10 @@ class LaporanService
                     'uts'         => $nilaiUts !== null ? (float) $nilaiUts : null,
                     'uas'         => $nilaiUas !== null ? (float) $nilaiUas : null,
                     'akhir'       => $nilaiAkhir !== null ? (float) $nilaiAkhir : null,
+                    'breakdown'   => $breakdown,
+                    'weight_used' => $availableWeight,
+                    'weighted_total' => round($weightedSum / 100, 2),
+                    'final_is_manual' => $nilaiRecords->get('akhir')?->nilai !== null,
                 ];
             }
 
@@ -348,6 +394,7 @@ class LaporanService
             'kelas'          => $kelas,
             'pengajaranList' => $pengajaranList,
             'rekap'          => $rekap,
+            'weights'        => $weights,
         ];
     }
 }

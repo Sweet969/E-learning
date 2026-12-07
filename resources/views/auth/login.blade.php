@@ -6,8 +6,8 @@
 <div class="text-center mb-3">
     <a href="{{ url('/') }}" class="d-inline-flex flex-column align-items-center text-decoration-none">
         <img src="{{ asset(config('branding.logo')) }}" alt="Logo {{ config('branding.name') }}" class="mhy-logo-seal shadow-sm mb-2" style="width: 68px; height: 68px;">
-        <h1 class="h2 fw-bold mb-1" style="color: #122C53;">{{ config('branding.name') }}</h1>
-        <div class="text-secondary small">{{ config('branding.subtitle') }}</div>
+        <h1 class="h2 fw-bold mb-1 text-white">{{ config('branding.name') }}</h1>
+        <div class="text-white-50 small">{{ config('branding.subtitle') }}</div>
     </a>
 </div>
 

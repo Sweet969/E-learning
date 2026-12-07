@@ -21,6 +21,7 @@ use App\Http\Controllers\Guru\KuisController as GuruKuisController;
 use App\Http\Controllers\Guru\MateriController as GuruMateriController;
 use App\Http\Controllers\Guru\MapelController as GuruMapelController;
 use App\Http\Controllers\Guru\NilaiController as GuruNilaiController;
+use App\Http\Controllers\Guru\RaporController as GuruRaporController;
 use App\Http\Controllers\Guru\TugasController as GuruTugasController;
 use App\Http\Controllers\Guru\VideoController as GuruVideoController;
 use App\Http\Controllers\Siswa\AbsensiController as SiswaAbsensiController;
@@ -157,9 +158,11 @@ Route::middleware(['auth', 'role:admin'])
 
         // 9. Pengaturan Sistem (R1)
         Route::prefix('pengaturan')->name('pengaturan.')->group(function () {
-            Route::get('absensi', [AdminPengaturanController::class, 'absensi'])->name('absensi');
-            Route::put('absensi', [AdminPengaturanController::class, 'updateAbsensi'])->name('absensi.update');
-            Route::post('absensi', [AdminPengaturanController::class, 'updateAbsensi'])->name('absensi.store');
+        Route::get('absensi', [AdminPengaturanController::class, 'absensi'])->name('absensi');
+        Route::put('absensi', [AdminPengaturanController::class, 'updateAbsensi'])->name('absensi.update');
+        Route::post('absensi', [AdminPengaturanController::class, 'updateAbsensi'])->name('absensi.store');
+        Route::get('penilaian', [AdminPengaturanController::class, 'penilaian'])->name('penilaian');
+        Route::put('penilaian', [AdminPengaturanController::class, 'updatePenilaian'])->name('penilaian.update');
         });
     });
 
@@ -173,7 +176,8 @@ Route::middleware(['auth', 'role:guru'])
         Route::get('/dashboard', [GuruDashboardController::class, 'index'])->name('dashboard');
 
         // Ruang Mapel Guru (Kelas & Mapel Saya)
-        Route::get('mapel', [GuruMapelController::class, 'index'])->name('mapel.index');
+        // Daftar kelas & mapel kini digabung ke Jadwal & Mapel Saya (URL lama dialihkan)
+        Route::get('mapel', fn () => redirect()->route('guru.jadwal.index'))->name('mapel.index');
         Route::get('mapel/{pengajaran}', [GuruMapelController::class, 'show'])->name('mapel.show');
 
         // Jadwal Mengajar Guru
@@ -181,7 +185,11 @@ Route::middleware(['auth', 'role:guru'])
 
         // Absensi Guru
         Route::get('absensi', [GuruAbsensiController::class, 'index'])->name('absensi.index');
-        Route::get('absensi/rekap', [GuruAbsensiController::class, 'rekap'])->name('absensi.rekap');
+        // Rekap absensi kini menjadi tab pada halaman absensi (URL lama dialihkan)
+        Route::get('absensi/rekap', fn (\Illuminate\Http\Request $request) => redirect()->route(
+            'guru.absensi.index',
+            array_merge($request->query(), ['tampilan' => 'rekap'])
+        ))->name('absensi.rekap');
         Route::get('absensi/{jadwal}', [GuruAbsensiController::class, 'isi'])->name('absensi.isi');
         Route::post('absensi/{jadwal}', [GuruAbsensiController::class, 'simpan'])
             ->middleware('absensi.lock')
@@ -228,6 +236,12 @@ Route::middleware(['auth', 'role:guru'])
         Route::get('nilai', [GuruNilaiController::class, 'index'])->name('nilai.index');
         Route::get('nilai/{pengajaran}/input', [GuruNilaiController::class, 'input'])->name('nilai.input');
         Route::post('nilai/{pengajaran}/simpan', [GuruNilaiController::class, 'simpan'])->name('nilai.simpan');
+
+        // E-Rapor Wali Kelas (hanya wali kelas pada TA aktif)
+        Route::get('rapor', [GuruRaporController::class, 'index'])->name('rapor.index');
+        Route::get('rapor/{siswa}', [GuruRaporController::class, 'show'])->name('rapor.show');
+        Route::put('rapor/{siswa}/catatan', [GuruRaporController::class, 'simpanCatatan'])->name('rapor.catatan');
+        Route::get('rapor/{siswa}/cetak', [GuruRaporController::class, 'cetak'])->name('rapor.cetak');
 
         // Forum Diskusi Guru
         Route::get('forum', [GuruForumController::class, 'index'])->name('forum.index');
@@ -279,6 +293,9 @@ Route::middleware(['auth', 'role:siswa'])
         Route::post('kuis/{kuis}/kerjakan/{hasilKuis}/autosave', [SiswaKuisController::class, 'autosave'])
             ->middleware('throttle:kuis-autosave')
             ->name('kuis.autosave');
+        Route::post('kuis/{kuis}/kerjakan/{hasilKuis}/keluar', [SiswaKuisController::class, 'abandon'])
+            ->middleware('throttle:kuis-submit')
+            ->name('kuis.abandon');
         Route::post('kuis/{kuis}/kerjakan/{hasilKuis}', [SiswaKuisController::class, 'submit'])
             ->middleware('throttle:kuis-submit')
             ->name('kuis.submit');

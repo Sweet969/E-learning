@@ -1,15 +1,19 @@
 // ==========================================================================
-// E-LEARNING MH YASIN — TABLER UI + MH YASIN BRANDING ENTRYPOINT
+// E-LEARNING MH YASIN — TABLER UI + DESIGN SYSTEM ENTRYPOINT
 // ==========================================================================
+// Palet: Primary Green #2A7C13 | Secondary Green #76C457
+//        Soft Cream #FFF8CF | Warm Beige #FBE6C2
 
 @use '@tabler/core/scss/tabler' with (
-    $primary: #193B70,
-    $success: #198754,
-    $warning: #D6AD32,
-    $danger: #C93636,
-    $dark: #122C53,
-    $body-bg: #F4F6F8,
-    $body-color: #263445
+    $primary: #2A7C13,
+    $secondary: #6B7A67,
+    $success: #2F8A1E,
+    $info: #2D7F8C,
+    $warning: #C98A12,
+    $danger: #C2412D,
+    $dark: #163F0A,
+    $body-bg: #FAF9F3,
+    $body-color: #1F2A1C
 );
 
 @use 'mhyasin-theme';

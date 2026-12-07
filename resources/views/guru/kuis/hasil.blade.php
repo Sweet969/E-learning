@@ -217,7 +217,7 @@
                             <td><span class="badge bg-light text-dark border font-monospace">{{ $h->siswa->nip_nis }}</span></td>
                             <td class="fw-semibold text-body">{{ $h->siswa->name }}</td>
                             <td class="text-center">
-                                <span class="badge bg-secondary-lt text-secondary">{{ $h->percobaan_ke }} / {{ $kuis->max_percobaan }}</span>
+                                <span class="badge bg-secondary-lt text-secondary">{{ $h->percobaan_ke }} / {{ $kuis->effective_max_attempts }}</span>
                             </td>
                             <td class="text-nowrap">
                                 <div class="small">{{ $h->mulai_at->locale('id')->translatedFormat('d M Y') }}</div>

@@ -17,6 +17,7 @@ use App\Models\Tugas;
 use App\Models\User;
 use App\Services\LaporanService;
 use App\Services\NilaiService;
+use App\Services\PenilaianPolicyService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -589,6 +590,103 @@ class AdminLaporanNilaiTest extends TestCase
 
         $rowSiswa = $rekapData['rekap'][0]['mapel_scores'][$this->pengajaran1->id];
         $this->assertEquals(85.00, $rowSiswa['akhir']);
+    }
+
+    public function test_19_bobot_tersimpan_per_tahun_ajaran_dan_digunakan_di_rumus_nilai(): void
+    {
+        PengumpulanTugas::where('siswa_id', $this->siswa1->id)
+            ->whereHas('tugas', fn($q) => $q->where('pengajaran_id', $this->pengajaran1->id))
+            ->delete();
+        HasilKuis::where('siswa_id', $this->siswa1->id)
+            ->whereHas('kuis', fn($q) => $q->where('pengajaran_id', $this->pengajaran1->id))
+            ->delete();
+        Nilai::where('siswa_id', $this->siswa1->id)->where('pengajaran_id', $this->pengajaran1->id)->delete();
+
+        $policy = app(PenilaianPolicyService::class);
+        $policy->saveWeights((int) $this->ta->id, [
+            'tugas' => 60,
+            'kuis' => 40,
+            'harian' => 0,
+            'uts' => 0,
+            'uas' => 0,
+        ]);
+
+        $tugas = Tugas::create([
+            'pengajaran_id' => $this->pengajaran1->id,
+            'judul' => 'Tugas bobot custom',
+            'deskripsi' => 'Fixture bobot custom',
+            'tipe_pengumpulan' => 'file',
+            'batas_pengumpulan' => now()->addDay(),
+            'is_nilai_published' => true,
+        ]);
+        PengumpulanTugas::create([
+            'tugas_id' => $tugas->id,
+            'siswa_id' => $this->siswa1->id,
+            'file_jawaban' => 'uploads/custom.pdf',
+            'submitted_at' => now(),
+            'nilai' => 80,
+        ]);
+
+        $kuis = Kuis::create([
+            'pengajaran_id' => $this->pengajaran1->id,
+            'judul' => 'Kuis bobot custom',
+            'durasi_menit' => 20,
+            'max_percobaan' => 1,
+            'is_nilai_published' => true,
+        ]);
+        HasilKuis::create([
+            'kuis_id' => $kuis->id,
+            'siswa_id' => $this->siswa1->id,
+            'percobaan_ke' => 1,
+            'nilai' => 90,
+            'mulai_at' => now(),
+            'selesai_at' => now(),
+        ]);
+
+        $rekapData = app(LaporanService::class)->getRekapNilaiKelas(
+            $this->ta->id,
+            $this->kelas->id,
+            $this->pengajaran1->id,
+            $this->siswa1->id
+        );
+        $scores = $rekapData['rekap'][0]['mapel_scores'][$this->pengajaran1->id];
+
+        $this->assertEquals(84.0, $scores['akhir']);
+        $this->assertEquals(48.0, $scores['breakdown']['tugas']['weighted_contribution']);
+        $this->assertEquals(36.0, $scores['breakdown']['kuis']['weighted_contribution']);
+        $this->assertEquals(100.0, array_sum($rekapData['weights']));
+    }
+
+    public function test_admin_can_save_period_weights_and_quiz_policy(): void
+    {
+        $response = $this->actingAs($this->admin)->put(route('admin.pengaturan.penilaian.update'), [
+            'tahun_ajaran_id' => $this->ta->id,
+            'bobot' => ['tugas' => 40, 'kuis' => 20, 'harian' => 10, 'uts' => 15, 'uas' => 15],
+            'maks_percobaan_kuis' => 4,
+            'kkm_minimum' => 75,
+            'ulang_di_bawah_kkm' => 1,
+            'hentikan_percobaan_setelah_lulus' => 1,
+            'kebijakan_keluar_ujian' => 'resume',
+        ]);
+
+        $response->assertRedirect(route('admin.pengaturan.penilaian', ['tahun_ajaran_id' => $this->ta->id]));
+        $this->assertSame(4, app(PenilaianPolicyService::class)->maximumAttempts());
+        $this->assertSame(75.0, app(PenilaianPolicyService::class)->kkm());
+        $this->assertSame(40.0, app(PenilaianPolicyService::class)->weightsFor($this->ta->id)['tugas']);
+        $this->assertDatabaseHas('pengaturan', ['kunci' => 'maks_percobaan_kuis', 'nilai' => '4']);
+    }
+
+    public function test_admin_weight_total_must_equal_100(): void
+    {
+        $this->actingAs($this->admin)->put(route('admin.pengaturan.penilaian.update'), [
+            'tahun_ajaran_id' => $this->ta->id,
+            'bobot' => ['tugas' => 40, 'kuis' => 20, 'harian' => 10, 'uts' => 10, 'uas' => 10],
+            'maks_percobaan_kuis' => 3,
+            'kkm_minimum' => 75,
+            'ulang_di_bawah_kkm' => 1,
+            'hentikan_percobaan_setelah_lulus' => 1,
+            'kebijakan_keluar_ujian' => 'resume',
+        ])->assertSessionHasErrors('bobot');
     }
 
     // =========================================================================

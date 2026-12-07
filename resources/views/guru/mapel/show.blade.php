@@ -7,12 +7,12 @@
     title="{{ $pengajaran->mataPelajaran?->nama ?? 'Ruang Mapel' }}"
     subtitle="Kelas {{ $pengajaran->kelas?->nama_lengkap ?? '-' }} • {{ $headerSummary['total_siswa'] }} Siswa"
     :breadcrumbs="[
-        ['label' => 'Kelas & Mapel Saya', 'url' => route('guru.mapel.index')],
+        ['label' => 'Jadwal & Mapel Saya', 'url' => route('guru.jadwal.index')],
         ['label' => $pengajaran->mataPelajaran?->nama ?? 'Detail Mapel', 'url' => ''],
     ]"
 >
     <x-slot:actions>
-        <a href="{{ route('guru.mapel.index') }}" class="btn btn-outline-secondary btn-sm">
+        <a href="{{ route('guru.jadwal.index') }}" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-arrow-left me-1"></i> Kembali
         </a>
     </x-slot:actions>

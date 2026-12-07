@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Siswa;
 use App\Http\Controllers\Controller;
 use App\Models\Pengajaran;
 use App\Services\LaporanService;
+use App\Services\PenilaianPolicyService;
 use Illuminate\Http\Request;
 
 class NilaiController extends Controller
@@ -18,6 +19,7 @@ class NilaiController extends Controller
             return view('siswa.nilai.index', [
                 'kelas' => null,
                 'mapelScores' => [],
+                'weights' => array_fill_keys(PenilaianPolicyService::COMPONENTS, 20),
             ]);
         }
 
@@ -29,6 +31,8 @@ class NilaiController extends Controller
         $siswaRekap = collect($rekapData['rekap'] ?? [])->firstWhere('siswa.id', $user->id);
         $mapelScores = $siswaRekap['mapel_scores'] ?? [];
 
-        return view('siswa.nilai.index', compact('kelas', 'mapelScores'));
+        $weights = $rekapData['weights'] ?? array_fill_keys(PenilaianPolicyService::COMPONENTS, 20);
+
+        return view('siswa.nilai.index', compact('kelas', 'mapelScores', 'weights'));
     }
 }

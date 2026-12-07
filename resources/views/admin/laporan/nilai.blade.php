@@ -89,6 +89,7 @@
                 </a>
             </div>
         @endif
+        <div class="card-body py-2 small text-secondary">Komponen menampilkan skor dan kontribusi bobotnya; nilai sementara dinormalisasi dari komponen yang sudah tersedia.</div>
         <div class="table-responsive">
             <table class="table table-vcenter table-bordered card-table table-hover">
                 <thead class="text-center">
@@ -105,11 +106,11 @@
                     </tr>
                     <tr class="small">
                         @foreach ($rekapData['pengajaranList'] as $p)
-                            <th>Tugas</th>
-                            <th>Kuis</th>
-                            <th>Harian</th>
-                            <th>UTS</th>
-                            <th>UAS</th>
+                            <th>Tugas<br><small>{{ $rekapData['weights']['tugas'] ?? 20 }}%</small></th>
+                            <th>Kuis<br><small>{{ $rekapData['weights']['kuis'] ?? 20 }}%</small></th>
+                            <th>Harian<br><small>{{ $rekapData['weights']['harian'] ?? 20 }}%</small></th>
+                            <th>UTS<br><small>{{ $rekapData['weights']['uts'] ?? 20 }}%</small></th>
+                            <th>UAS<br><small>{{ $rekapData['weights']['uas'] ?? 20 }}%</small></th>
                             <th class="text-primary fw-bold">Akhir</th>
                         @endforeach
                     </tr>
@@ -124,12 +125,12 @@
                                 @php
                                     $score = $r['mapel_scores'][$p->id] ?? null;
                                 @endphp
-                                <td class="text-center small">{{ $score['avg_tugas'] ?? '-' }}</td>
-                                <td class="text-center small">{{ $score['avg_kuis'] ?? '-' }}</td>
-                                <td class="text-center small">{{ $score['harian'] ?? '-' }}</td>
-                                <td class="text-center small">{{ $score['uts'] ?? '-' }}</td>
-                                <td class="text-center small">{{ $score['uas'] ?? '-' }}</td>
-                                <td class="text-center fw-bold text-primary bg-light">{{ $score['akhir'] ?? '-' }}</td>
+                                <td class="text-center small">{{ $score['avg_tugas'] ?? '-' }}<br><small class="text-secondary">{{ $score['breakdown']['tugas']['weighted_contribution'] ?? '' }}</small></td>
+                                <td class="text-center small">{{ $score['avg_kuis'] ?? '-' }}<br><small class="text-secondary">{{ $score['breakdown']['kuis']['weighted_contribution'] ?? '' }}</small></td>
+                                <td class="text-center small">{{ $score['harian'] ?? '-' }}<br><small class="text-secondary">{{ $score['breakdown']['harian']['weighted_contribution'] ?? '' }}</small></td>
+                                <td class="text-center small">{{ $score['uts'] ?? '-' }}<br><small class="text-secondary">{{ $score['breakdown']['uts']['weighted_contribution'] ?? '' }}</small></td>
+                                <td class="text-center small">{{ $score['uas'] ?? '-' }}<br><small class="text-secondary">{{ $score['breakdown']['uas']['weighted_contribution'] ?? '' }}</small></td>
+                                <td class="text-center fw-bold text-primary bg-light">{{ $score['akhir'] ?? '-' }}@if (!empty($score['final_is_manual']))<br><small class="text-warning">Manual</small>@else<br><small class="text-secondary">Bobot {{ $score['weight_used'] ?? 0 }}%</small>@endif</td>
                             @endforeach
                         </tr>
                     @endforeach

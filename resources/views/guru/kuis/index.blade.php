@@ -71,7 +71,7 @@
                         </td>
                         <td class="text-nowrap">
                             <div class="small fw-semibold text-body">{{ $k->durasi_menit }} Menit</div>
-                            <div class="small text-secondary">Maks. {{ $k->max_percobaan }}x</div>
+                            <div class="small text-secondary">Maks. {{ $k->effective_max_attempts }}x</div>
                         </td>
                         <td class="text-nowrap">
                             <div class="small">{{ $k->waktu_mulai->locale('id')->translatedFormat('d M, H:i') }} - {{ $k->waktu_selesai->locale('id')->translatedFormat('d M, H:i') }}</div>

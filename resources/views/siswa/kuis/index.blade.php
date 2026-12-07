@@ -102,13 +102,18 @@
                                 </div>
                             </td>
                             <td>
-                                <span class="badge bg-light text-dark border">{{ $attemptCount }} / {{ $k->max_percobaan }}x</span>
+                                <span class="badge bg-light text-dark border">{{ $attemptCount }} / {{ $k->effective_max_attempts }}x</span>
                             </td>
                             <td>
-                                @if ($k->is_nilai_published)
-                                    @if ($bestScore !== null)
-                                        <span class="badge bg-success text-white">{{ $bestScore }}</span>
-                                    @elseif ($attemptCount > 0)
+                                    @if ($k->is_nilai_published)
+                                        @if ($bestScore !== null)
+                                            <span class="badge bg-success text-white">{{ $bestScore }}</span>
+                                            @if ((float) $bestScore < $kkm)
+                                                <div class="small text-warning mt-1">Di bawah KKM {{ number_format($kkm, 0) }}</div>
+                                            @else
+                                                <div class="small text-success mt-1">KKM tercapai</div>
+                                            @endif
+                                        @elseif ($attemptCount > 0)
                                         <span class="badge bg-warning-lt text-warning">Menunggu Nilai</span>
                                     @else
                                         <span class="text-secondary">-</span>
@@ -141,8 +146,16 @@
                                     @endif
                                 @else
                                     <button type="button" class="btn btn-sm btn-secondary" disabled>
-                                        @if ($attemptCount >= $k->max_percobaan)
+                                        @if ($attemptCount >= $k->effective_max_attempts)
                                             Limit Habis
+                                        @elseif ($attemptCount > 0 && !$k->is_nilai_published)
+                                            Menunggu Publikasi Nilai
+                                        @elseif ($k->is_nilai_published && $bestScore !== null && $bestScore >= $kkm && $stopAfterPassing)
+                                            KKM Tercapai
+                                        @elseif ($attemptCount > 0 && !$allowRetakeBelowKkm)
+                                            Remedial Ditutup
+                                        @elseif ($attemptCount > 0 && $bestScore === null)
+                                            Menunggu Nilai
                                         @elseif (now()->greaterThan($k->waktu_selesai))
                                             Kuis Berakhir
                                         @else

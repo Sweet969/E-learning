@@ -32,11 +32,11 @@
         </tr>
         <tr>
             @foreach ($rekapData['pengajaranList'] as $p)
-                <th style="font-weight: bold; text-align: center;">Tugas</th>
-                <th style="font-weight: bold; text-align: center;">Kuis</th>
-                <th style="font-weight: bold; text-align: center;">Harian</th>
-                <th style="font-weight: bold; text-align: center;">UTS</th>
-                <th style="font-weight: bold; text-align: center;">UAS</th>
+                <th style="font-weight: bold; text-align: center;">Tugas ({{ $rekapData['weights']['tugas'] ?? 20 }}%)</th>
+                <th style="font-weight: bold; text-align: center;">Kuis ({{ $rekapData['weights']['kuis'] ?? 20 }}%)</th>
+                <th style="font-weight: bold; text-align: center;">Harian ({{ $rekapData['weights']['harian'] ?? 20 }}%)</th>
+                <th style="font-weight: bold; text-align: center;">UTS ({{ $rekapData['weights']['uts'] ?? 20 }}%)</th>
+                <th style="font-weight: bold; text-align: center;">UAS ({{ $rekapData['weights']['uas'] ?? 20 }}%)</th>
                 <th style="font-weight: bold; text-align: center;">Akhir</th>
             @endforeach
         </tr>

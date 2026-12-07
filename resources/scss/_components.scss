@@ -190,8 +190,24 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
 .card {
     background-color: var(--mhy-surface);
     border: 1px solid var(--mhy-border);
-    border-radius: 8px;
-    box-shadow: 0 1px 3px rgba(18, 44, 83, 0.04);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(18, 44, 83, 0.04), 0 4px 12px rgba(18, 44, 83, 0.04);
+}
+
+.page-title {
+    color: var(--mhy-dark-navy);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.page-header {
+    margin-bottom: 1.5rem;
+}
+
+// Fokus keyboard yang jelas untuk seluruh kontrol interaktif
+:focus-visible {
+    outline: 2px solid var(--mhy-gold);
+    outline-offset: 2px;
 }
 
 .card-header {
@@ -463,4 +479,17 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
     text-align: center;
     color: #ffffff;
     border-bottom: 3px solid var(--mhy-gold); // Garis aksen emas institusional
+}
+
+// ==========================================================================
+// 9. AKSESIBILITAS GERAK
+// ==========================================================================
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }

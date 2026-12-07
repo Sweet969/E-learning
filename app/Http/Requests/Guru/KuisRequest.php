@@ -5,6 +5,7 @@ namespace App\Http\Requests\Guru;
 use App\Models\Kuis;
 use App\Models\Pengajaran;
 use App\Support\GuruMapelContext;
+use App\Services\PenilaianPolicyService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -47,6 +48,7 @@ class KuisRequest extends FormRequest
     public function rules(): array
     {
         $isUjian = in_array($this->input('jenis', Kuis::JENIS_KUIS), [Kuis::JENIS_UTS, Kuis::JENIS_UAS], true);
+        $maxAttempts = app(PenilaianPolicyService::class)->maximumAttempts();
         $pakaiToken = $this->boolean('pakai_token', false);
         $tokenRules = ($isUjian && $pakaiToken)
             ? ['nullable', 'string', 'size:' . Kuis::TOKEN_LENGTH, 'regex:/^[' . Kuis::TOKEN_ALPHABET . ']{' . Kuis::TOKEN_LENGTH . '}$/']
@@ -59,7 +61,7 @@ class KuisRequest extends FormRequest
             'judul'               => ['required', 'string', 'max:200'],
             'deskripsi'           => ['nullable', 'string'],
             'durasi_menit'        => ['required', 'integer', 'min:1', 'max:360'],
-            'max_percobaan'       => ['required', 'integer', 'min:1', 'max:10'],
+            'max_percobaan'       => ['required', 'integer', 'min:1', 'max:' . $maxAttempts],
             'waktu_mulai'         => ['required', 'date'],
             'waktu_selesai'       => ['required', 'date', 'after:waktu_mulai'],
             'acak_soal'           => ['nullable', 'boolean'],
@@ -100,6 +102,7 @@ class KuisRequest extends FormRequest
             'durasi_menit.min' => 'Durasi minimal 1 menit.',
             'max_percobaan.required' => 'Maksimal jumlah percobaan wajib ditentukan.',
             'max_percobaan.min' => 'Minimal 1 kali percobaan.',
+            'max_percobaan.max' => 'Batas percobaan melebihi kebijakan maksimum administrator (' . app(PenilaianPolicyService::class)->maximumAttempts() . ' kali).',
             'waktu_mulai.required' => 'Waktu kuis dimulai wajib ditentukan.',
             'waktu_selesai.required' => 'Waktu batas pengerjaan kuis wajib ditentukan.',
             'waktu_selesai.after' => 'Waktu selesai harus setelah waktu mulai.',

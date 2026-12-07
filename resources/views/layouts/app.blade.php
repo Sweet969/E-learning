@@ -23,7 +23,7 @@
                         <span class="navbar-toggler-icon"></span>
                     </button>
                 @else
-                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu" aria-controls="sidebar-menu" aria-expanded="false" aria-label="Buka navigasi">
+                    <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar-menu" aria-controls="sidebar-menu" aria-label="Buka navigasi">
                         <span class="navbar-toggler-icon"></span>
                     </button>
                 @endif
@@ -47,7 +47,7 @@
                         <a href="#" class="nav-link d-flex lh-1 text-reset p-0 ps-2" data-bs-toggle="dropdown" aria-label="Menu pengguna">
                             <span class="avatar avatar-sm rounded-circle" style="background-image: url('{{ route('profil.avatar') }}')"></span>
                         </a>
-                        <div class="dropdown-menu dropdown-menu-end dropdown-menu-arrow">
+                        <div class="dropdown-menu dropdown-menu-end dropdown-menu-arrow" data-bs-theme="light">
                             <div class="dropdown-header">
                                 <div class="fw-bold text-body">{{ $currentUser->name }}</div>
                                 <div class="text-secondary small">{{ strtoupper($currentUser->role) }} &bull; {{ $currentUser->nip_nis }}</div>
@@ -81,12 +81,21 @@
                         </div>
                     </div>
                 @else
-                    <div class="collapse navbar-collapse" id="sidebar-menu">
-                        @if ($currentUser->isAdmin())
-                            @include('layouts._sidebar-admin')
-                        @elseif ($currentUser->isGuru())
-                            @include('layouts._sidebar-guru')
-                        @endif
+                    <div class="offcanvas-lg offcanvas-start mhy-sidebar-offcanvas" tabindex="-1" id="sidebar-menu" aria-labelledby="sidebarMenuLabel">
+                        <div class="offcanvas-header d-lg-none border-bottom border-white border-opacity-10">
+                            <div class="d-flex align-items-center gap-2" id="sidebarMenuLabel">
+                                <img src="{{ asset(config('branding.logo')) }}" alt="Logo {{ config('branding.name') }}" class="mhy-logo-seal flex-shrink-0" style="width: 30px; height: 30px;">
+                                <span class="fw-bold text-white small">{{ config('branding.name') }}</span>
+                            </div>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#sidebar-menu" aria-label="Tutup menu"></button>
+                        </div>
+                        <div class="offcanvas-body flex-column p-0">
+                            @if ($currentUser->isAdmin())
+                                @include('layouts._sidebar-admin')
+                            @elseif ($currentUser->isGuru())
+                                @include('layouts._sidebar-guru')
+                            @endif
+                        </div>
                     </div>
                 @endif
             </div>

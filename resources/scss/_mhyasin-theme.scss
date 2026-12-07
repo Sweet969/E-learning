@@ -1,61 +1,154 @@
 // ==========================================================================
-// E-LEARNING MH YASIN — TABLER THEME OVERRIDES
+// E-LEARNING MH YASIN — DESIGN SYSTEM (TABLER OVERRIDES)
 // ==========================================================================
-// Menyelaraskan token Tabler 1.7.5 dengan palet resmi MH YASIN:
-// Navy #193B70 | Dark Navy #122C53 | Green #198754 | Gold #D6AD32
-// Background #F4F6F8 | Surface #FFFFFF | Text #263445
+// Palet utama: Hijau Primer #2A7C13 | Hijau Sekunder #76C457
+//              Krem Lembut #FFF8CF | Beige Hangat #FBE6C2
 
 :root,
 [data-bs-theme='light'] {
-    --mhy-navy: #193B70;
-    --mhy-dark-navy: #122C53;
-    --mhy-green: #198754;
-    --mhy-gold: #D6AD32;
-    --mhy-bg: #F4F6F8;
+    // Token warna
+    --mhy-primary: #2A7C13;
+    --mhy-primary-deep: #163F0A;
+    --mhy-primary-soft: #F1F7EC;
+    --mhy-accent: #76C457;
+    --mhy-cream: #FFF8CF;
+    --mhy-beige: #FBE6C2;
+    --mhy-canvas: #FAF9F3;
     --mhy-surface: #FFFFFF;
-    --mhy-text: #263445;
+    --mhy-text: #1F2A1C;
+    --mhy-muted: #5D6B59;
+    --mhy-border: #E3E8DA;
+
+    // Alias kompatibilitas untuk kode lama
+    --mhy-navy: var(--mhy-primary);
+    --mhy-dark-navy: var(--mhy-primary-deep);
+    --mhy-green: var(--mhy-primary);
+    --mhy-gold: var(--mhy-accent);
+    --mhy-bg: var(--mhy-canvas);
 
     --sidebar-width: 14.25rem;
+    --mhy-radius: 1rem;
+    --mhy-radius-sm: 0.625rem;
+    --mhy-shadow: 0 1px 2px rgba(22, 63, 10, 0.04), 0 6px 18px rgba(22, 63, 10, 0.06);
+    --mhy-shadow-lg: 0 12px 32px rgba(22, 63, 10, 0.14);
 
-    --body-bg: #F4F6F8;
-    --bs-body-bg: #F4F6F8;
-    --body-color: #263445;
-    --bs-body-color: #263445;
+    --body-bg: #FAF9F3;
+    --bs-body-bg: #FAF9F3;
+    --body-color: #1F2A1C;
+    --bs-body-color: #1F2A1C;
     --bg-surface: #FFFFFF;
     --bg-surface-primary: #FFFFFF;
 }
 
-// Sidebar Vertikal MH YASIN (Dark Navy #122C53 + Highlight Halus + Aksen Gold Tipis)
+// Tipografi: hierarki jelas, judul tegas
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+    color: var(--mhy-primary-deep);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+}
+
+.page-title {
+    color: var(--mhy-primary-deep);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.page-header {
+    margin-bottom: 1.5rem;
+}
+
+// Fokus keyboard yang jelas (rasio kontras 3:1 pada latar putih)
+:focus-visible {
+    outline: 2px solid var(--mhy-primary);
+    outline-offset: 2px;
+}
+
+// Transisi halus pada elemen interaktif
+.page-body > .container-xl {
+    animation: mhyFadeUp 0.35s ease both;
+}
+
+@keyframes mhyFadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+}
+
+// ==========================================================================
+// SIDEBAR (HIJAU TUA) — navigasi dengan aksen hijau sekunder
+// ==========================================================================
 .navbar-vertical[data-bs-theme='dark'],
 aside.navbar-vertical.mhy-sidebar {
-    --navbar-bg: #122C53;
-    --bs-navbar-bg: #122C53;
+    --navbar-bg: #163F0A;
+    --bs-navbar-bg: #163F0A;
     --navbar-border-color: rgba(255, 255, 255, 0.08);
-    --navbar-active-bg: rgba(25, 135, 84, 0.22);
+    --navbar-active-bg: rgba(118, 196, 87, 0.2);
     --navbar-color: rgba(255, 255, 255, 0.85);
-    background-color: #122C53 !important;
+    background-color: #163F0A !important;
 
     .nav-section-title {
-        color: rgba(255, 255, 255, 0.52) !important;
+        color: rgba(255, 255, 255, 0.55) !important;
         font-weight: 600;
         font-size: 0.6875rem;
         letter-spacing: 0.05em;
         margin-top: 0.5rem;
     }
 
+    .nav-section {
+        list-style: none;
+        margin-top: 0.25rem;
+    }
+
+    .nav-section-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        padding: 0.5rem 1rem;
+        margin-top: 0.25rem;
+        background: transparent none !important;
+        border: 0 !important;
+        border-radius: 0;
+        box-shadow: none;
+        appearance: none;
+        color: rgba(255, 255, 255, 0.6);
+        font-weight: 600;
+        font-size: 0.6875rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        text-align: start;
+        cursor: pointer;
+        transition: color 0.15s ease-in-out;
+
+        &:hover,
+        &:focus-visible {
+            color: #FFFFFF;
+        }
+    }
+
+    .nav-section-chevron {
+        font-size: 0.75rem;
+        transition: transform 0.2s ease;
+    }
+
+    .nav-section-toggle[aria-expanded='false'] .nav-section-chevron {
+        transform: rotate(-90deg);
+    }
+
     .nav-link {
-        padding-top: 0.45rem;
-        padding-bottom: 0.45rem;
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
         font-size: 0.875rem;
-        border-radius: 0.375rem;
-        margin-inline: 0.375rem;
+        border-radius: 0.625rem;
+        margin-inline: 0.5rem;
+        transition: background-color 0.15s ease, color 0.15s ease;
     }
 
     .nav-item.active > .nav-link {
-        background-color: rgba(25, 135, 84, 0.24) !important;
+        background-color: rgba(118, 196, 87, 0.22) !important;
         color: #FFFFFF !important;
         font-weight: 600;
-        border-inline-start: 3px solid #D6AD32;
+        box-shadow: inset 3px 0 0 var(--mhy-accent);
     }
 
     .nav-link:hover {
@@ -64,27 +157,28 @@ aside.navbar-vertical.mhy-sidebar {
     }
 }
 
-// Aksen Gold Tipis pada Header Autentikasi & Brand
+// Aksen hijau sekunder tipis pada garis header autentikasi
 .mhy-gold-divider {
-    border-top: 3px solid #D6AD32;
+    border-top: 3px solid var(--mhy-accent);
 }
 
-// Pastikan logo gabungan bulat tampil bersih tanpa sudut latar hitam
+// Logo bulat tanpa sudut latar
 .mhy-logo-seal {
     object-fit: cover;
     border-radius: 50%;
     background-color: #FFFFFF;
 }
 
-// Strip Ringkasan Operasional Horizontal
+// Strip ringkasan operasional
 .mhy-summary-strip {
     background-color: #FFFFFF;
-    border: 1px solid rgba(25, 59, 112, 0.1);
-    border-radius: var(--bs-border-radius, 0.375rem);
+    border: 1px solid rgba(42, 124, 19, 0.12);
+    border-radius: var(--mhy-radius);
+    box-shadow: var(--mhy-shadow);
 }
 
 .mhy-summary-item + .mhy-summary-item {
-    border-inline-start: 1px solid rgba(25, 59, 112, 0.1);
+    border-inline-start: 1px solid rgba(42, 124, 19, 0.12);
 }
 
 @media (max-width: 767.98px) {
@@ -93,32 +187,301 @@ aside.navbar-vertical.mhy-sidebar {
     }
 }
 
-// Halaman Login Ringkas & Seimbang
+// ==========================================================================
+// HALAMAN LOGIN — pita hijau gelap di atas, kanvas krem di bawah
+// ==========================================================================
 .mhy-auth-page {
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding-block: 1.5rem;
+    padding-block: 2rem;
     overflow-x: hidden;
+    background-color: #163F0A;
+    background-image: linear-gradient(180deg, #163F0A 0%, #2A7C13 48%, #FAF9F3 48%, #FAF9F3 100%);
 }
 
-// Kompaksi tabel agar aman di desktop & kompatibel dengan Bootstrap Icons
-.table thead th {
+.mhy-auth-page .card {
+    border-radius: 1.125rem;
+    box-shadow: 0 16px 40px rgba(22, 63, 10, 0.18);
+}
+
+.mhy-auth-page .container {
+    padding-inline: 1.25rem;
+}
+
+.mhy-auth-page .card-body {
+    padding: 1.75rem 1.5rem !important;
+}
+
+.mhy-auth-page .card-body .mb-3 {
+    margin-bottom: 1.25rem !important;
+}
+
+@media (max-width: 575.98px) {
+    .mhy-auth-page {
+        padding-block: 1.5rem;
+    }
+
+    .mhy-auth-page .card-body {
+        padding: 1.5rem 1.25rem !important;
+    }
+}
+
+// ==========================================================================
+// BILAH ATAS MOBILE (< 992px)
+// ==========================================================================
+@media (max-width: 991.98px) {
+    aside.navbar-vertical.mhy-sidebar {
+        position: sticky;
+        top: 0;
+        z-index: 1030;
+        min-height: 0;
+        padding: 0.5rem 0;
+        box-shadow: 0 2px 10px rgba(22, 63, 10, 0.22);
+
+        > .container-fluid {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            flex-wrap: nowrap;
+            padding-inline: 0.75rem;
+        }
+
+        .navbar-toggler {
+            margin: 0;
+            padding: 0.25rem 0.4rem;
+            border: 0;
+            flex-shrink: 0;
+        }
+
+        .navbar-brand {
+            flex: 1 1 auto;
+            min-width: 0;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+
+            a {
+                white-space: nowrap !important;
+                min-width: 0;
+            }
+
+            .fw-bold,
+            .text-white-50 {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+        }
+
+        > .container-fluid > .navbar-nav {
+            flex-shrink: 0;
+            gap: 0.25rem;
+            margin: 0;
+        }
+
+        .mhy-notif-trigger {
+            min-width: 36px;
+            min-height: 36px;
+            padding: 0.25rem;
+        }
+
+        .dropdown-menu-card {
+            position: fixed !important;
+            top: 4.5rem !important;
+            left: 0.75rem !important;
+            right: 0.75rem !important;
+            width: auto !important;
+            max-width: none !important;
+            transform: none !important;
+        }
+
+        .dropdown-menu-card.dropdown-menu-arrow::before,
+        .dropdown-menu-card.dropdown-menu-arrow::after {
+            display: none;
+        }
+    }
+}
+
+// ==========================================================================
+// KOMPONEN DASAR: TOMBOL, KARTU, TABEL, FORMULIR, MENU, MODAL
+// ==========================================================================
+.btn {
+    border-radius: var(--mhy-radius-sm);
+    font-weight: 600;
+    max-width: 100%;
     white-space: normal;
-    vertical-align: middle;
+    overflow-wrap: anywhere;
+    text-align: center;
+    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease, color 0.2s ease;
+
+    &:active {
+        transform: translateY(1px);
+    }
 }
 
-// Kompatibilitas badge-subtle dari modul operasional yang belum dikonversi (Tahap 2/3)
-.bg-primary-subtle { background-color: rgba(25, 59, 112, 0.1) !important; }
-.text-primary-emphasis { color: #193B70 !important; }
-.bg-success-subtle { background-color: rgba(25, 135, 84, 0.12) !important; }
-.bg-warning-subtle { background-color: rgba(214, 173, 50, 0.15) !important; }
-.bg-danger-subtle { background-color: rgba(201, 54, 54, 0.12) !important; }
-.bg-info-subtle { background-color: rgba(2, 132, 199, 0.12) !important; }
-.bg-secondary-subtle { background-color: rgba(113, 128, 150, 0.12) !important; }
+.btn-primary {
+    box-shadow: 0 2px 8px rgba(42, 124, 19, 0.18);
 
-// Lencana notifikasi lonceng agar tidak terpotong di tepi atas navbar/mobile header
+    &:hover,
+    &:focus-visible {
+        box-shadow: 0 6px 18px rgba(42, 124, 19, 0.28);
+    }
+}
+
+.card {
+    border: 1px solid var(--mhy-border);
+    border-radius: var(--mhy-radius);
+    box-shadow: var(--mhy-shadow);
+}
+
+.card-header {
+    background-color: transparent;
+    border-bottom: 1px solid var(--mhy-border);
+}
+
+.hover-shadow {
+    transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+
+    &:hover {
+        box-shadow: var(--mhy-shadow-lg);
+        transform: translateY(-2px);
+        border-color: rgba(42, 124, 19, 0.35) !important;
+    }
+}
+
+.table {
+    thead th {
+        background-color: #F3F7EE !important;
+        color: var(--mhy-primary-deep) !important;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        border-bottom: 1px solid var(--mhy-border) !important;
+        white-space: normal;
+        vertical-align: middle;
+    }
+
+    &.table-hover tbody tr:hover {
+        background-color: #F6FAF2;
+    }
+}
+
+.table-responsive {
+    border-radius: var(--mhy-radius-sm);
+}
+
+.form-control,
+.form-select {
+    border-color: #CFD8C4;
+    border-radius: var(--mhy-radius-sm);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+    &:focus {
+        border-color: var(--mhy-primary);
+        box-shadow: 0 0 0 0.2rem rgba(42, 124, 19, 0.16);
+    }
+}
+
+.form-label {
+    font-weight: 600;
+    color: var(--mhy-primary-deep);
+}
+
+.badge {
+    font-weight: 600;
+    border-radius: 0.5rem;
+}
+
+.dropdown-menu {
+    border: 1px solid var(--mhy-border);
+    border-radius: 0.875rem;
+    box-shadow: var(--mhy-shadow-lg);
+    padding: 0.4rem;
+}
+
+.dropdown-item {
+    border-radius: 0.5rem;
+
+    &:hover,
+    &:focus {
+        background-color: var(--mhy-primary-soft);
+    }
+}
+
+.modal-content {
+    border: 0;
+    border-radius: var(--mhy-radius);
+    box-shadow: 0 24px 60px rgba(22, 63, 10, 0.25);
+}
+
+.modal-header,
+.modal-footer {
+    border-color: var(--mhy-border);
+}
+
+.nav-tabs {
+    border-bottom-color: var(--mhy-border);
+
+    .nav-link {
+        font-weight: 600;
+        color: var(--mhy-muted);
+        border-radius: 0.625rem 0.625rem 0 0;
+
+        &.active {
+            color: var(--mhy-primary);
+            border-color: var(--mhy-border) var(--mhy-border) #FFFFFF;
+        }
+    }
+}
+
+// Status kosong: ilustrasi ikon pada lingkaran krem-beige
+.mhy-empty-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    color: var(--mhy-primary);
+    background: linear-gradient(135deg, var(--mhy-cream) 0%, var(--mhy-beige) 100%);
+}
+
+// Status memuat: kerangka shimmer
+.mhy-skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: #EEF2E8;
+    border-radius: 0.5rem;
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+        transform: translateX(-100%);
+        animation: mhyShimmer 1.4s infinite;
+    }
+}
+
+@keyframes mhyShimmer {
+    to { transform: translateX(100%); }
+}
+
+// Kompatibilitas kelas subtle dari modul operasional
+.bg-primary-subtle { background-color: rgba(42, 124, 19, 0.1) !important; }
+.text-primary-emphasis { color: #163F0A !important; }
+.bg-success-subtle { background-color: rgba(42, 124, 19, 0.12) !important; }
+.bg-warning-subtle { background-color: rgba(201, 138, 18, 0.15) !important; }
+.bg-danger-subtle { background-color: rgba(194, 65, 45, 0.12) !important; }
+.bg-info-subtle { background-color: rgba(45, 127, 140, 0.12) !important; }
+.bg-secondary-subtle { background-color: rgba(107, 122, 103, 0.12) !important; }
+
+// Lencana notifikasi lonceng
 .mhy-notif-trigger {
     min-width: 40px;
     min-height: 40px;
@@ -142,12 +505,12 @@ aside.navbar-vertical.mhy-sidebar {
 }
 
 aside.navbar-vertical.mhy-sidebar .mhy-notif-badge {
-    border-color: #122C53;
+    border-color: #163F0A;
 }
 
-// Offcanvas Sidebar Khusus Siswa di Layar Kecil (< lg)
+// Drawer sidebar (< lg) — seluruh peran
 aside.navbar-vertical.mhy-sidebar .mhy-sidebar-offcanvas {
-    background-color: #122C53;
+    background-color: #163F0A;
     color: #FFFFFF;
     width: 270px;
 
@@ -180,20 +543,33 @@ aside.navbar-vertical.mhy-sidebar .mhy-sidebar-offcanvas {
 }
 
 // ==========================================================================
-// DASHBOARD KHUSUS SISWA (.siswa-dashboard)
+// DASHBOARD SISWA (.siswa-dashboard) — kartu hero hijau
 // ==========================================================================
 .siswa-dashboard {
     .siswa-hero-card {
-        background-color: #193B70;
+        background: linear-gradient(135deg, #2A7C13 0%, #163F0A 100%);
         color: #FFFFFF;
-        border: 1px solid #122C53;
-        border-left: 4px solid #D6AD32;
-        box-shadow: 0 4px 12px rgba(18, 44, 83, 0.12);
+        border: 0;
+        box-shadow: 0 10px 28px rgba(22, 63, 10, 0.22);
+        overflow: hidden;
+        position: relative;
+
+        &::after {
+            content: '';
+            position: absolute;
+            right: -40px;
+            top: -40px;
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            background: rgba(255, 248, 207, 0.12);
+            pointer-events: none;
+        }
     }
 
     .siswa-hero-badge {
-        background-color: #D6AD32;
-        color: #122C53;
+        background-color: var(--mhy-cream);
+        color: var(--mhy-primary-deep);
         font-weight: 700;
     }
 
@@ -202,35 +578,35 @@ aside.navbar-vertical.mhy-sidebar .mhy-sidebar-offcanvas {
     }
 
     .siswa-hero-meta {
-        color: rgba(255, 255, 255, 0.85);
+        color: rgba(255, 255, 255, 0.86);
     }
 
     .btn-siswa-gold {
-        background-color: #D6AD32;
-        border-color: #D6AD32;
-        color: #122C53;
+        background-color: var(--mhy-cream);
+        border-color: var(--mhy-cream);
+        color: var(--mhy-primary-deep);
         font-weight: 700;
         min-height: 44px;
 
         &:hover,
         &:focus,
         &:active {
-            background-color: #c29b25 !important;
-            border-color: #c29b25 !important;
-            color: #122C53 !important;
+            background-color: var(--mhy-beige) !important;
+            border-color: var(--mhy-beige) !important;
+            color: var(--mhy-primary-deep) !important;
         }
     }
 
     .siswa-stat-card {
         background-color: #FFFFFF;
-        border: 1px solid #E1E6EC;
-        box-shadow: 0 1px 3px rgba(18, 44, 83, 0.04);
+        border: 1px solid var(--mhy-border);
+        box-shadow: var(--mhy-shadow);
     }
 
     .siswa-stat-icon {
         width: 42px;
         height: 42px;
-        border-radius: 0.5rem;
+        border-radius: 0.625rem;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -276,13 +652,13 @@ aside.navbar-vertical.mhy-sidebar .mhy-sidebar-offcanvas {
 }
 
 // ==========================================================================
-// RUANG MAPEL KHUSUS GURU (.guru-mapel)
+// RUANG MAPEL GURU (.guru-mapel)
 // ==========================================================================
 .guru-mapel {
     .guru-stat-card {
         background-color: #FFFFFF;
-        border: 1px solid #E1E6EC;
-        box-shadow: 0 1px 3px rgba(18, 44, 83, 0.04);
+        border: 1px solid var(--mhy-border);
+        box-shadow: var(--mhy-shadow);
     }
 
     .guru-list-item {
@@ -319,5 +695,19 @@ aside.navbar-vertical.mhy-sidebar .mhy-sidebar-offcanvas {
         .list-group-item-action {
             min-height: 44px;
         }
+    }
+}
+
+// ==========================================================================
+// AKSESIBILITAS GERAK
+// ==========================================================================
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }

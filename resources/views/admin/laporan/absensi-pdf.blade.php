@@ -13,13 +13,13 @@
         }
         .header {
             text-align: center;
-            border-bottom: 2px solid #1e3a8a;
+            border-bottom: 2px solid #2A7C13;
             padding-bottom: 8px;
             margin-bottom: 15px;
         }
         .header h2 {
             margin: 0 0 4px 0;
-            color: #1e3a8a;
+            color: #2A7C13;
             text-transform: uppercase;
             font-size: 16px;
         }

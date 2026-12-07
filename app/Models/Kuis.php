@@ -113,6 +113,14 @@ class Kuis extends Model
         return $this->hasilKuis()->where('siswa_id', $siswaId)->count();
     }
 
+    public function getEffectiveMaxAttemptsAttribute(): int
+    {
+        return min(
+            max(1, (int) $this->max_percobaan),
+            app(\App\Services\PenilaianPolicyService::class)->maximumAttempts()
+        );
+    }
+
     public function canAttempt(int $siswaId): bool
     {
         if ($this->isUjianResmi() && (!$this->is_published || $this->soal()->count() === 0)) {
@@ -122,7 +130,44 @@ class Kuis extends Model
         if (!$this->isAktif()) {
             return false;
         }
-        return $this->getJumlahPercobaanSiswa($siswaId) < $this->max_percobaan;
+
+        $policy = app(\App\Services\PenilaianPolicyService::class);
+        $attempts = $this->hasilKuis()->where('siswa_id', $siswaId);
+        $attemptCount = (clone $attempts)->count();
+        $attemptLimit = $this->effective_max_attempts;
+
+        if ($attemptCount >= $attemptLimit) {
+            return false;
+        }
+
+        if ($attemptCount === 0) {
+            return true;
+        }
+
+        $bestScore = (clone $attempts)
+            ->whereNotNull('selesai_at')
+            ->whereNotNull('nilai')
+            ->max('nilai');
+
+        if ($bestScore !== null && (float) $bestScore >= $policy->kkm()) {
+            return !$policy->stopAfterPassing();
+        }
+
+        if (!$policy->allowRetakeBelowKkm()) {
+            return false;
+        }
+
+        $latestCompleted = (clone $attempts)
+            ->whereNotNull('selesai_at')
+            ->orderByDesc('percobaan_ke')
+            ->first(['nilai']);
+
+        // Nilai esai yang belum dikoreksi belum dapat dipakai untuk menentukan kelayakan remedial.
+        if (!$latestCompleted || $latestCompleted->nilai === null) {
+            return false;
+        }
+
+        return (float) $latestCompleted->nilai < $policy->kkm();
     }
 
     // ===================== RELASI =====================

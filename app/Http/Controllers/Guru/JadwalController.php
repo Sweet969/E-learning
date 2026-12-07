@@ -7,15 +7,21 @@ use App\Models\JadwalPertemuan;
 use App\Models\Pengajaran;
 use App\Models\PolaJadwal;
 use App\Models\TahunAjaran;
+use App\Services\GuruMapelService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class JadwalController extends Controller
 {
+    public function __construct(private GuruMapelService $guruMapelService)
+    {
+    }
+
     /**
-     * Menampilkan Jadwal Mengajar untuk Guru.
-     * Guru hanya dapat melihat jadwal dari penugasan mengajarnya sendiri pada tahun ajaran aktif.
+     * Halaman terpadu "Jadwal & Mapel Saya": kelas & mata pelajaran yang diampu,
+     * jadwal mengajar mingguan, dan agenda pertemuan mendatang.
+     * Guru hanya dapat melihat penugasan mengajarnya sendiri pada tahun ajaran aktif.
      */
     public function index(Request $request): View
     {
@@ -28,6 +34,7 @@ class JadwalController extends Controller
             return view('guru.jadwal.index', [
                 'guru'                 => $guru,
                 'tahunAjaranAktif'     => null,
+                'mapelCards'           => collect(),
                 'pengajaranList'       => collect(),
                 'kelasList'            => collect(),
                 'selectedKelasId'      => null,
@@ -99,9 +106,12 @@ class JadwalController extends Controller
             ->count();
         $totalSesiDitampilkan = $jadwalMingguan->count();
 
+        $mapelCards = $this->guruMapelService->buildCards($guru->id, $tahunAjaranAktif);
+
         return view('guru.jadwal.index', compact(
             'guru',
             'tahunAjaranAktif',
+            'mapelCards',
             'pengajaranList',
             'kelasList',
             'selectedKelasId',

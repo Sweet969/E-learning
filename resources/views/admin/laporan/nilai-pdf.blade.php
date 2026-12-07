@@ -13,13 +13,13 @@
         }
         .header {
             text-align: center;
-            border-bottom: 2px solid #193B70;
+            border-bottom: 2px solid #2A7C13;
             padding-bottom: 8px;
             margin-bottom: 15px;
         }
         .header h2 {
             margin: 0;
-            color: #193B70;
+            color: #2A7C13;
             font-size: 16px;
             text-transform: uppercase;
         }
@@ -109,12 +109,12 @@
             </tr>
             <tr>
                 @foreach ($rekapData['pengajaranList'] as $p)
-                    <th style="width: 30px;">Tugas</th>
-                    <th style="width: 30px;">Kuis</th>
-                    <th style="width: 30px;">Harian</th>
-                    <th style="width: 30px;">UTS</th>
-                    <th style="width: 30px;">UAS</th>
-                    <th style="width: 32px; background-color: #ebf1fa; color: #193B70;">Akhir</th>
+                    <th style="width: 30px;">Tugas<br>{{ $rekapData['weights']['tugas'] ?? 20 }}%</th>
+                    <th style="width: 30px;">Kuis<br>{{ $rekapData['weights']['kuis'] ?? 20 }}%</th>
+                    <th style="width: 30px;">Harian<br>{{ $rekapData['weights']['harian'] ?? 20 }}%</th>
+                    <th style="width: 30px;">UTS<br>{{ $rekapData['weights']['uts'] ?? 20 }}%</th>
+                    <th style="width: 30px;">UAS<br>{{ $rekapData['weights']['uas'] ?? 20 }}%</th>
+                    <th style="width: 32px; background-color: #F1F7EC; color: #2A7C13;">Akhir</th>
                 @endforeach
             </tr>
         </thead>
@@ -128,11 +128,11 @@
                         @php
                             $score = $r['mapel_scores'][$p->id] ?? null;
                         @endphp
-                        <td>{{ $score['avg_tugas'] ?? '-' }}</td>
-                        <td>{{ $score['avg_kuis'] ?? '-' }}</td>
-                        <td>{{ $score['harian'] ?? '-' }}</td>
-                        <td>{{ $score['uts'] ?? '-' }}</td>
-                        <td>{{ $score['uas'] ?? '-' }}</td>
+                        <td>{{ $score['avg_tugas'] ?? '-' }}<br><small>{{ $score['breakdown']['tugas']['weighted_contribution'] ?? '' }} kontribusi</small></td>
+                        <td>{{ $score['avg_kuis'] ?? '-' }}<br><small>{{ $score['breakdown']['kuis']['weighted_contribution'] ?? '' }} kontribusi</small></td>
+                        <td>{{ $score['harian'] ?? '-' }}<br><small>{{ $score['breakdown']['harian']['weighted_contribution'] ?? '' }} kontribusi</small></td>
+                        <td>{{ $score['uts'] ?? '-' }}<br><small>{{ $score['breakdown']['uts']['weighted_contribution'] ?? '' }} kontribusi</small></td>
+                        <td>{{ $score['uas'] ?? '-' }}<br><small>{{ $score['breakdown']['uas']['weighted_contribution'] ?? '' }} kontribusi</small></td>
                         <td style="font-weight: bold; background-color: #f0fdf4;">{{ $score['akhir'] ?? '-' }}</td>
                     @endforeach
                 </tr>

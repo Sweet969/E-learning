@@ -1,25 +1,19 @@
 @extends('layouts.app')
 
-@section('title', 'Absensi Pertemuan Siswa')
+@section('title', 'Absensi Siswa')
 
 @section('page-header')
 <x-page-header
-    title="Absensi Pertemuan Siswa"
-    subtitle="Isi dan pantau kehadiran siswa berdasarkan jadwal pertemuan kelas yang Anda ampu."
+    title="Absensi Siswa"
+    subtitle="{{ ($tampilan ?? 'pertemuan') === 'rekap'
+        ? 'Rekapitulasi kehadiran siswa berdasarkan kelas dan mata pelajaran yang Anda ampu.'
+        : 'Isi dan pantau kehadiran siswa berdasarkan jadwal pertemuan kelas yang Anda ampu.' }}"
     :breadcrumbs="[['label' => 'Absensi Siswa', 'url' => '']]"
->
-    @if ($tahunAjaranAktif)
-        <x-slot:actions>
-            <a href="{{ route('guru.absensi.rekap') }}" class="btn btn-outline-primary btn-sm">
-                <i class="bi bi-file-earmark-spreadsheet me-1"></i> Rekap Absensi
-            </a>
-        </x-slot:actions>
-    @endif
-</x-page-header>
+/>
 @endsection
 
 @section('content')
-@if (!$tahunAjaranAktif)
+@if (!$tahunAjaranAktif && ($tampilan ?? 'pertemuan') !== 'rekap')
     <div class="card">
         <x-empty-state
             icon="bi-calendar-x"
@@ -28,6 +22,22 @@
         />
     </div>
 @else
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item">
+            <a href="{{ route('guru.absensi.index') }}" class="nav-link {{ ($tampilan ?? 'pertemuan') === 'rekap' ? '' : 'active' }}">
+                <i class="bi bi-card-checklist me-1"></i> Daftar Pertemuan
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="{{ route('guru.absensi.index', ['tampilan' => 'rekap']) }}" class="nav-link {{ ($tampilan ?? 'pertemuan') === 'rekap' ? 'active' : '' }}">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i> Rekap Kehadiran
+            </a>
+        </li>
+    </ul>
+
+    @if (($tampilan ?? 'pertemuan') === 'rekap')
+        @include('guru.absensi._rekap')
+    @else
     <x-toolbar :action="route('guru.absensi.index')">
         <div class="col-md-5">
             <label class="form-label small text-secondary mb-1">Kelas &amp; Mata Pelajaran</label>
@@ -150,5 +160,6 @@
             </div>
         @endif
     </div>
+    @endif
 @endif
 @endsection

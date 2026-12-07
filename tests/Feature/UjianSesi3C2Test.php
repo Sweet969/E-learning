@@ -8,6 +8,7 @@ use App\Models\Kelas;
 use App\Models\Kuis;
 use App\Models\MataPelajaran;
 use App\Models\Notifikasi;
+use App\Models\Pengaturan;
 use App\Models\Pengajaran;
 use App\Models\PilihanJawaban;
 use App\Models\SiswaKelas;
@@ -190,6 +191,50 @@ class UjianSesi3C2Test extends TestCase
             ->withCookie($cookieName, $cookieVal)
             ->post(route('siswa.kuis.submit', [$uts, $hasil]), ['jawaban' => [$soal->id => $opsi->id]])
             ->assertRedirect(route('siswa.kuis.selesai', [$uts, $hasil]));
+    }
+
+    public function test_configured_auto_submit_on_exam_exit_scores_answers_sent_by_beacon(): void
+    {
+        if (!Schema::hasColumn('hasil_kuis', 'session_token')) {
+            $this->markTestSkipped('Migration 3C-2 belum dijalankan pada database test.');
+        }
+
+        Pengaturan::set('kebijakan_keluar_ujian', 'auto_submit');
+        $f = $this->createFixture();
+        $uts = Kuis::create([
+            'pengajaran_id' => $f['pengajaran']->id,
+            'jenis' => Kuis::JENIS_UTS,
+            'judul' => 'UTS Auto Submit On Exit',
+            'durasi_menit' => 60,
+            'max_percobaan' => 1,
+            'waktu_mulai' => now()->subMinutes(5),
+            'waktu_selesai' => now()->addHours(2),
+            'is_published' => true,
+            'token_akses' => 'ABCD23',
+        ]);
+        $soal = SoalKuis::create([
+            'kuis_id' => $uts->id,
+            'pertanyaan' => 'Soal beacon',
+            'tipe' => 'pilihan_ganda',
+            'urutan' => 1,
+            'poin' => 100,
+        ]);
+        $opsiBenar = PilihanJawaban::create(['soal_id' => $soal->id, 'teks' => 'Benar', 'is_benar' => true]);
+
+        $start = $this->actingAs($f['siswa1'])->post(route('siswa.kuis.mulai', $uts), ['token' => 'ABCD23']);
+        $hasil = HasilKuis::where('kuis_id', $uts->id)->where('siswa_id', $f['siswa1']->id)->firstOrFail();
+        $cookieName = $hasil->getSessionCookieName();
+        $cookieValue = $start->getCookie($cookieName)?->getValue();
+
+        $response = $this->actingAs($f['siswa1'])
+            ->withCookie($cookieName, $cookieValue)
+            ->post(route('siswa.kuis.abandon', [$uts, $hasil]), [
+                'jawaban' => [$soal->id => $opsiBenar->id],
+            ]);
+
+        $response->assertOk()->assertJson(['ok' => true]);
+        $this->assertNotNull($hasil->fresh()->selesai_at);
+        $this->assertEquals(100.0, (float) $hasil->fresh()->nilai);
     }
 
     public function test_reset_sesi_oleh_guru_otorisasi_dan_kuis_harian_bebas_sesi(): void

@@ -20,6 +20,7 @@
 @endsection
 
 @section('content')
+@include('admin.jadwal-mapel._tabs')
 <x-toolbar :action="route('admin.jadwal.index')">
     <div class="col-md-4 col-lg-2">
         <label class="form-label small text-secondary mb-1">Tahun Pelajaran</label>

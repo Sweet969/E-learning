@@ -6,6 +6,7 @@ use App\Models\HasilKuis;
 use App\Models\JawabanKuis;
 use App\Models\Kelas;
 use App\Models\Kuis;
+use App\Models\Pengaturan;
 use App\Models\MataPelajaran;
 use App\Models\Pengajaran;
 use App\Models\PilihanJawaban;
@@ -16,6 +17,7 @@ use App\Models\User;
 use App\Services\KuisService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -267,5 +269,112 @@ class KuisCbt3ATest extends TestCase
         $this->actingAs($f['siswa1'])->post(route('siswa.kuis.mulai', $f['kuis']))
             ->assertRedirect(route('siswa.kuis.index'))
             ->assertSessionHas('error');
+    }
+
+    public function test_remedial_is_allowed_below_kkm_and_blocked_after_passing(): void
+    {
+        $f = $this->createFixture();
+        Pengaturan::set('kkm_minimum', '75');
+        Pengaturan::set('ulang_di_bawah_kkm', '1');
+        Pengaturan::set('hentikan_percobaan_setelah_lulus', '1');
+        Pengaturan::set('maks_percobaan_kuis', '10');
+        $f['kuis']->update(['max_percobaan' => 4]);
+
+        $this->assertTrue($f['kuis']->fresh()->canAttempt($f['siswa1']->id), 'Percobaan pertama harus tersedia.');
+
+        foreach ([60.0, 74.0] as $index => $score) {
+            HasilKuis::create([
+                'kuis_id'      => $f['kuis']->id,
+                'siswa_id'     => $f['siswa1']->id,
+                'percobaan_ke' => $index + 1,
+                'nilai'        => $score,
+                'mulai_at'     => now(),
+                'selesai_at'   => now(),
+            ]);
+            $this->assertTrue($f['kuis']->fresh()->canAttempt($f['siswa1']->id), 'Nilai di bawah KKM harus membuka remedial berikutnya.');
+        }
+
+        HasilKuis::create([
+            'kuis_id'      => $f['kuis']->id,
+            'siswa_id'     => $f['siswa1']->id,
+            'percobaan_ke' => 3,
+            'nilai'        => 75.0,
+            'mulai_at'     => now(),
+            'selesai_at'   => now(),
+        ]);
+
+        $this->assertFalse($f['kuis']->fresh()->canAttempt($f['siswa1']->id), 'Setelah mencapai KKM, percobaan baru dibatasi sesuai kebijakan admin.');
+    }
+
+    public function test_administrator_attempt_cap_applies_even_when_assessment_limit_is_higher(): void
+    {
+        $f = $this->createFixture();
+        Pengaturan::set('kkm_minimum', '75');
+        Pengaturan::set('ulang_di_bawah_kkm', '1');
+        Pengaturan::set('hentikan_percobaan_setelah_lulus', '1');
+        Pengaturan::set('maks_percobaan_kuis', '2');
+        $f['kuis']->update(['max_percobaan' => 5]);
+
+        HasilKuis::create([
+            'kuis_id' => $f['kuis']->id, 'siswa_id' => $f['siswa1']->id, 'percobaan_ke' => 1,
+            'nilai' => 40, 'mulai_at' => now(), 'selesai_at' => now(),
+        ]);
+        $this->assertTrue($f['kuis']->fresh()->canAttempt($f['siswa1']->id));
+
+        HasilKuis::create([
+            'kuis_id' => $f['kuis']->id, 'siswa_id' => $f['siswa1']->id, 'percobaan_ke' => 2,
+            'nilai' => 50, 'mulai_at' => now(), 'selesai_at' => now(),
+        ]);
+        $this->assertFalse($f['kuis']->fresh()->canAttempt($f['siswa1']->id));
+    }
+
+    public function test_passing_score_only_blocks_further_attempts_when_policy_requires_it(): void
+    {
+        $f = $this->createFixture();
+        Pengaturan::set('kkm_minimum', '75');
+        Pengaturan::set('ulang_di_bawah_kkm', '0');
+        Pengaturan::set('hentikan_percobaan_setelah_lulus', '0');
+        Pengaturan::set('maks_percobaan_kuis', '3');
+        $f['kuis']->update(['max_percobaan' => 3]);
+
+        HasilKuis::create([
+            'kuis_id' => $f['kuis']->id, 'siswa_id' => $f['siswa1']->id, 'percobaan_ke' => 1,
+            'nilai' => 90, 'mulai_at' => now(), 'selesai_at' => now(),
+        ]);
+
+        $this->assertTrue($f['kuis']->fresh()->canAttempt($f['siswa1']->id));
+    }
+
+    public function test_expiration_command_finishes_only_sessions_past_the_effective_deadline(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-10-01 10:00:00', 'Asia/Jakarta'));
+        $f = $this->createFixture();
+
+        $expired = HasilKuis::create([
+            'kuis_id' => $f['kuis']->id,
+            'siswa_id' => $f['siswa1']->id,
+            'percobaan_ke' => 1,
+            'mulai_at' => now()->subMinutes(20),
+        ]);
+        $active = HasilKuis::create([
+            'kuis_id' => $f['kuis']->id,
+            'siswa_id' => $f['siswa2']->id,
+            'percobaan_ke' => 1,
+            'mulai_at' => now()->subMinutes(2),
+        ]);
+        JawabanKuis::create([
+            'hasil_kuis_id' => $expired->id,
+            'kuis_id' => $f['kuis']->id,
+            'siswa_id' => $f['siswa1']->id,
+            'soal_id' => $f['soalPg']->id,
+            'pilihan_id' => $f['pilihanSalah']->id,
+        ]);
+
+        Artisan::call('kuis:expire-attempts');
+
+        $this->assertNotNull($expired->fresh()->selesai_at);
+        $this->assertNull($expired->fresh()->nilai, 'Nilai final tetap menunggu koreksi soal esai bila ada.');
+        $this->assertNull($active->fresh()->selesai_at);
+        $this->assertSame($f['pilihanSalah']->id, $expired->jawaban()->where('soal_id', $f['soalPg']->id)->value('pilihan_id'));
     }
 }

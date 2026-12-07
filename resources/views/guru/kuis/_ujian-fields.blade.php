@@ -81,7 +81,6 @@
 document.addEventListener('DOMContentLoaded', function () {
     const jenisSelect = document.getElementById('jenis');
     const panel = document.getElementById('ujianSettingsPanel');
-    const maxPercobaanInput = document.getElementById('max_percobaan');
     const pakaiToken = document.getElementById('pakai_token');
     const tokenGroup = document.getElementById('tokenInputGroup');
     const tokenInput = document.getElementById('token_akses');
@@ -116,14 +115,6 @@ document.addEventListener('DOMContentLoaded', function () {
     function syncJenisUI(fromChange) {
         const isUjian = jenisSelect.value === 'ujian_uts' || jenisSelect.value === 'ujian_uas';
         panel.classList.toggle('d-none', !isUjian);
-        if (maxPercobaanInput) {
-            if (isUjian) {
-                maxPercobaanInput.value = '1';
-                maxPercobaanInput.readOnly = true;
-            } else if (!isLocked) {
-                maxPercobaanInput.readOnly = false;
-            }
-        }
         if (fromChange && isUjian && !isEdit && pakaiToken) {
             pakaiToken.checked = true;
             if (tokenInput && tokenInput.value.trim() === '') {

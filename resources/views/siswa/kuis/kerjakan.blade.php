@@ -9,7 +9,7 @@
         <div>
             <h3 class="card-title mb-0">{{ $kuis->judul }}</h3>
             <div class="small text-secondary">
-                {{ $kuis->pengajaran->mataPelajaran->nama }} &bull; Percobaan ke-{{ $hasilKuis->percobaan_ke }} / {{ $kuis->max_percobaan }}
+                {{ $kuis->pengajaran->mataPelajaran->nama }} &bull; Percobaan ke-{{ $hasilKuis->percobaan_ke }} / {{ $kuis->effective_max_attempts }}
             </div>
         </div>
 
@@ -106,9 +106,13 @@ const formKuis = document.getElementById('formKuis');
 const autosaveStatus = document.getElementById('autosaveStatus');
 const autosaveUrl = @json(route('siswa.kuis.autosave', [$kuis, $hasilKuis]));
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+const localDraftKey = @json('kuis-draft-' . auth()->id() . '-' . $hasilKuis->id);
+const leavePolicy = @json($kuis->isUjianResmi() ? $exitPolicy : 'resume');
+const leaveUrl = @json(route('siswa.kuis.abandon', [$kuis, $hasilKuis]));
 
 let isSubmitting = false;
 const dirtySoals = new Set();
+const inFlightSoals = new Set();
 const debounceTimers = {};
 const retryTimers = {};
 
@@ -123,6 +127,9 @@ function setAutosaveBadge(state) {
     } else if (state === 'error') {
         autosaveStatus.className = 'badge bg-warning text-dark';
         autosaveStatus.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i> Gagal menyimpan, mencoba lagi';
+    } else if (state === 'offline') {
+        autosaveStatus.className = 'badge bg-warning-lt text-warning';
+        autosaveStatus.innerHTML = '<i class="bi bi-wifi-off me-1"></i> Offline — tersimpan di perangkat';
     }
 }
 
@@ -138,8 +145,52 @@ function buildPayload(soalId) {
     return { soal_id: Number(soalId) };
 }
 
+function readLocalDraft() {
+    try {
+        const draft = JSON.parse(localStorage.getItem(localDraftKey) || '{}');
+        return draft && typeof draft === 'object' ? draft : {};
+    } catch (error) {
+        return {};
+    }
+}
+
+function writeLocalDraft(soalId) {
+    try {
+        const draft = readLocalDraft();
+        draft[String(soalId)] = { ...buildPayload(soalId), updated_at: Date.now() };
+        localStorage.setItem(localDraftKey, JSON.stringify(draft));
+    } catch (error) {
+        // Server autosave remains the source of truth when browser storage is unavailable.
+    }
+}
+
+function restoreLocalDraft() {
+    const draft = readLocalDraft();
+    Object.keys(draft).forEach(function (soalId) {
+        const answer = draft[soalId];
+        if (!answer || typeof answer !== 'object') return;
+        if (answer.pilihan_id) {
+            const radio = formKuis.querySelector('input[type="radio"][data-soal-id="' + soalId + '"][value="' + answer.pilihan_id + '"]');
+            if (radio) radio.checked = true;
+        }
+        if (typeof answer.teks_jawaban === 'string') {
+            const textarea = formKuis.querySelector('textarea[data-soal-id="' + soalId + '"]');
+            if (textarea) textarea.value = answer.teks_jawaban;
+        }
+        dirtySoals.add(String(soalId));
+    });
+    if (dirtySoals.size) {
+        setAutosaveBadge(navigator.onLine ? 'saving' : 'offline');
+        if (navigator.onLine) flushAutosaves();
+    }
+}
+
 function sendAutosave(soalId) {
-    if (isSubmitting) return;
+    if (isSubmitting || !navigator.onLine || inFlightSoals.has(String(soalId))) return;
+    const key = String(soalId);
+    const snapshot = buildPayload(soalId);
+    const snapshotSignature = JSON.stringify(snapshot);
+    inFlightSoals.add(key);
     setAutosaveBadge('saving');
 
     fetch(autosaveUrl, {
@@ -150,13 +201,22 @@ function sendAutosave(soalId) {
             'X-CSRF-TOKEN': csrfToken,
             'X-Requested-With': 'XMLHttpRequest',
         },
-        body: JSON.stringify(buildPayload(soalId)),
+        body: JSON.stringify(snapshot),
     })
     .then(async function (res) {
         const data = await res.json().catch(function () { return {}; });
         if (res.ok && data.ok) {
-            dirtySoals.delete(String(soalId));
-            setAutosaveBadge('saved');
+            clearTimeout(retryTimers[soalId]);
+            retryTimers[soalId] = null;
+            if (JSON.stringify(buildPayload(soalId)) === snapshotSignature) {
+                dirtySoals.delete(key);
+                try {
+                    const draft = readLocalDraft();
+                    delete draft[key];
+                    if (Object.keys(draft).length) localStorage.setItem(localDraftKey, JSON.stringify(draft));
+                    else localStorage.removeItem(localDraftKey);
+                } catch (error) {}
+            }
             return;
         }
         if (res.status === 422 && data.expired) {
@@ -170,20 +230,44 @@ function sendAutosave(soalId) {
     })
     .catch(function () {
         if (isSubmitting) return;
-        setAutosaveBadge('error');
+        setAutosaveBadge(navigator.onLine ? 'error' : 'offline');
         clearTimeout(retryTimers[soalId]);
-        retryTimers[soalId] = setTimeout(function () {
+        if (navigator.onLine) {
+            retryTimers[soalId] = setTimeout(function () {
+                retryTimers[soalId] = null;
+                sendAutosave(soalId);
+            }, 3000);
+        }
+    })
+    .finally(function () {
+        inFlightSoals.delete(key);
+        if (dirtySoals.has(key) && navigator.onLine && !retryTimers[soalId]) {
             sendAutosave(soalId);
-        }, 3000);
+        } else if (dirtySoals.size === 0) {
+            setAutosaveBadge('saved');
+        }
     });
 }
 
 function scheduleAutosave(soalId, delayMs) {
     dirtySoals.add(String(soalId));
+    writeLocalDraft(soalId);
+    if (!navigator.onLine) {
+        setAutosaveBadge('offline');
+        return;
+    }
     clearTimeout(debounceTimers[soalId]);
     debounceTimers[soalId] = setTimeout(function () {
         sendAutosave(soalId);
     }, delayMs);
+}
+
+function flushAutosaves() {
+    dirtySoals.forEach(function (soalId) {
+        clearTimeout(retryTimers[soalId]);
+        retryTimers[soalId] = null;
+        sendAutosave(soalId);
+    });
 }
 
 formKuis.querySelectorAll('.kuis-autosave-radio').forEach(function (radio) {
@@ -198,11 +282,33 @@ formKuis.querySelectorAll('.kuis-autosave-text').forEach(function (ta) {
     });
 });
 
+window.addEventListener('online', flushAutosaves);
+window.addEventListener('offline', function () {
+    if (dirtySoals.size) setAutosaveBadge('offline');
+});
+
+restoreLocalDraft();
+
 const periodicInterval = setInterval(function () {
-    dirtySoals.forEach(function (soalId) {
-        sendAutosave(soalId);
-    });
+    if (navigator.onLine) flushAutosaves();
 }, 30000);
+
+window.addEventListener('pagehide', function () {
+    if (isSubmitting || leavePolicy !== 'auto_submit' || !navigator.onLine) return;
+    const body = new FormData();
+    body.append('_token', csrfToken);
+    formKuis.querySelectorAll('input[type="radio"][data-soal-id]:checked').forEach(function (radio) {
+        body.append('jawaban[' + radio.dataset.soalId + ']', radio.value);
+    });
+    formKuis.querySelectorAll('textarea[data-soal-id]').forEach(function (textarea) {
+        body.append('jawaban[' + textarea.dataset.soalId + ']', textarea.value);
+    });
+    try {
+        navigator.sendBeacon(leaveUrl, body);
+    } catch (error) {
+        // The server keeps this exam session resumable if the beacon cannot be sent.
+    }
+});
 
 function updateTimer() {
     if (totalSeconds <= 0) {

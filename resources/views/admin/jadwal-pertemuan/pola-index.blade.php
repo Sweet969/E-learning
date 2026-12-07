@@ -23,6 +23,7 @@
 @endsection
 
 @section('content')
+@include('admin.jadwal-mapel._tabs')
 <div class="card">
     <div class="table-responsive">
         <table class="table table-vcenter card-table table-hover">

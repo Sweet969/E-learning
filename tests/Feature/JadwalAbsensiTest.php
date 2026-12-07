@@ -3179,17 +3179,17 @@ class JadwalAbsensiTest extends TestCase
     public function test_guru_can_view_own_rekap_absensi_page_and_siswa_forbidden(): void
     {
         // 1. Guru dapat mengakses halaman rekap absensi miliknya
-        $resGuru = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap'));
+        $resGuru = $this->actingAs($this->guru1)->get(route('guru.absensi.index', ['tampilan' => 'rekap']));
         $resGuru->assertStatus(200);
         $resGuru->assertSee('Rekap Absensi Siswa');
         $resGuru->assertSee('Tahun Ajaran');
 
         // 2. Siswa dilarang mengakses halaman rekap guru (HTTP 403)
-        $resSiswa = $this->actingAs($this->siswa1)->get(route('guru.absensi.rekap'));
+        $resSiswa = $this->actingAs($this->siswa1)->get(route('guru.absensi.index', ['tampilan' => 'rekap']));
         $resSiswa->assertStatus(403);
 
         // 3. Admin dilarang mengakses halaman rekap guru sesuai middleware role guru (HTTP 403)
-        $resAdmin = $this->actingAs($this->admin)->get(route('guru.absensi.rekap'));
+        $resAdmin = $this->actingAs($this->admin)->get(route('guru.absensi.index', ['tampilan' => 'rekap']));
         $resAdmin->assertStatus(403);
 
         // 4. Halaman rekap murni read-only: tidak memuat form/action untuk membuat atau mengubah absensi/jadwal
@@ -3331,7 +3331,7 @@ class JadwalAbsensiTest extends TestCase
         ]));
 
         // VERIFIKASI 1: Guru A mengakses rekap pengajarannya
-        $resA = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+        $resA = $this->actingAs($this->guru1)->get(route('guru.absensi.index', ['tampilan' => 'rekap',
             'tahun_ajaran_id'   => $this->ta->id,
             'kelas_id'          => $kelasBersama->id,
             'mata_pelajaran_id' => $mapelBersama->id,
@@ -3370,7 +3370,7 @@ class JadwalAbsensiTest extends TestCase
         $this->assertEquals(50.0, $summaryA['rata_rata_kehadiran']);
 
         // VERIFIKASI 2: Guru B mengakses rekap pengajarannya
-        $resB = $this->actingAs($this->guru2)->get(route('guru.absensi.rekap', [
+        $resB = $this->actingAs($this->guru2)->get(route('guru.absensi.index', ['tampilan' => 'rekap',
             'tahun_ajaran_id'   => $this->ta->id,
             'kelas_id'          => $kelasBersama->id,
             'mata_pelajaran_id' => $mapelBersama->id,
@@ -3396,13 +3396,13 @@ class JadwalAbsensiTest extends TestCase
         $this->assertEquals(0.0, $rowSiswaB_inB['persentase']);
 
         // VERIFIKASI 3: Proteksi IDOR — Guru A memanipulasi pengajaran_id milik Guru B
-        $idorResA = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+        $idorResA = $this->actingAs($this->guru1)->get(route('guru.absensi.index', ['tampilan' => 'rekap',
             'pengajaran_id' => $pengajaranGuruB->id,
         ]));
         $idorResA->assertStatus(403);
 
         // Guru B memanipulasi pengajaran_id milik Guru A
-        $idorResB = $this->actingAs($this->guru2)->get(route('guru.absensi.rekap', [
+        $idorResB = $this->actingAs($this->guru2)->get(route('guru.absensi.index', ['tampilan' => 'rekap',
             'pengajaran_id' => $pengajaranGuruA->id,
         ]));
         $idorResB->assertStatus(403);
@@ -3449,7 +3449,7 @@ class JadwalAbsensiTest extends TestCase
         ]));
 
         // Guru Lampau mengakses halaman rekap tanpa menyertakan tahun_ajaran_id
-        $res = $this->actingAs($guruLampau)->get(route('guru.absensi.rekap'));
+        $res = $this->actingAs($guruLampau)->get(route('guru.absensi.index', ['tampilan' => 'rekap']));
         $res->assertStatus(200);
         // Otomatis memilih tahun ajaran lampau sebagai default
         $this->assertEquals($taLampau->id, $res->viewData('selectedTahunId'));
@@ -3465,7 +3465,7 @@ class JadwalAbsensiTest extends TestCase
             'is_active' => true,
         ]));
 
-        $resEmpty = $this->actingAs($guruBaru)->get(route('guru.absensi.rekap'));
+        $resEmpty = $this->actingAs($guruBaru)->get(route('guru.absensi.index', ['tampilan' => 'rekap']));
         $resEmpty->assertStatus(200);
         $resEmpty->assertSee('Belum Ada Riwayat Mengajar');
         $this->assertFalse($resEmpty->viewData('hasTeachingHistory'));
@@ -3487,7 +3487,7 @@ class JadwalAbsensiTest extends TestCase
             'nama'            => 'Ekonomi Asing',
         ]));
 
-        $res = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+        $res = $this->actingAs($this->guru1)->get(route('guru.absensi.index', ['tampilan' => 'rekap',
             'tahun_ajaran_id'   => $this->ta->id,
             'kelas_id'          => $kelasAsing->id,
             'mata_pelajaran_id' => $mapelAsing->id,
@@ -3508,7 +3508,7 @@ class JadwalAbsensiTest extends TestCase
         ]));
 
         // Guru 1 mencoba mengirim request dengan tahun_ajaran_id milik TA B
-        $res = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+        $res = $this->actingAs($this->guru1)->get(route('guru.absensi.index', ['tampilan' => 'rekap',
             'tahun_ajaran_id' => $taB->id,
         ]));
 
@@ -3601,7 +3601,7 @@ class JadwalAbsensiTest extends TestCase
         ]));
 
         // 2. Akses route guru.absensi.rekap menggunakan filter rentang tanggal 2024-08-05 s/d 2024-08-15
-        $res = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+        $res = $this->actingAs($this->guru1)->get(route('guru.absensi.index', ['tampilan' => 'rekap',
             'tahun_ajaran_id'   => $this->ta->id,
             'kelas_id'          => $kelas->id,
             'mata_pelajaran_id' => $mapel->id,
@@ -3627,7 +3627,7 @@ class JadwalAbsensiTest extends TestCase
         $this->assertEquals(100.0, $rowSiswa['persentase']);
 
         // 3. Validasi tanggal_mulai melebihi tanggal_selesai
-        $resInvalidRange = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+        $resInvalidRange = $this->actingAs($this->guru1)->get(route('guru.absensi.index', ['tampilan' => 'rekap',
             'tahun_ajaran_id'   => $this->ta->id,
             'kelas_id'          => $kelas->id,
             'mata_pelajaran_id' => $mapel->id,
@@ -3637,7 +3637,7 @@ class JadwalAbsensiTest extends TestCase
         $resInvalidRange->assertSessionHasErrors(['tanggal_selesai']);
 
         // 4. Validasi format tanggal tidak valid
-        $resBadFormat = $this->actingAs($this->guru1)->get(route('guru.absensi.rekap', [
+        $resBadFormat = $this->actingAs($this->guru1)->get(route('guru.absensi.index', ['tampilan' => 'rekap',
             'tahun_ajaran_id'   => $this->ta->id,
             'kelas_id'          => $kelas->id,
             'mata_pelajaran_id' => $mapel->id,

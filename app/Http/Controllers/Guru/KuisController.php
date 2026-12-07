@@ -15,6 +15,7 @@ use App\Models\SiswaKelas;
 use App\Models\SoalKuis;
 use App\Services\KuisService;
 use App\Services\NilaiService;
+use App\Services\PenilaianPolicyService;
 use App\Support\GuruMapelContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +59,13 @@ class KuisController extends Controller
 
         $context = GuruMapelContext::buildFormContext($request, $guruId, $pengajaranList, true);
 
-        return view('guru.kuis.create', array_merge(compact('pengajaranList'), $context));
+        $penilaianPolicy = app(PenilaianPolicyService::class);
+        $maksPercobaan = $penilaianPolicy->maximumAttempts();
+        $defaultPercobaan = $penilaianPolicy->defaultAttempts();
+        $kkm = $penilaianPolicy->kkm();
+        $allowRetakeBelowKkm = $penilaianPolicy->allowRetakeBelowKkm();
+
+        return view('guru.kuis.create', array_merge(compact('pengajaranList', 'maksPercobaan', 'defaultPercobaan', 'kkm', 'allowRetakeBelowKkm'), $context));
     }
 
     public function store(KuisRequest $request)
@@ -74,7 +81,7 @@ class KuisController extends Controller
             'judul'               => $request->judul,
             'deskripsi'           => $request->deskripsi,
             'durasi_menit'        => $request->durasi_menit,
-            'max_percobaan'       => $isUjian ? 1 : $request->max_percobaan,
+            'max_percobaan'       => $request->max_percobaan,
             'waktu_mulai'         => $request->waktu_mulai,
             'waktu_selesai'       => $request->waktu_selesai,
         ];
@@ -115,8 +122,12 @@ class KuisController extends Controller
 
         $context = GuruMapelContext::buildFormContext($request, $guruId, $pengajaranList, false);
         $hasStartedAttempts = $kuis->isUjianResmi() && $kuis->hasStartedAttempts();
+        $maksPercobaan = app(PenilaianPolicyService::class)->maximumAttempts();
+        $penilaianPolicy = app(PenilaianPolicyService::class);
+        $kkm = $penilaianPolicy->kkm();
+        $allowRetakeBelowKkm = $penilaianPolicy->allowRetakeBelowKkm();
 
-        return view('guru.kuis.edit', array_merge(compact('kuis', 'pengajaranList', 'hasStartedAttempts'), $context));
+        return view('guru.kuis.edit', array_merge(compact('kuis', 'pengajaranList', 'hasStartedAttempts', 'maksPercobaan', 'kkm', 'allowRetakeBelowKkm'), $context));
     }
 
     public function update(KuisRequest $request, Kuis $kuis)
@@ -147,7 +158,7 @@ class KuisController extends Controller
                 'judul'               => $request->judul,
                 'deskripsi'           => $request->deskripsi,
                 'durasi_menit'        => $request->durasi_menit,
-                'max_percobaan'       => $isUjian ? 1 : $request->max_percobaan,
+                'max_percobaan'       => $request->max_percobaan,
                 'waktu_mulai'         => $request->waktu_mulai,
                 'waktu_selesai'       => $request->waktu_selesai,
             ];

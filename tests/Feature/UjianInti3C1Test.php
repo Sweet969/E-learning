@@ -98,7 +98,7 @@ class UjianInti3C1Test extends TestCase
 
         $uts = Kuis::where('judul', 'UTS Biologi 3C1')->firstOrFail();
         $this->assertSame(Kuis::JENIS_UTS, $uts->jenis);
-        $this->assertSame(1, $uts->max_percobaan);
+        $this->assertSame(5, $uts->max_percobaan, 'Batas percobaan UTS mengikuti nilai yang dikonfigurasi, tidak dipaksa menjadi satu kali.');
         $this->assertFalse($uts->is_published);
         $this->assertMatchesRegularExpression('/^[' . Kuis::TOKEN_ALPHABET . ']{' . Kuis::TOKEN_LENGTH . '}$/', $uts->token_akses);
 

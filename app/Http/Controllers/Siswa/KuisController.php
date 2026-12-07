@@ -8,6 +8,7 @@ use App\Models\JawabanKuis;
 use App\Models\Kuis;
 use App\Models\Pengajaran;
 use App\Services\KuisService;
+use App\Services\PenilaianPolicyService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,6 +31,9 @@ class KuisController extends Controller
                 'pengajaranList' => collect(),
                 'kuisList' => collect(),
                 'selectedPengajaranId' => null,
+                'kkm' => app(PenilaianPolicyService::class)->kkm(),
+                'allowRetakeBelowKkm' => app(PenilaianPolicyService::class)->allowRetakeBelowKkm(),
+                'stopAfterPassing' => app(PenilaianPolicyService::class)->stopAfterPassing(),
             ]);
         }
 
@@ -57,7 +61,12 @@ class KuisController extends Controller
         ->paginate(10)
         ->withQueryString();
 
-        return view('siswa.kuis.index', compact('kelas', 'pengajaranList', 'kuisList', 'selectedPengajaranId'));
+        $policy = app(PenilaianPolicyService::class);
+        $kkm = $policy->kkm();
+        $allowRetakeBelowKkm = $policy->allowRetakeBelowKkm();
+        $stopAfterPassing = $policy->stopAfterPassing();
+
+        return view('siswa.kuis.index', compact('kelas', 'pengajaranList', 'kuisList', 'selectedPengajaranId', 'kkm', 'allowRetakeBelowKkm', 'stopAfterPassing'));
     }
 
     public function mulai(Request $request, Kuis $kuis)
@@ -121,16 +130,10 @@ class KuisController extends Controller
                     ->with('error', 'Ujian ini belum diterbitkan atau belum memiliki soal.')];
             }
 
-            // Validasi apakah kuis sudah dipublikasikan nilainya (tidak boleh memulai attempt baru setelah publikasi)
-            if ($lockedKuis->is_nilai_published) {
-                return ['redirect' => redirect()->route('siswa.kuis.index')
-                    ->with('error', 'Kuis ini telah selesai dan nilainya telah dipublikasikan.')];
-            }
-
             // 2. Jika tidak ada sesi aktif, baru validasi kelayakan membuat percobaan baru
             if (!$lockedKuis->canAttempt($user->id)) {
                 return ['redirect' => redirect()->route('siswa.kuis.index')
-                    ->with('error', 'Anda tidak dapat memulai kuis ini (periode kuis belum/sudah berakhir atau batas percobaan telah habis).')];
+                    ->with('error', 'Anda tidak dapat memulai kuis ini. Remedial hanya tersedia jika nilai terbaik di bawah KKM dan masih ada sisa percobaan.')];
             }
 
             // 3. Verifikasi token akses bila ujian bertoken
@@ -146,6 +149,11 @@ class KuisController extends Controller
                         ->with('error', 'Token akses ujian salah atau belum diisi.')];
                 }
                 RateLimiter::clear($rateKey);
+            }
+
+            // Membuka remedial membatalkan publikasi lama sampai hasil percobaan baru dinilai kembali.
+            if ($lockedKuis->is_nilai_published) {
+                $lockedKuis->update(['is_nilai_published' => false]);
             }
 
             $attemptNumber = $lockedKuis->getJumlahPercobaanSiswa($user->id) + 1;
@@ -229,7 +237,8 @@ class KuisController extends Controller
         $soalList = $hasilKuis->orderSoalAndPilihan($kuis->soal()->with('pilihanJawaban')->get());
         $savedJawaban = $hasilKuis->jawaban()->get()->keyBy('soal_id');
 
-        $response = response()->view('siswa.kuis.kerjakan', compact('kuis', 'hasilKuis', 'soalList', 'savedJawaban', 'sisaDetik', 'waktuSelesaiMaks'));
+        $exitPolicy = app(PenilaianPolicyService::class)->exitPolicy();
+        $response = response()->view('siswa.kuis.kerjakan', compact('kuis', 'hasilKuis', 'soalList', 'savedJawaban', 'sisaDetik', 'waktuSelesaiMaks', 'exitPolicy'));
         if ($sessionCheck['cookie']) {
             $response->withCookie($sessionCheck['cookie']);
         }
@@ -362,6 +371,34 @@ class KuisController extends Controller
 
         return redirect()->route('siswa.kuis.selesai', [$kuis, $hasilKuis])
             ->with('success', 'Kuis berhasil diselesaikan!');
+    }
+
+    /**
+     * Best-effort beacon used only when the administrator configured official exams
+     * to submit saved answers on page exit. Normal navigation resumes the same attempt
+     * under the default policy.
+     */
+    public function abandon(Request $request, Kuis $kuis, HasilKuis $hasilKuis, KuisService $kuisService): JsonResponse
+    {
+        if (!$kuis->isUjianResmi() || app(PenilaianPolicyService::class)->exitPolicy() !== 'auto_submit') {
+            return response()->json(['ok' => false], 409);
+        }
+
+        if ((int) $hasilKuis->siswa_id !== (int) auth()->id() || (int) $hasilKuis->kuis_id !== (int) $kuis->id) {
+            return response()->json(['ok' => false], 403);
+        }
+
+        if ($hasilKuis->selesai_at !== null) {
+            return response()->json(['ok' => true, 'already_finished' => true]);
+        }
+
+        if (!$this->ensureExamSession($request, $kuis, $hasilKuis)['ok']) {
+            return response()->json(['ok' => false], 409);
+        }
+
+        $kuisService->autoScore($hasilKuis, $request->input('jawaban', []));
+
+        return response()->json(['ok' => true]);
     }
 
     public function selesai(Kuis $kuis, HasilKuis $hasilKuis)

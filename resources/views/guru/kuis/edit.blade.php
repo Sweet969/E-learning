@@ -54,9 +54,10 @@
                     <div class="col-md-6">
                         <label for="max_percobaan" class="form-label required">Batas Percobaan Pengerjaan</label>
                         <div class="input-group">
-                            <input type="number" name="max_percobaan" id="max_percobaan" class="form-control @error('max_percobaan') is-invalid @enderror" value="{{ old('max_percobaan', $kuis->max_percobaan) }}" min="1" max="10" {{ !empty($hasStartedAttempts) ? 'readonly' : '' }} required>
+                            <input type="number" name="max_percobaan" id="max_percobaan" class="form-control @error('max_percobaan') is-invalid @enderror" value="{{ old('max_percobaan', $kuis->effective_max_attempts) }}" min="1" max="{{ $maksPercobaan ?? 10 }}" {{ !empty($hasStartedAttempts) ? 'readonly' : '' }} required>
                             <span class="input-group-text">Kali</span>
                         </div>
+                        <div class="form-hint">KKM saat ini {{ number_format($kkm ?? 75, 0) }}. Remedial {{ !empty($allowRetakeBelowKkm) ? 'diizinkan jika nilai terbaik di bawah KKM' : 'dinonaktifkan oleh Administrator' }}. Batas maksimum kebijakan administrator: {{ $maksPercobaan ?? 10 }} kali.</div>
                         @error('max_percobaan')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror

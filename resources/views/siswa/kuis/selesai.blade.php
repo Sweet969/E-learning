@@ -3,6 +3,9 @@
 @section('title', 'Kuis Selesai — ' . $kuis->judul)
 
 @section('content')
+@php
+    $kkm = app(\App\Services\PenilaianPolicyService::class)->kkm();
+@endphp
 <div class="row justify-content-center py-4">
     <div class="col-lg-7">
         <div class="card text-center">
@@ -15,7 +18,7 @@
 
                 <div class="p-4 bg-light rounded border mb-4">
                     <div class="text-secondary small text-uppercase fw-semibold mb-2">
-                        Hasil Nilai Kuis (Percobaan {{ $hasilKuis->percobaan_ke }} / {{ $kuis->max_percobaan }})
+                        Hasil Nilai Kuis (Percobaan {{ $hasilKuis->percobaan_ke }} / {{ $kuis->effective_max_attempts }})
                     </div>
 
                     @if (!$kuis->is_nilai_published)
@@ -35,6 +38,13 @@
                     @else
                         <div class="display-4 fw-bold text-success mb-1">{{ $hasilKuis->nilai ?? '0.00' }}</div>
                         <div class="text-secondary small">Skala Penilaian: 0 - 100</div>
+                        <div class="mt-2">
+                            @if ((float) $hasilKuis->nilai >= $kkm)
+                                <span class="badge bg-success-lt text-success">Tuntas — KKM {{ number_format($kkm, 0) }} tercapai</span>
+                            @else
+                                <span class="badge bg-warning-lt text-warning">Belum tuntas — KKM {{ number_format($kkm, 0) }}</span>
+                            @endif
+                        </div>
 
                         @if ($soalPgCount > 0)
                             <div class="mt-3 pt-3 border-top small text-secondary">
@@ -62,4 +72,9 @@
         </div>
     </div>
 </div>
+@push('scripts')
+<script>
+try { localStorage.removeItem(@json('kuis-draft-' . auth()->id() . '-' . $hasilKuis->id)); } catch (error) {}
+</script>
+@endpush
 @endsection

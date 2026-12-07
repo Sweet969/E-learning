@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Jadwal Mengajar Guru')
+@section('title', 'Jadwal & Mapel Saya')
 
 @section('page-header')
 <x-page-header
-    title="Jadwal Mengajar Guru"
-    subtitle="Daftar jadwal penugasan mengajar {{ $guru->name }} (NIP: {{ $guru->nip_nis }})."
-    :breadcrumbs="[['label' => 'Jadwal Mengajar', 'url' => '']]"
+    title="Jadwal & Mapel Saya"
+    subtitle="Kelas, mata pelajaran, dan jadwal mengajar {{ $guru->name }} (NIP: {{ $guru->nip_nis }})."
+    :breadcrumbs="[['label' => 'Jadwal & Mapel Saya', 'url' => '']]"
 >
     @if ($tahunAjaranAktif)
         <x-slot:actions>
@@ -52,6 +52,16 @@
         @endif
     </div>
 </div>
+
+@if ($tahunAjaranAktif && $mapelCards->isNotEmpty())
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h4 mb-0">Kelas &amp; Mata Pelajaran Saya</h2>
+        <span class="text-secondary small">{{ $mapelCards->count() }} penugasan</span>
+    </div>
+    <div class="mb-4">
+        @include('guru.mapel._cards', ['mapelCards' => $mapelCards])
+    </div>
+@endif
 
 @if (!$tahunAjaranAktif)
     <div class="card">
